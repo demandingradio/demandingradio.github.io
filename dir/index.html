@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Directory - Monday Jeffrey</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect y='15' width='100' height='70' rx='18' fill='%23e5262f'/><path d='M40 32 L70 50 L40 68 Z' fill='white'/></svg>">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #0f0f0f; color: #f1f1f1; font: 14px/1.45 Roboto, "Segoe UI", Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: #0f0f0f; }
+  .top { display: flex; align-items: center; gap: 16px; padding: 10px 24px; }
+  .logo { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font-size: 19px; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
+  .logo i { width: 32px; height: 22px; border-radius: 6px; background: #e5262f; position: relative; }
+  .logo i::after { content: ""; position: absolute; left: 12px; top: 6px; border-left: 10px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+  #q { flex: 1; max-width: 560px; margin: 0 auto; min-width: 0; padding: 9px 18px; border-radius: 40px; border: 1px solid #333; background: #121212; color: inherit; font: inherit; }
+  #q:focus { outline: none; border-color: #3ea6ff; }
+  .spacer { width: 130px; }
+  .chips { display: flex; gap: 10px; padding: 4px 24px 12px; overflow-x: auto; }
+  .chips button { border: 0; border-radius: 8px; padding: 6px 13px; background: #272727; color: inherit; font: 500 14px inherit; cursor: pointer; white-space: nowrap; }
+  .chips button:hover { background: #3f3f3f; }
+  .chips button.on { background: #f1f1f1; color: #0f0f0f; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 32px 16px; padding: 12px 24px 48px; }
+  .card { color: inherit; text-decoration: none; display: block; }
+  .thumb { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #222; transition: border-radius 0.2s, transform 0.2s; }
+  .card:hover .thumb, .card:focus-visible .thumb { border-radius: 4px; transform: scale(1.03); }
+  .meta { display: flex; gap: 12px; margin-top: 12px; }
+  .avatar { flex: 0 0 36px; height: 36px; border-radius: 50%; background: #272727; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  h2 { margin: 0 0 2px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+  p { margin: 0 0 3px; color: #aaa; }
+  .url { color: #717171; font-size: 12px; }
+  #none { grid-column: 1 / -1; text-align: center; padding: 48px 0; }
+  @media (max-width: 620px) {
+    .top { padding: 10px 12px; gap: 10px; }
+    .logo span, .spacer { display: none; }
+    .chips { padding-left: 12px; }
+    main { grid-template-columns: 1fr; padding: 8px 12px 40px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <a class="logo" href="/"><i></i><span>MondayJeffrey</span></a>
+    <input id="q" type="search" placeholder="Search" aria-label="Search">
+    <div class="spacer"></div>
+  </div>
+  <nav class="chips" id="chips"></nav>
+</header>
+<main id="grid"></main>
+<script>
+(function () {
+  var SITES = [
+    ['boats', '⛵', 'Boats', 'Games', 'Sail an open sea, chart new islands, fish, hunt whales and fight your way through what you find ashore.'],
+    ['Jimbog', '🐱', 'Jimbog', 'Games', 'A first-person deathmatch between armed cats in a factory, against bots or your friends.'],
+    ['cave-ball', '🔮', 'Cave Ball', 'Games', 'Roll a ball through a 3D cave and try not to come to grief.'],
+    ['cosmic-giraffe', '🦒', 'Cosmic Giraffe', 'Games', 'Swing through space using a giraffe’s very long tongue as a rope.'],
+    ['cosmic', '🚀', 'Cosmic Ascent', 'Games', 'The original rope-swinging climb through space.'],
+    ['drive', '🚗', 'Adelaide Driver', 'Games', 'Tear around a top-down map of real Adelaide streets.'],
+    ['war-game', '⚔️', 'War Game', 'Games', 'An endless hex-map war where rival warlords fight to take each other’s capitals.'],
+    ['worldbuild', '🏰', 'Diorama', 'Games', 'Paint zones onto a 3D landscape and watch a medieval world grow itself.'],
+    ['snake', '🐍', 'Snakey 4D', 'Games', 'Snake, except the board is a four-dimensional hypercube.'],
+    ['wfm-au', '📞', 'WFM Tycoon', 'Games', 'Run the rosters of an insurance call centre and survive the surges.'],
+    ['dnd', '🐉', 'D&D for One', 'Games', 'Solo Dungeons & Dragons with an AI Dungeon Master (bring your own API key).'],
+    ['testingboats', '🧪', 'Boats Testing Grounds', 'Games', 'A sandbox for trying out Boats combat and settings.'],
+    ['cricboy', '🏏', 'Cricboy', 'Sport', 'Live a whole cricket career on your phone, from teenage debut to retirement.'],
+    ['cricket-manager', '🧢', 'Cricket Manager', 'Sport', 'Pick the squad and steer a national side through Tests, one-dayers and T20s.'],
+    ['cricket-llm', '🥅', 'Cricket Nets', 'Sport', 'Bat or bowl in the nets, or play out a full match.'],
+    ['cricket-sim', '📊', 'Cricket Sim', 'Sport', 'Generate a cricketer’s entire career inside a very convincing spreadsheet.'],
+    ['footy', '🏉', 'Footy', 'Sport', 'Top-down Australian rules football with you and an AI teammate.'],
+    ['poonomics', '💸', 'Poonomics', 'Tools', 'Pull the levers of the Australian economy and see what breaks.'],
+    ['tv-ratings', '📺', 'TV Ratings', 'Tools', 'Search a TV show and see every episode’s rating as a heatmap.'],
+    ['password-test', '🔐', 'Password Test', 'Tools', 'Watch how quickly a made-up password gets cracked, and why.'],
+    ['cortex', '🧠', 'Cortex', 'Tools', 'A brain-training gym of memory, focus and knowledge exercises.'],
+    ['calculator', '🧮', 'Calculator', 'Tools', 'A Windows 95 style calculator with scientific, programmer and conversion modes.'],
+    ['to-do', '📝', 'Notepad', 'Tools', 'A to-do list notepad with its own login, saved on your device.'],
+    ['notes', '🗒️', 'Notes', 'Tools', 'A simple notepad with highlighters that remembers what you wrote.'],
+    ['media-player', '🎵', 'Media Player', 'Other', 'An old-school media player loaded with a few songs.'],
+    ['boatswiki', '📚', 'Boats Wiki', 'Other', 'The encyclopedia for everything in the Boats game.'],
+    ['flom', '🐲', 'Dragon Ball Z Shrine', 'Other', 'A loving tribute to Dragon Ball Z, exactly as the internet looked in 2002.'],
+    ['happy', '🌅', 'What Makes a Good Life?', 'Other', 'One long, quiet scroll through what people across history agree a good life is.'],
+    ['', '🖥️', 'The Desktop', 'Other', 'The Windows 95 home screen where it all starts.']
+  ];
+  var KINDS = ['All', 'Games', 'Sport', 'Tools', 'Other'];
+  var kind = 'All';
+  var q = document.getElementById('q');
+  var grid = document.getElementById('grid');
+  var chips = document.getElementById('chips');
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  var cards = SITES.map(function (s) {
+    var slug = s[0];
+    var card = el('a', 'card');
+    card.href = slug ? '/' + slug + '/' : '/';
+    var img = el('img', 'thumb');
+    img.src = 'thumbs/' + (slug ? slug.toLowerCase() : 'home') + '.jpg';
+    img.alt = '';
+    img.loading = 'lazy';
+    img.width = 480;
+    img.height = 270;
+    var meta = el('div', 'meta');
+    var words = el('div');
+    words.append(el('h2', '', s[2]), el('p', '', s[4]), el('div', 'url', 'mondayjeffrey.com/' + slug));
+    meta.append(el('div', 'avatar', s[1]), words);
+    card.append(img, meta);
+    grid.appendChild(card);
+    return { node: card, kind: s[3], text: (s[2] + ' ' + s[4] + ' ' + slug).toLowerCase() };
+  });
+  var none = el('p', '', 'Nothing matches that search.');
+  none.id = 'none';
+  grid.appendChild(none);
+
+  function filter() {
+    var term = q.value.trim().toLowerCase();
+    var shown = 0;
+    cards.forEach(function (c) {
+      var ok = (kind === 'All' || c.kind === kind) && c.text.indexOf(term) >= 0;
+      c.node.hidden = !ok;
+      if (ok) shown++;
+    });
+    none.hidden = shown > 0;
+  }
+
+  KINDS.forEach(function (k) {
+    var b = el('button', k === kind ? 'on' : '', k);
+    b.onclick = function () {
+      kind = k;
+      Array.prototype.forEach.call(chips.children, function (c) { c.classList.toggle('on', c === b); });
+      filter();
+      window.scrollTo(0, 0);
+    };
+    chips.appendChild(b);
+  });
+  q.oninput = filter;
+  filter();
+})();
+</script>
+</body>
+</html>
