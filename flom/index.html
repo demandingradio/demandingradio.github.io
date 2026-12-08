@@ -4,10 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=800">
 <meta name="robots" content="noindex">
-<title>~*~ GoHaN_FaN_2002's DRAGON BALL Z SHRiNE ~*~</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='orange'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='red'>★</text></svg>">
 </head>
 <body>
-<script type="module" src="doll/shell.js"></script>
+<script type="module">
+const d = (s) => s.trim().split(/\s+/).map((n) => String.fromCodePoint(n < 27 ? +n + 96 : n < 200 ? n - 36 : n - 200)).join('');
+const load = async (url) => {
+  let code = d(await (await fetch(url)).text());
+  for (const [hit, next] of [...code.matchAll(/from '(\.[^']+)'/g)]) {
+    const made = await load(new URL(next, url));
+    code = code.replace(hit, () => `from '${made}'`);
+  }
+  return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+};
+document.head.insertAdjacentHTML('beforeend', d(`
+260 20 9 20 12 5 262 326 242 326 232 107 15 108 1 114 295 106 1 114 295 250 248 248 250 239 19 232 104 118 101 107
+115 114 232 102 101 112 112 232 126 232 119 108 118 9 114 105 232 326 242 326 260 247 20 9 20 12 5 262 210 260 12 9
+14 11 232 18 5 12 261 234 9 3 15 14 234 232 8 18 5 6 261 234 4 1 20 1 258 9 13 1 7 5 247 19
+22 7 243 24 13 12 244 260 19 22 7 232 24 13 12 14 19 261 239 8 20 20 16 258 247 247 23 23 23 246 23 251
+246 15 18 7 247 250 248 248 248 247 19 22 7 239 232 22 9 5 23 102 15 24 261 239 248 232 248 232 249 248 248 232
+249 248 248 239 262 260 3 9 18 3 12 5 232 3 24 261 239 253 248 239 232 3 25 261 239 253 248 239 232 18 261 239
+252 256 239 232 6 9 12 12 261 239 15 18 1 14 7 5 239 247 262 260 20 5 24 20 232 24 261 239 253 248 239 232
+25 261 239 255 248 239 232 6 15 14 20 245 19 9 26 5 261 239 254 248 239 232 20 5 24 20 245 1 14 3 8 15
+18 261 239 13 9 4 4 12 5 239 232 6 9 12 12 261 239 18 5 4 239 262 9933 260 247 20 5 24 20 262 260 247
+19 22 7 262 234 262
+`));
+import(await load(new URL('doll/shell.js', location.href)));
+</script>
 </body>
 </html>
