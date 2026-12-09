@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>First Home - Prospect housing market simulator</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header>
+    <a href="../index.html" class="back">← desktop</a>
+    <h1>First Home <small>Prospect SA</small></h1>
+    <div class="clockbox"><span id="date">loading…</span></div>
+    <div class="transport">
+      <button id="play" disabled>▶ Run</button>
+      <button id="step" disabled>+1 month</button>
+      <select id="speed" aria-label="Simulation speed">
+        <option value="1">1 month/tick</option>
+        <option value="3">3 months/tick</option>
+        <option value="12">1 year/tick</option>
+      </select>
+      <button id="reset" disabled>Reset</button>
+      <button id="branch" disabled>Save branch</button>
+    </div>
+    <div id="headline"></div>
+  </header>
+
+  <main>
+    <aside id="controls">
+      <div class="ctlhead"><h2>Settings</h2><button id="defaults">Today's settings</button></div>
+      <p class="hint">Changes apply from the current month.</p>
+      <div id="vars"></div>
+    </aside>
+
+    <section id="mapwrap">
+      <div id="map"></div>
+      <div id="mapbar">
+        <label>Colour by
+          <select id="metric">
+            <option value="value">Estimated value</option>
+            <option value="change">Change since start</option>
+            <option value="perM2">Value per m² of land</option>
+            <option value="rent">Weekly rent (rented homes)</option>
+            <option value="status">What is happening</option>
+          </select>
+        </label>
+        <div id="maplegend"></div>
+      </div>
+      <div id="loading">Building 6,900 homes and their households…</div>
+    </section>
+
+    <aside id="side">
+      <nav id="tabs">
+        <button data-tab="overview" class="on">Suburb</button>
+        <button data-tab="property">Property</button>
+        <button data-tab="graphs">Graphs</button>
+        <button data-tab="compare">Compare</button>
+        <button data-tab="about">Data &amp; model</button>
+      </nav>
+
+      <div class="tab" id="tab-overview">
+        <div id="stats"></div>
+        <h3>Observed medians (SA Government sales data)</h3>
+        <div id="observed"></div>
+      </div>
+
+      <div class="tab" id="tab-property" hidden>
+        <input id="search" list="addresses" placeholder="Search an address…" autocomplete="off">
+        <datalist id="addresses"></datalist>
+        <div id="property"><p class="hint">Click a lot on the map, or search for an address.</p></div>
+      </div>
+
+      <div class="tab" id="tab-graphs" hidden>
+        <h3>House price: observed, then simulated</h3>
+        <div id="g-price"></div>
+        <h3>Median weekly rent</h3>
+        <div id="g-rent"></div>
+        <h3>Price to household income</h3>
+        <div id="g-pti"></div>
+        <h3>New-buyer repayments, share of take-home pay</h3>
+        <div id="g-repay"></div>
+        <h3>Sales per month</h3>
+        <div id="g-sales"></div>
+        <h3>Rental vacancy rate</h3>
+        <div id="g-vac"></div>
+        <h3>Mortgages in arrears</h3>
+        <div id="g-arr"></div>
+        <p class="hint">Dashed lines mark months where you changed a setting.</p>
+      </div>
+
+      <div class="tab" id="tab-compare" hidden>
+        <p class="hint">Runs two futures from the month you are on now, with the same random draws, so the difference is down to the settings.</p>
+        <div class="row"><label>Scenario A</label><select id="cmpA"></select></div>
+        <div class="row"><label>Scenario B</label><select id="cmpB"></select></div>
+        <div class="row"><label>Horizon</label>
+          <select id="cmpYears"><option value="3">3 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select>
+          <button id="runCompare" disabled>Run both</button>
+        </div>
+        <div id="cmpProgress" class="hint"></div>
+        <div id="cmpResult"></div>
+        <h3>Saved branches</h3>
+        <div id="branches"></div>
+      </div>
+
+      <div class="tab" id="tab-about" hidden></div>
+    </aside>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
