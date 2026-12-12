@@ -1,4 +1,4 @@
-// Umpire's Call — game flow, animation, Hawk-Eye style review.
+// Umpire's Call — game flow, animation, and the TV review (edge check, then ball tracking).
 'use strict';
 
 (() => {
@@ -18,17 +18,17 @@
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.08;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 1500);
-  const world = World.build(scene);
+  World.build(scene);
 
-  let view = localStorage.getItem('umpire.view') || 'focus';
-  const VIEW_FOV = { focus: 22, wide: 40 };
+  let view = localStorage.getItem('umpire.view2') || 'wide';
+  const VIEW_FOV = { focus: 21, wide: 33 };
   const UMP_POS = w(0, 1.68, -1.75);
-  const UMP_LOOK = w(0, 0.62, 20.12);
-  const REV_POS = w(0.0, 4.6, 5.5);
-  const REV_LOOK = w(0, 0.1, 17.6);
+  const UMP_LOOK = w(0, 0.75, 20.12);
+  const REV_TARGET = w(0, 0.3, 17.6);
+  const REV_POS = w(0.0, 4.4, 6.8);
 
   function resize() {
     const W = window.innerWidth, H = window.innerHeight;
@@ -47,42 +47,53 @@
   }
 
   // ---------------- people ----------------
-  const NAVY = 0x1d2b53;
+  const NAVY = 0x1d2b53, MAROON = 0x6d1020;
   const batter = new Figure.Rig({ pads: true, helmet: NAVY, gloves: true, bat: true, longSleeve: true });
   const nonStriker = new Figure.Rig({ pads: true, helmet: NAVY, gloves: true, bat: true, longSleeve: true });
-  const bowler = new Figure.Rig({ cap: 0x7a1020 });
-  const keeper = new Figure.Rig({ pads: true, gloves: true, gloveColor: 0xffffff, cap: 0x7a1020, longSleeve: true });
-  const sqUmp = new Figure.Rig({ hat: 0xf8f8f8, kit: 0xf4f4f4, trousers: 0x23262e, longSleeve: true, shoe: 0x111111 });
+  const bowler = new Figure.Rig({ cap: MAROON, longSleeve: false });
+  const keeper = new Figure.Rig({ pads: true, gloves: true, keeper: true, gloveColor: 0xf2f2f2, cap: MAROON, longSleeve: true });
+  const sqUmp = new Figure.Rig({ hat: 0xf6f6f2, kit: 0xf8f8f8, trousers: 0x2a2e38, longSleeve: true, shoe: 0x151515 });
   const fielders = [];
-  for (let i = 0; i < 9; i++) fielders.push(new Figure.Rig({ cap: i % 3 === 0 ? 0x7a1020 : null, helmet: null }));
-  const shortLegHelmet = new Figure.Rig({ helmet: 0x7a1020, pads: false });
+  for (let i = 0; i < 9; i++) fielders.push(new Figure.Rig({ cap: i % 4 === 3 ? null : MAROON, longSleeve: i % 3 === 0 }));
+  const shortLegHelmet = new Figure.Rig({ helmet: MAROON, pads: false, longSleeve: true });
   [batter, nonStriker, bowler, keeper, sqUmp, shortLegHelmet, ...fielders].forEach((f) => scene.add(f.group));
 
   // hex colours are authored in sRGB; the renderer works in linear
   function linearise(root) {
     root.traverse((o) => {
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-      for (const m of ms) if (m.color && !m.userData.lin) { m.color.convertSRGBToLinear(); m.userData.lin = true; }
+      for (const m of ms) if (m.color && !m.userData.lin && !m.map) { m.color.convertSRGBToLinear(); m.userData.lin = true; }
     });
   }
 
-  // ball
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(LBW.R, 16, 12), new THREE.MeshStandardMaterial({ color: 0xb0121c, roughness: 0.35, metalness: 0.05 }));
-  ball.castShadow = true;
+  // ball: red leather with a raised white seam; it spins in flight
+  const ballTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, '#8e0c14'); gr.addColorStop(0.5, '#b8141e'); gr.addColorStop(1, '#8e0c14');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+    g.fillStyle = '#f3e6d0'; g.fillRect(0, 58, 256, 12);
+    g.fillStyle = '#b8141e'; g.fillRect(0, 63, 256, 2);
+    g.fillStyle = 'rgba(255,240,220,0.7)'; for (let x = 0; x < 256; x += 6) { g.fillRect(x, 52, 3, 4); g.fillRect(x + 3, 72, 3, 4); }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  })();
+  const ball = new THREE.Group();
+  const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(LBW.R, 24, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.32, metalness: 0.05 }));
+  ballMesh.rotation.z = Math.PI / 2;  // seam upright, in line with the pitch
+  ballMesh.castShadow = true;
+  ball.add(ballMesh);
   scene.add(ball);
-  const ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
-  ballShadow.rotation.x = -Math.PI / 2;
-  scene.add(ballShadow);
 
   linearise(scene);
 
   // ---------------- game state ----------------
   const G = {
-    state: 'title', level: 'club', ballNo: 0, score: 0, results: [], plan: [], overBowler: null,
-    B: null, t: 0, replaysLeft: 0, decideStart: 0, review: null, appealShown: false, lastT: 0,
+    state: 'title', level: 'test', ballNo: 0, score: 0, results: [], plan: [], overBowler: null,
+    B: null, t: 0, decideStart: 0, review: null, appealShown: false, lastT: 0,
   };
 
-  const LV = () => LBW.LEVELS[G.level];
+  const LV = () => LBW.LEVELS.test;
 
   // ---------------- bowler kinematics ----------------
   function newOverBowler() {
@@ -235,7 +246,7 @@
       if (s.edgeAt) { dBat = s.edgeAt.d; xb = s.edgeAt.x - L * 0.075; }
       else {
         dBat = hit.d - 0.25;
-        const tB = s.T + (dBat - p.P.d) / s.vd1;
+        const tB = s.T + s.tauFor(dBat);
         xb = LBW.pos(s, tB).x - L * p.batGap;
       }
       const toe = p.front ? w(xb, 0.1, dBat) : w(xb, 0.14, dBat);
@@ -302,7 +313,7 @@
       : [[-0.9, 21.6], [-22, 19], [-24, 6], [-8, -17], [9, -16], [25, 8], [32, 20], [16, 55], [-34, 34]];
     B.field = spots.map(([x, d]) => ({ x: x * L, d }));
     B.keeper = pace ? { x: -0.5 * L, d: 34 } : { x: -0.25 * L, d: 20.95 };
-    B.shortLeg = pace ? null : { x: 2.2 * L, d: 18.2 };
+    B.shortLeg = pace ? null : { x: 2.7 * L, d: 17.4 };
     B.sqUmp = { x: 24 * L, d: 19.4 };
     B.ns = { x: B.side === 'over' ? 1.55 : -1.55 };
   }
@@ -327,8 +338,12 @@
     B.field.forEach((f, i) => {
       const fig = fielders[i];
       const dirX = -f.x, dirD = 19.6 - f.d, n = Math.hypot(dirX, dirD) || 1;
-      const close = Math.hypot(f.x, f.d - 20) < 18;
-      const pos = { x: f.x + (dirX / n) * 1.6 * walk, d: f.d + (dirD / n) * 1.6 * walk };
+      const close = n < 18;
+      // walk in a couple of paces, but never into the batter's space: close catchers stay put,
+      // nobody comes inside 12 m of the striker or onto the pitch
+      const step = close ? 0 : Math.min(1.6, Math.max(0, n - 12)) * walk;
+      const pos = { x: f.x + (dirX / n) * step, d: f.d + (dirD / n) * step };
+      if (Math.abs(pos.x) < 2.2 && pos.d > -1.5 && pos.d < 23) pos.x = Math.sign(pos.x || 1) * 2.2;
       fig.group.position.copy(w(pos.x, 0, pos.d));
       faceTo(fig.group, pos, 0, 19.6);
       fig.pose(readyPose(walk, close));
@@ -411,7 +426,7 @@
     poseBowler(B.tRel, B);
     const hw = bowlerHandWorld();
     const R = toP(hw);
-    let L = Math.random() < LV().lhb ? -1 : 1;
+    const L = Math.random() < LV().lhb ? -1 : 1;
     const cat = G.plan[G.ballNo];
     const d = LBW.generateBall({ type: B.bowler.type, spin: B.bowler.spin, R }, L, cat, G.level);
     B.d = d; B.L = d.L;
@@ -423,7 +438,9 @@
       { t: B.tRel + d.s.T, fn: () => Sfx.bounce() },
       { t: B.tImp, fn: () => Sfx.pad() },
     ];
-    if (d.s.edgeAt) B.events.push({ t: B.tRel + d.s.edgeAt.t, fn: () => Sfx.edge(G.level === 'club' ? 0.7 : G.level === 'state' ? 0.45 : 0.3) });
+    if (d.s.edgeAt) B.events.push({ t: B.tRel + d.s.edgeAt.t, fn: () => Sfx.edge(0.35) });
+    // ball rotation: seam-up backspin for pace, side spin for the spinners (visual rate)
+    B.spin = B.bowler.type === 'pace' ? { axis: 'x', rate: -42 } : { axis: 'z', rate: (B.bowler.spin === 'off' ? 1 : -1) * 38 };
     setField(B);
     const kph = Math.round(d.p.speed * 3.6);
     const bw = B.bowler;
@@ -441,19 +458,21 @@
     poseBatter(t, B);
     poseField(t, B);
     const p = ballAt(t, B);
+    ball.rotation.set(0, 0, 0);
     if (p) {
       ball.position.copy(w(p.x, p.y, p.d));
+      const tf = Math.min(t - B.tRel, B.d.s.tImp);
+      ball.rotation[B.spin.axis] = B.spin.rate * tf;
     } else {
       ball.position.copy(bowlerHandWorld()).add(V(0, 0.03, 0));
     }
-    ballShadow.position.set(ball.position.x, 0.012, ball.position.z);
-    ballShadow.material.opacity = clamp(0.4 - ball.position.y * 0.12, 0.08, 0.4);
   }
 
   function fireEvents(t0, t1) {
     const B = G.B;
     for (const e of B.events) if (e.t > t0 && e.t <= t1) e.fn();
   }
+
 
   // ---------------- HUD ----------------
   function renderDots() {
@@ -467,24 +486,17 @@
     }
   }
   function renderTop() {
-    $('lvl').textContent = LV().name;
     $('score').textContent = G.score;
-    const rl = G.replaysLeft;
-    $('replayBtn').textContent = rl === Infinity ? '↺ Replay (R)' : `↺ Replay (${rl})`;
-    $('replayBtn').disabled = rl <= 0;
-    $('replayBtn').hidden = LV().replays === 0;
     $('viewBtn').textContent = view === 'focus' ? '🔭 Focus' : '👁 Wide';
     $('muteBtn').textContent = Sfx.muted ? '🔇' : '🔊';
   }
   function show(id, on) { $(id).hidden = !on; }
 
   // ---------------- flow ----------------
-  function startOver(level) {
-    G.level = level;
+  function startOver() {
     G.ballNo = 0; G.score = 0; G.results = [];
-    G.plan = LBW.overPlan(level);
+    G.plan = LBW.overPlan();
     G.overBowler = newOverBowler();
-    G.replaysLeft = LV().replays;
     show('title', false); show('summary', false); show('hud', true);
     startBall();
   }
@@ -500,16 +512,16 @@
     $('bcSub').textContent = G.B.desc;
     show('ballCard', true);
     $('ballCard').classList.remove('fade'); void $('ballCard').offsetWidth; $('ballCard').classList.add('in');
-    show('decide', false); show('review', false); show('appeal', false);
-    setBatterVisible(true);
+    show('decide', false); show('review', false); show('appeal', false); show('uePanel', false); show('orbitHint', false);
+    setPlayersVisible(true);
+    ball.visible = true;
     renderDots(); renderTop();
     poseAll(0);
   }
 
-  function setBatterVisible(v) {
-    [batter, keeper, shortLegHelmet, nonStriker, bowler, ...fielders].forEach((f) => { f.group.visible = v; });
+  function setPlayersVisible(v) {
+    [batter, keeper, shortLegHelmet, nonStriker, bowler, sqUmp, ...fielders].forEach((f) => { f.group.visible = v; });
     if (v && G.B) shortLegHelmet.group.visible = !!G.B.shortLeg;
-    sqUmp.group.visible = v;
   }
 
   function goDecide() {
@@ -528,9 +540,9 @@
     G.score += pts;
     G.results[G.ballNo] = { call, truth: c.truth, correct, pts, secs, c, desc: G.B.desc, kph: G.B.kph };
     show('decide', false);
-    if (call === 'OUT') { Sfx.out(); flashSignal('OUT'); } else { Sfx.notOut(); flashSignal('NOT OUT'); }
-    setTimeout(() => { if (G.state === 'signal') startReview(); }, 1300);
+    flashSignal(call);
     G.state = 'signal';
+    setTimeout(() => { if (G.state === 'signal') startReview(); }, 1300);
     renderDots(); renderTop();
   }
 
@@ -543,36 +555,111 @@
     setTimeout(() => show('signal', false), 1250);
   }
 
-  function startReplay() {
-    if (G.state !== 'decide' || G.replaysLeft <= 0) return;
-    if (G.replaysLeft !== Infinity) G.replaysLeft--;
-    G.state = 'replay';
-    G.replayFrom = G.B.tRel - 0.9;
-    G.t = G.replayFrom; G.lastT = G.t;
-    show('decide', false);
-    show('replayTag', true);
-    renderTop();
-  }
-
-  // ---------------- review (ball tracking) ----------------
+  // ---------------- the TV review ----------------
+  // Step 1: the third umpire checks for an edge with a slow-motion side-on replay and the
+  // stump-mic trace. Bat first = not out, review over. Step 2: ball tracking.
   const reviewG = new THREE.Group();
   scene.add(reviewG);
+  const trackBall = new THREE.Mesh(new THREE.SphereGeometry(LBW.R * 1.05, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
+  trackBall.visible = false;
+  scene.add(trackBall);
+
   function clearReview() {
     while (reviewG.children.length) {
       const c = reviewG.children.pop();
       c.geometry && c.geometry.dispose();
     }
+    trackBall.visible = false;
     G.review = null;
   }
 
-  const COL = { good: 0x2fd36b, bad: 0xff3b3b, uc: 0xffb000, path: 0xd8262f, proj: 0x46b3ff };
+  const COL = { good: 0x2fd36b, bad: 0xff3b3b, uc: 0xffb000, path: 0xe0262f, proj: 0x46b3ff };
+  const EDGE_SLOW = 0.1;               // slow-motion speed of the edge replay
+  const EDGE_PRE = 0.22, EDGE_POST = 0.18;
 
   function startReview() {
-    const B = G.B, s = B.d.s, c = B.d.c, p = B.d.p;
+    const B = G.B, c = B.d.c;
     G.state = 'review';
     clearReview();
-    setBatterVisible(false);
-    ball.visible = false; ballShadow.visible = false;
+    const R = G.results[G.ballNo];
+    $('rvCards').innerHTML = '';
+    $('rvVerdict').innerHTML = '';
+    show('rvNext', false); show('rvReplay', false); show('rvReset', false);
+    show('review', true);
+    G.review = { stage: 'edge', t: 0, R, c, cards: 0, verdict: false, tracked: false };
+    startEdgeCheck();
+  }
+
+  function edgeCamera() {
+    const B = G.B, hit = B.d.s.padHit;
+    // square on the off side, slightly in front: you can see daylight between bat and pad
+    const off = -B.L;
+    camera.position.copy(w(hit.x + off * 5.2, 0.75, hit.d - 2.6));
+    camera.lookAt(w(hit.x + off * 0.1, 0.4, hit.d - 0.35));
+    camera.fov = fovFor(24); camera.updateProjectionMatrix();
+  }
+
+  function startEdgeCheck() {
+    const r = G.review;
+    r.stage = 'edge'; r.t = 0;
+    setPlayersVisible(true);
+    ball.visible = true;
+    $('rvStage').textContent = 'STEP 1 · CHECKING FOR AN EDGE';
+    $('rvSteps').innerHTML = '<b>① Edge</b> → ② Ball tracking';
+    show('uePanel', true); show('orbitHint', false);
+    r.lastEdgeT = G.B.tRel + G.B.d.s.tImp - EDGE_PRE;
+    G.t = r.lastEdgeT;
+    edgeCamera();
+  }
+
+  function updateEdge(dt) {
+    const r = G.review, B = G.B, s = B.d.s;
+    r.t += dt;
+    const hold = 0.5;
+    const tf = s.tImp - EDGE_PRE + clamp((r.t - hold) * EDGE_SLOW, 0, EDGE_PRE + EDGE_POST);
+    const tNew = B.tRel + tf;
+    fireEvents(r.lastEdgeT, tNew);
+    r.lastEdgeT = tNew;
+    G.t = tNew;
+    poseAll(G.t);
+    edgeCamera();
+    drawEdgeTrace($('ueBig'), tf, true);
+    const done = r.t > hold + (EDGE_PRE + EDGE_POST) / EDGE_SLOW + 0.4;
+    if (done && !r.edgeDone) {
+      r.edgeDone = true;
+      if (r.cards === 0) {
+        addCard('ULTRAEDGE', r.c.bat ? 'SPIKE: BAT FIRST' : 'NO EDGE', r.c.bat ? 'bad' : 'good', true);
+        r.cards = 1;
+      }
+      if (r.c.bat) { showVerdict(); r.stage = 'done'; show('rvReplay', true); $('rvReplay').textContent = '↺ Replay edge check'; }
+      else r.nextAt = r.t + 0.9;
+    }
+    if (r.edgeDone && !r.c.bat && r.nextAt && r.t >= r.nextAt) { r.nextAt = 0; startTracking(); }
+  }
+
+  // ---------- step 2: ball tracking ----------
+  const orbit = { theta: 0, phi: 1, r: 12, target: REV_TARGET.clone() };
+  function resetOrbit() {
+    const off = REV_POS.clone().sub(REV_TARGET);
+    orbit.target.copy(REV_TARGET);
+    orbit.r = off.length();
+    orbit.phi = Math.acos(off.y / orbit.r);
+    orbit.theta = Math.atan2(off.x, off.z);
+  }
+  function orbitPos() {
+    const sp = Math.sin(orbit.phi);
+    return orbit.target.clone().add(V(orbit.r * sp * Math.sin(orbit.theta), orbit.r * Math.cos(orbit.phi), orbit.r * sp * Math.cos(orbit.theta)));
+  }
+
+  function startTracking() {
+    const B = G.B, s = B.d.s, c = B.d.c, p = B.d.p, r = G.review;
+    r.stage = 'track';
+    show('uePanel', false);
+    $('rvStage').textContent = 'STEP 2 · BALL TRACKING';
+    $('rvSteps').innerHTML = '① Edge ✔ → <b>② Ball tracking</b>';
+    while (reviewG.children.length) { const ch = reviewG.children.pop(); ch.geometry && ch.geometry.dispose(); }
+    setPlayersVisible(false);
+    ball.visible = false;
 
     // the in-line zone, stumps to stumps
     const zone = new THREE.Mesh(new THREE.PlaneGeometry(LBW.SH * 2, 20.12), new THREE.MeshBasicMaterial({ color: 0x3a8dff, transparent: true, opacity: 0.22, depthWrite: false }));
@@ -582,156 +669,243 @@
       const ln = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 20.12), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.8 }));
       ln.rotation.x = -Math.PI / 2; ln.position.copy(w(sx, 0.012, 10.06)); reviewG.add(ln);
     }
-
-    // live path
-    const pts = [];
-    const tEnd = s.tImp;
-    for (let i = 0; i <= 120; i++) { const q = LBW.pos(s, (tEnd * i) / 120); pts.push(w(q.x, q.y, q.d)); }
+    // live path, release to pad
+    const N = 140;
+    const livePts = [];
+    for (let i = 0; i <= N; i++) { const q = LBW.pos(s, (s.tImp * i) / N); livePts.push(w(q.x, q.y, q.d)); }
     const tube = (arr, col, op) => {
-      const curve = new THREE.CatmullRomCurve3(arr);
-      const geo = new THREE.TubeGeometry(curve, arr.length * 2, LBW.R, 10, false);
+      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arr), arr.length * 2, LBW.R, 10, false);
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op, depthWrite: op >= 1 }));
       geo.setDrawRange(0, 0);
       reviewG.add(m);
       return m;
     };
-    const live = tube(pts, COL.path, 1);
-    let proj = null;
-    if (!c.bat) {
-      const pp = [];
-      const tau0 = s.tImpTrue - s.T, tau1 = s.tStumps - s.T;
-      for (let i = 0; i <= 30; i++) { const q = s.post(lerp(tau0, tau1, i / 30)); pp.push(w(q.x, q.y, q.d)); }
-      proj = tube(pp, COL.proj, 0.6);
-    }
+    r.live = tube(livePts, COL.path, 1);
+    r.livePts = livePts;
+    const projPts = [];
+    const tau0 = s.tImpTrue - s.T, tau1 = s.tStumps - s.T;
+    for (let i = 0; i <= 30; i++) { const q = s.post(lerp(tau0, tau1, i / 30)); projPts.push(w(q.x, q.y, q.d)); }
+    r.proj = tube(projPts, COL.proj, 0.6);
+    r.projPts = projPts;
 
-    // markers
-    const disc = (r, col) => new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
-    const pitchCol = c.pitch === 'leg' ? COL.bad : COL.good;
-    const pm = disc(LBW.R * 1.5, pitchCol); pm.rotation.x = -Math.PI / 2; pm.position.copy(w(p.P.x, 0.014, p.P.d)); pm.visible = false; reviewG.add(pm);
-    const impCol = c.bat ? 0x888888 : (!c.impactCounts ? COL.good : c.impact === 'inline' ? COL.good : c.impact === 'uc' ? COL.uc : COL.bad);
-    const im = disc(LBW.R * 1.25, impCol); im.position.copy(w(s.padHit.x, s.padHit.y, s.padHit.d - 0.04)); im.visible = false; reviewG.add(im);
-    let ghost = null;
-    if (!c.bat) {
-      const wkCol = c.wickets === 'hitting' ? COL.good : c.wickets === 'uc' ? COL.uc : COL.bad;
-      ghost = new THREE.Mesh(new THREE.SphereGeometry(LBW.R, 16, 12), new THREE.MeshBasicMaterial({ color: wkCol, transparent: true, opacity: 0.85 }));
-      ghost.position.copy(w(s.stp.x, s.stp.y, LBW.STUMP_D - 0.04)); ghost.visible = false; reviewG.add(ghost);
-      // stump zone outline
-      const box = new THREE.Mesh(new THREE.PlaneGeometry(LBW.SH * 2, LBW.SHT), new THREE.MeshBasicMaterial({ color: wkCol, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
-      box.position.copy(w(0, LBW.SHT / 2, LBW.STUMP_D - 0.03)); box.visible = false; reviewG.add(box);
-      ghost.userData.box = box;
-    }
-    let edgeMark = null;
-    if (s.edgeAt) {
-      edgeMark = new THREE.Mesh(new THREE.SphereGeometry(LBW.R * 1.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
-      edgeMark.position.copy(w(s.edgeAt.x, s.edgeAt.y, s.edgeAt.d)); edgeMark.visible = false; reviewG.add(edgeMark);
-    }
-
+    const disc = (rad, col) => new THREE.Mesh(new THREE.CircleGeometry(rad, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
+    r.pm = disc(LBW.R * 1.5, c.pitch === 'leg' ? COL.bad : COL.good);
+    r.pm.rotation.x = -Math.PI / 2; r.pm.position.copy(w(p.P.x, 0.014, p.P.d)); reviewG.add(r.pm);
+    const impCol = !c.impactCounts ? COL.good : c.impact === 'inline' ? COL.good : c.impact === 'uc' ? COL.uc : COL.bad;
+    r.im = disc(LBW.R * 1.25, impCol); r.im.position.copy(w(s.padHit.x, s.padHit.y, s.padHit.d - 0.04)); reviewG.add(r.im);
+    const wkCol = c.wickets === 'hitting' ? COL.good : c.wickets === 'uc' ? COL.uc : COL.bad;
+    r.ghost = new THREE.Mesh(new THREE.SphereGeometry(LBW.R, 16, 12), new THREE.MeshBasicMaterial({ color: wkCol, transparent: true, opacity: 0.85 }));
+    r.ghost.position.copy(w(s.stp.x, s.stp.y, LBW.STUMP_D - 0.04)); reviewG.add(r.ghost);
+    r.box = new THREE.Mesh(new THREE.PlaneGeometry(LBW.SH * 2, LBW.SHT), new THREE.MeshBasicMaterial({ color: wkCol, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+    r.box.position.copy(w(0, LBW.SHT / 2, LBW.STUMP_D - 0.03)); reviewG.add(r.box);
+    // a pad-shaped ghost so you can see where the ball struck
+    r.padGhost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
+    r.padGhost.position.copy(w(s.padHit.x, 0.32, s.padHit.d + 0.09)); reviewG.add(r.padGhost);
     linearise(reviewG);
-    // panel
-    const R = G.results[G.ballNo];
-    $('rvCards').innerHTML = '';
-    $('rvVerdict').innerHTML = '';
-    show('rvNext', false);
-    show('review', true);
-    const cards = [];
-    const addCard = (label, value, cls) => cards.push({ label, value, cls });
-    addCard('ULTRAEDGE', c.bat ? 'SPIKE — BAT' : 'NO BAT', c.bat ? 'bad' : 'good');
-    addCard('PITCHING', c.pitch === 'leg' ? 'OUTSIDE LEG' : c.pitch === 'off' ? 'OUTSIDE OFF' : 'IN LINE', c.pitch === 'leg' ? 'bad' : 'good');
-    if (!c.bat) {
-      const impTxt = !c.impactCounts ? 'OUTSIDE OFF · NO SHOT' : c.impact === 'inline' ? 'IN LINE' : c.impact === 'uc' ? "UMPIRE'S CALL" : ('OUTSIDE ' + (c.impSide === 'off' ? 'OFF' : 'LEG'));
-      addCard('IMPACT', impTxt, !c.impactCounts ? 'good' : c.impact === 'inline' ? 'good' : c.impact === 'uc' ? 'uc' : 'bad');
-      const wkTxt = c.wickets === 'hitting' ? 'HITTING' : c.wickets === 'uc' ? "UMPIRE'S CALL" : (c.missWhy === 'over' ? 'MISSING · OVER' : 'MISSING');
-      addCard('WICKETS', wkTxt, c.wickets === 'hitting' ? 'good' : c.wickets === 'uc' ? 'uc' : 'bad');
+
+    r.liveCount = r.live.geometry.index.count;
+    r.projCount = r.proj.geometry.index.count;
+    r.tt = 0;
+    // camera glides from the edge camera into the orbit view
+    resetOrbit();
+    r.glide = 0;
+    r.camFrom = camera.position.clone();
+    r.lookFrom = camera.getWorldDirection(V(0, 0, 0)).multiplyScalar(5).add(camera.position);
+    r.fovFrom = camera.fov;
+    show('orbitHint', true);
+    show('rvReset', true);
+  }
+
+  function setTrackVisibility(pl, pp) {
+    const r = G.review, s = G.B.d.s;
+    r.live.geometry.setDrawRange(0, Math.floor(r.liveCount * pl / 3) * 3);
+    r.proj.geometry.setDrawRange(0, Math.floor(r.projCount * pp / 3) * 3);
+    r.pm.visible = pl >= s.T / s.tImp;
+    r.im.visible = pl >= 1;
+    r.ghost.visible = pp >= 1;
+    r.box.visible = pp >= 1;
+    // the tracked ball rides along the path
+    trackBall.visible = pl > 0 && !(pp >= 1);
+    if (pl < 1) {
+      const i = pl * (r.livePts.length - 1), i0 = Math.floor(i), k = i - i0;
+      trackBall.position.copy(r.livePts[i0]).lerp(r.livePts[Math.min(i0 + 1, r.livePts.length - 1)], k);
+    } else if (pp < 1) {
+      const i = pp * (r.projPts.length - 1), i0 = Math.floor(i), k = i - i0;
+      trackBall.position.copy(r.projPts[i0]).lerp(r.projPts[Math.min(i0 + 1, r.projPts.length - 1)], k);
     }
-    G.review = { t: 0, live, proj, pm, im, ghost, edgeMark, cards, shown: 0, verdict: false, R, c, liveCount: live.geometry.index.count, projCount: proj ? proj.geometry.index.count : 0 };
-    drawEdge(0);
+  }
+
+  function updateTrack(dt) {
+    const r = G.review;
+    r.t += dt;
+    r.tt += dt;
+    // camera: glide in, then the user's orbit
+    if (r.glide < 1) {
+      r.glide = Math.min(1, r.glide + dt / 1.1);
+      const k = smooth(r.glide);
+      camera.position.lerpVectors(r.camFrom, orbitPos(), k);
+      camera.lookAt(r.lookFrom.clone().lerp(orbit.target, k));
+      camera.fov = fovFor(lerp(r.fovFrom, 30, k));
+    } else {
+      camera.position.copy(orbitPos());
+      camera.lookAt(orbit.target);
+      camera.fov = fovFor(30);
+    }
+    camera.updateProjectionMatrix();
+    // path animation (replayable)
+    const tt = r.tt;
+    const pl = smooth((tt - 0.5) / 1.8);
+    const pp = smooth((tt - 2.4) / 0.9);
+    setTrackVisibility(pl, pp);
+    // cards appear once, in TV order
+    if (!r.tracked) {
+      const due = [[1.6, 'pitch'], [2.4, 'impact'], [3.4, 'wickets']];
+      while (r.cards - 1 < due.length && tt >= due[r.cards - 1][0]) {
+        const what = due[r.cards - 1][1];
+        const c = r.c;
+        if (what === 'pitch') addCard('PITCHING', c.pitch === 'leg' ? 'OUTSIDE LEG' : c.pitch === 'off' ? 'OUTSIDE OFF' : 'IN LINE', c.pitch === 'leg' ? 'bad' : 'good');
+        if (what === 'impact') {
+          const txt = !c.impactCounts ? 'OUTSIDE OFF · NO SHOT' : c.impact === 'inline' ? 'IN LINE' : c.impact === 'uc' ? "UMPIRE'S CALL" : ('OUTSIDE ' + (c.impSide === 'off' ? 'OFF' : 'LEG'));
+          addCard('IMPACT', txt, !c.impactCounts ? 'good' : c.impact === 'inline' ? 'good' : c.impact === 'uc' ? 'uc' : 'bad');
+        }
+        if (what === 'wickets') {
+          const txt = c.wickets === 'hitting' ? 'HITTING' : c.wickets === 'uc' ? "UMPIRE'S CALL" : (c.missWhy === 'over' ? 'MISSING · OVER' : 'MISSING');
+          addCard('WICKETS', txt, c.wickets === 'hitting' ? 'good' : c.wickets === 'uc' ? 'uc' : 'bad');
+        }
+        r.cards++;
+      }
+      if (tt >= 4.0) {
+        r.tracked = true;
+        showVerdict();
+        show('rvReplay', true);
+        $('rvReplay').textContent = '↺ Replay Hawk-Eye';
+      }
+    }
+  }
+
+  function addCard(label, value, cls, withTrace) {
+    const el = document.createElement('div');
+    el.className = 'rcard ' + cls;
+    el.innerHTML = `<span>${label}</span><b>${value}</b>`;
+    if (withTrace) {
+      const cv = document.createElement('canvas'); cv.width = 320; cv.height = 56;
+      el.appendChild(cv);
+      drawEdgeTrace(cv, G.B.d.s.tImp + EDGE_POST, false);
+    }
+    $('rvCards').appendChild(el);
+    Sfx.blip();
+  }
+
+  function showVerdict() {
+    const r = G.review;
+    if (r.verdict) return;
+    r.verdict = true;
+    const R = r.R, c = r.c;
+    const truthTxt = c.truth === 'UC' ? "UMPIRE'S CALL" : c.truth;
+    $('rvVerdict').innerHTML = `
+      <div class="vd ${R.correct ? 'ok' : 'no'}">${R.correct ? '✔ CORRECT' : '✘ WRONG'}</div>
+      <div class="vline">You gave <b>${R.call}</b> · The review says <b>${truthTxt}</b></div>
+      <div class="vwhy">${LBW.explain(c)}${c.bat ? ' No need for ball tracking.' : ''}</div>
+      <div class="vpts">${R.correct ? '+' + R.pts + ' pts' + (R.pts > 100 ? ' (incl. quick-decision bonus)' : '') : 'No points'}</div>`;
+    show('rvNext', true);
+    $('rvNext').textContent = G.ballNo >= 5 ? 'See the over ▶' : 'Next ball ▶';
+    R.correct ? Sfx.good() : Sfx.bad();
+  }
+
+  function replayReview() {
+    const r = G.review;
+    if (!r) return;
+    if (r.stage === 'track') { r.tt = 0.35; return; }
+    // edge-only reviews replay the slow-motion edge check
+    r.stage = 'edge'; r.t = 0; r.edgeDone = false; r.nextAt = 0;
+    startEdgeCheck();
   }
 
   function updateReview(dt) {
     const r = G.review; if (!r) return;
-    r.t += dt;
-    const t = r.t;
-    // camera glide
-    const k = smooth(t / 1.1);
-    camera.position.lerpVectors(UMP_POS, REV_POS, k);
-    const look = UMP_LOOK.clone().lerp(REV_LOOK, k);
-    camera.lookAt(look);
-    camera.fov = fovFor(lerp(VIEW_FOV[view], 21, k)); camera.updateProjectionMatrix();
-    // path draw
-    const pl = smooth((t - 0.6) / 1.6);
-    r.live.geometry.setDrawRange(0, Math.floor(r.liveCount * pl / 3) * 3);
-    const pitchT = r.c && G.B.d.s.T / G.B.d.s.tImp;
-    r.pm.visible = pl >= pitchT;
-    if (r.edgeMark) r.edgeMark.visible = pl >= G.B.d.s.edgeAt.t / G.B.d.s.tImp;
-    r.im.visible = pl >= 1;
-    if (r.proj) {
-      const pp = smooth((t - 2.3) / 0.8);
-      r.proj.geometry.setDrawRange(0, Math.floor(r.projCount * pp / 3) * 3);
-      if (r.ghost) { r.ghost.visible = pp >= 1; r.ghost.userData.box.visible = pp >= 1; }
-    }
-    drawEdge(clamp((t - 0.4) / 1.4, 0, 1));
-    // cards
-    const due = [0.5, 1.7, 2.3, 3.2];
-    while (r.shown < r.cards.length && t >= due[r.shown]) {
-      const cd = r.cards[r.shown++];
-      const el = document.createElement('div');
-      el.className = 'rcard ' + cd.cls;
-      el.innerHTML = `<span>${cd.label}</span><b>${cd.value}</b>`;
-      if (cd.label === 'ULTRAEDGE') { edgeCv.hidden = false; el.appendChild(edgeCv); }
-      $('rvCards').appendChild(el);
-      Sfx.blip();
-    }
-    if (!r.verdict && t >= (r.cards.length > 2 ? 3.9 : 2.6)) {
-      r.verdict = true;
-      const R = r.R, c = r.c;
-      const truthTxt = c.truth === 'UC' ? "UMPIRE'S CALL" : c.truth;
-      $('rvVerdict').innerHTML = `
-        <div class="vd ${R.correct ? 'ok' : 'no'}">${R.correct ? '✔ CORRECT' : '✘ WRONG'}</div>
-        <div class="vline">You gave <b>${R.call}</b> · Ball tracking says <b>${truthTxt}</b></div>
-        <div class="vwhy">${LBW.explain(c)}</div>
-        <div class="vpts">${R.correct ? '+' + R.pts + ' pts' + (R.pts > 100 ? ' (incl. quick-decision bonus)' : '') : 'No points'}</div>`;
-      show('rvNext', true);
-      $('rvNext').textContent = G.ballNo >= 5 ? 'See the over ▶' : 'Next ball ▶';
-      R.correct ? Sfx.good() : Sfx.bad();
-    }
+    if (r.stage === 'edge') updateEdge(dt);
+    else if (r.stage === 'track') updateTrack(dt);
+    else if (r.stage === 'done') { r.t += dt; edgeCamera(); }
   }
 
-  const edgeCv = $('edgeCanvas');
-  const edgeCtx = edgeCv.getContext('2d');
-  function drawEdge(prog) {
-    const cv = edgeCv, g = edgeCtx, W = cv.width, H = cv.height;
+  // UltraEdge-style stump-mic trace, drawn up to flight time `tNow`
+  function drawEdgeTrace(cv, tNow, big) {
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height;
     g.clearRect(0, 0, W, H);
-    g.fillStyle = '#0b1320'; g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(255,255,255,0.08)';
-    for (let x = 0; x < W; x += 20) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    g.fillStyle = '#071019'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(90,200,255,0.1)'; g.lineWidth = 1;
+    for (let x = 0; x < W; x += W / 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
     if (!G.B) return;
     const s = G.B.d.s;
-    const span = 0.12; // seconds shown around impact
-    const t0 = s.tImp - span * 0.7;
+    const t0 = s.tImp - EDGE_PRE, span = EDGE_PRE + EDGE_POST;
     const xOf = (t) => ((t - t0) / span) * W;
-    const padX = xOf(s.tImp), edgeX = s.edgeAt ? xOf(s.edgeAt.t) : -999;
-    g.strokeStyle = '#5ee3ff'; g.lineWidth = 1.4; g.beginPath();
-    const n = Math.floor(W * prog);
-    const seed = G.ballNo * 13.7;
+    const padX = xOf(s.tImp), edgeX = s.edgeAt ? xOf(s.edgeAt.t) : -9999;
+    const n = Math.floor(clamp(xOf(tNow), 0, W));
+    const amp = H / 2 - 4, sc = W / 320;
+    g.strokeStyle = '#5ee3ff'; g.lineWidth = big ? 2 : 1.4; g.beginPath();
     for (let x = 0; x <= n; x++) {
-      let a = (Math.sin(x * 1.7 + seed) * 0.5 + Math.sin(x * 4.3 + seed) * 0.5) * 2;
-      const dp = x - padX;
-      if (dp >= 0 && dp < 40) a += Math.sin(dp * 0.6) * 22 * Math.exp(-dp / 12);
-      const de = x - edgeX;
-      if (de >= 0 && de < 8) a += (de % 2 ? -1 : 1) * 26 * Math.exp(-de / 2.5);
+      let a = (Math.sin(x * 1.7 / sc + G.ballNo) * 0.5 + Math.sin(x * 4.3 / sc + 1.3) * 0.5) * amp * 0.05;
+      const dp = (x - padX) / sc;
+      if (dp >= 0 && dp < 40) a += Math.sin(dp * 0.6) * amp * 0.75 * Math.exp(-dp / 12);
+      const de = (x - edgeX) / sc;
+      if (de >= 0 && de < 9) a += ((Math.floor(de * 2) % 2) ? -1 : 1) * amp * 0.95 * Math.exp(-de / 2.5);
       const y = H / 2 - a;
       x ? g.lineTo(x, y) : g.moveTo(x, y);
     }
     g.stroke();
+    if (big) {
+      // ball position marker (a vertical cursor)
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.moveTo(n, 0); g.lineTo(n, H); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = `${12 * sc / 2}px Barlow, Arial`;
+      if (n > padX && padX > 0) g.fillText('PAD', padX + 4, 16);
+      if (s.edgeAt && n > edgeX) { g.fillStyle = '#ff6b6b'; g.fillText('BAT', edgeX - 34, 16); }
+    }
   }
 
   function nextBall() {
     if (G.state !== 'review' || !G.review || !G.review.verdict) return;
     G.ballNo++;
-    ball.visible = true; ballShadow.visible = true;
+    show('orbitHint', false); show('uePanel', false);
     if (G.ballNo >= 6) return showSummary();
     startBall();
   }
+
+  // ---------------- orbit controls (ball tracking) ----------------
+  const pointers = new Map();
+  let pinchDist = 0;
+  const canOrbit = () => G.state === 'review' && G.review && G.review.stage === 'track';
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!canOrbit()) return;
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (G.review.glide < 1) G.review.glide = 1;
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); }
+    $('orbitHint').classList.add('used');
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId) || !canOrbit()) return;
+    const prev = pointers.get(e.pointerId);
+    const cur = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, cur);
+    if (pointers.size === 1) {
+      orbit.theta -= (cur.x - prev.x) * 0.006;
+      orbit.phi = clamp(orbit.phi - (cur.y - prev.y) * 0.006, 0.12, 1.5);
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist) orbit.r = clamp(orbit.r * pinchDist / d, 1.5, 40);
+      pinchDist = d;
+    }
+  });
+  const endPtr = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchDist = 0; };
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
+  canvas.addEventListener('wheel', (e) => {
+    if (!canOrbit()) return;
+    e.preventDefault();
+    orbit.r = clamp(orbit.r * Math.exp(e.deltaY * 0.0012), 1.5, 40);
+  }, { passive: false });
 
   // ---------------- summary ----------------
   const RATINGS = [
@@ -745,11 +919,12 @@
   function showSummary() {
     G.state = 'summary';
     clearReview();
-    setBatterVisible(true);
+    setPlayersVisible(true);
+    ball.visible = true;
     show('review', false); show('hud', false); show('decide', false);
     const right = G.results.filter((r) => r.correct).length;
     const [, title, blurb] = RATINGS.find(([n]) => right >= n);
-    const key = 'umpire.best.' + G.level;
+    const key = 'umpire.best.test';
     const best = +(localStorage.getItem(key) || 0);
     const isBest = G.score > best;
     if (isBest) localStorage.setItem(key, G.score);
@@ -766,24 +941,27 @@
   // ---------------- input ----------------
   $('btnOut').onclick = () => decide('OUT');
   $('btnNot').onclick = () => decide('NOT OUT');
-  $('replayBtn').onclick = () => startReplay();
   $('rvNext').onclick = () => nextBall();
-  $('viewBtn').onclick = () => { view = view === 'focus' ? 'wide' : 'focus'; localStorage.setItem('umpire.view', view); renderTop(); };
-  $('muteBtn').onclick = () => { Sfx.setMuted(!Sfx.muted); localStorage.setItem('umpire.mute', Sfx.muted ? '1' : ''); renderTop(); };
+  $('rvReplay').onclick = () => replayReview();
+  $('rvReset').onclick = () => { resetOrbit(); };
+  $('viewBtn').onclick = () => { view = view === 'focus' ? 'wide' : 'focus'; localStorage.setItem('umpire.view2', view); renderTop(); };
+  $('muteBtn').onclick = () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); localStorage.setItem('umpire.mute', Sfx.muted ? '1' : ''); renderTop(); };
   if (localStorage.getItem('umpire.mute')) Sfx.setMuted(true);
-  document.querySelectorAll('[data-level]').forEach((b) => {
-    b.onclick = () => { Sfx.init(); startOver(b.dataset.level); };
-  });
-  $('smAgain').onclick = () => startOver(G.level);
-  $('smMenu').onclick = () => { G.state = 'title'; show('summary', false); show('title', true); };
+  $('btnStart').onclick = () => { Sfx.init(); startOver(); };
+  $('smAgain').onclick = () => startOver();
+  $('smMenu').onclick = () => { G.state = 'title'; show('summary', false); show('title', true); showBest(); };
+  function showBest() { const b = localStorage.getItem('umpire.best.test'); $('bestLine').textContent = b ? 'Best over: ' + b + ' pts' : ''; }
+  showBest();
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     if (G.state === 'decide') {
       if (k === 'o' || k === 'arrowup') decide('OUT');
       else if (k === 'n' || k === 'arrowdown') decide('NOT OUT');
-      else if (k === 'r') startReplay();
     }
-    if ((k === ' ' || k === 'enter') && G.state === 'review') { e.preventDefault(); nextBall(); }
+    if (G.state === 'review' && G.review) {
+      if ((k === ' ' || k === 'enter') && G.review.verdict) { e.preventDefault(); nextBall(); }
+      if (k === 'r' && !$('rvReplay').hidden) replayReview();
+    }
     if (k === 'v') $('viewBtn').onclick();
     if (k === 'm') $('muteBtn').onclick();
   });
@@ -792,16 +970,15 @@
   let last = performance.now();
   let titleT = 0;
   // a demo ball on the title screen
-  G.overBowler = newOverBowler(); G.plan = LBW.overPlan('club'); G.B = setupBall();
+  G.overBowler = newOverBowler(); G.plan = LBW.overPlan(); G.B = setupBall();
 
   function tick(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
-    const ts = LV().timeScale;
 
     if (G.state === 'title' || G.state === 'summary') {
       titleT += dt * 0.8;
-      if (titleT > G.B.tImp + 3) { titleT = 0; G.overBowler = newOverBowler(); G.plan = LBW.overPlan('club'); G.ballNo = 0; G.B = setupBall(); }
+      if (titleT > G.B.tImp + 3) { titleT = 0; G.overBowler = newOverBowler(); G.plan = LBW.overPlan(); G.ballNo = 0; G.B = setupBall(); }
       poseAll(titleT);
       const a = now * 0.00005;
       camera.position.copy(w(Math.sin(a) * 9 + 6, 3.4, -4));
@@ -816,20 +993,14 @@
         if (G.introT > 2.1) { show('ballCard', false); G.state = 'live'; }
       } else if (G.state === 'live' || G.state === 'decide' || G.state === 'signal') {
         const prev = G.t;
-        G.t = Math.min(G.t + dt * ts, G.B.tImp + 4);
+        G.t = Math.min(G.t + dt * LV().timeScale, G.B.tImp + 4);
         fireEvents(prev, G.t);
         if (G.state === 'live' && !G.appealShown && G.t >= G.B.tAppeal) {
           G.appealShown = true;
-          Sfx.appeal();
           const el = $('appeal'); show('appeal', true); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
           setTimeout(() => show('appeal', false), 1400);
         }
         if (G.state === 'live' && G.t >= G.B.tImp + 0.9) goDecide();
-      } else if (G.state === 'replay') {
-        const prev = G.t;
-        G.t += dt * ts * 0.3;
-        fireEvents(prev, G.t);
-        if (G.t >= G.B.tImp + 0.5) { show('replayTag', false); G.t = G.B.tImp + 4; G.state = 'decide'; show('decide', true); renderTop(); }
       }
       poseAll(G.t);
       // umpire's eyes: steady, with a little life
@@ -837,11 +1008,19 @@
       camera.lookAt(UMP_LOOK);
       camera.fov = window.__fov || fovFor(VIEW_FOV[view]); camera.updateProjectionMatrix();
     }
+    // keep the action clear of the review panel on wide screens
+    const W = window.innerWidth, H = window.innerHeight;
+    const rv = G.state === 'review';
+    const shift = rv && W > 900 ? Math.min(200, W * 0.12) : 0;
+    const vshift = rv && W <= 700 && H > W ? H * 0.22 : 0;   // phones: lift the picture above the panel
+    if (shift || vshift) camera.setViewOffset(W, H, shift, vshift, W, H); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+    camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
   function frame(now) { tick(now); requestAnimationFrame(frame); }
   requestAnimationFrame(frame);
 
   // test hook
-  window.__ump = { renderer, scene, G, LBW, decide, nextBall, startOver, startBall, startReview, poseAll, camera, step: (s) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) tick(last + 1000 / 60); } };
+  window.__ump = { renderer, scene, G, LBW, decide, nextBall, startOver, startBall, startReview, replayReview, poseAll, camera, orbit, batter,
+    step: (s) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) tick(last + 1000 / 60); } };
 })();

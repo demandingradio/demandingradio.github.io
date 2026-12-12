@@ -1,20 +1,63 @@
-// Umpire's Call — simple articulated figures posed by joint positions.
+// Umpire's Call — articulated players posed by joint positions.
+// Rounded, tapered limbs with joint spheres, a shaped torso, faces, caps/helmets with grilles,
+// proper pads, gloves, spiked boots and a shaped bat.
 'use strict';
 
 const Figure = (() => {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const UP = V(0, 1, 0);
-  const cyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1);
-  const cylTaper = new THREE.CylinderGeometry(0.8, 1, 1, 10, 1);
-  const sph = new THREE.SphereGeometry(1, 14, 10);
-  const half = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const box = new THREE.BoxGeometry(1, 1, 1);
+  const tmpM = new THREE.Matrix4();
+
+  // ---------- shared geometry ----------
+  const limbG = new THREE.CylinderGeometry(0.8, 1, 1, 16, 1);         // top (b end) narrower
+  const cylG = new THREE.CylinderGeometry(1, 1, 1, 14, 1);
+  const sphG = new THREE.SphereGeometry(1, 20, 14);
+  const halfG = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  const boxG = new THREE.BoxGeometry(1, 1, 1);
+  const torsoG = (() => {
+    const pts = [[0.78, 0], [0.82, 0.12], [0.9, 0.35], [1.0, 0.62], [1.03, 0.8], [0.92, 0.93], [0.55, 1.0], [0.3, 1.02]]
+      .map(([r, y]) => new THREE.Vector2(r, y - 0.5));
+    return new THREE.LatheGeometry(pts, 24);
+  })();
+  const peakG = new THREE.CylinderGeometry(1, 1, 1, 20, 1, false, -Math.PI * 0.42, Math.PI * 0.84);
+  const brimG = new THREE.CylinderGeometry(1, 1, 1, 24, 1);
+  const torusG = new THREE.TorusGeometry(1, 0.06, 6, 18, Math.PI * 0.9);
+
   const mats = {};
-  const mat = (c, rough = 0.85) => mats[c + rough] || (mats[c + rough] = new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0 }));
+  const mat = (c, rough = 0.78, extra) => {
+    const k = c + '|' + rough + (extra ? JSON.stringify(extra) : '');
+    return mats[k] || (mats[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: rough, metalness: 0 }, extra || {})));
+  };
 
-  const SKINS = [0xe0b394, 0xc68e6a, 0x8d5a3c, 0xf0c8a8, 0x6b4430, 0xd9a47c];
+  // pads: vertical bolsters + straps
+  const padTex = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f7f7f3'; g.fillRect(0, 0, 128, 256);
+    for (let x = 0; x < 128; x += 26) {
+      const gr = g.createLinearGradient(x, 0, x + 26, 0);
+      gr.addColorStop(0, '#cfcfc8'); gr.addColorStop(0.25, '#fbfbf8'); gr.addColorStop(0.75, '#f2f2ee'); gr.addColorStop(1, '#c2c2ba');
+      g.fillStyle = gr; g.fillRect(x, 0, 26, 256);
+    }
+    g.fillStyle = '#2a2f3a'; for (const y of [40, 120, 200]) g.fillRect(0, y, 128, 9);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  })();
+  const batTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 64, 0);
+    gr.addColorStop(0, '#d8c08a'); gr.addColorStop(0.5, '#efdcae'); gr.addColorStop(1, '#d4ba82');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+    g.strokeStyle = 'rgba(150,110,60,0.25)'; for (let x = 6; x < 64; x += 7) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 2, 256); g.stroke(); }
+    g.fillStyle = '#0d2c6b'; g.fillRect(8, 30, 48, 70); g.fillStyle = '#ffd400'; g.fillRect(14, 44, 36, 10); g.fillRect(14, 64, 36, 10);
+    g.fillStyle = '#c8102e'; g.fillRect(8, 200, 48, 18);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.flipY = false; return t;  // blade +Y points to the toe
+  })();
 
-  // ---------- 2-bone IK ----------
+  const SKINS = [0xe0b394, 0xc68e6a, 0x8d5a3c, 0xf0c8a8, 0x6b4430, 0xd9a47c, 0xb57a52];
+  const HAIR = [0x1b1410, 0x3a2616, 0x5a3a20, 0x111111, 0x8a6a3a];
+
+  // ---------- IK ----------
   function ik(a, c, l1, l2, pole) {
     const ac = c.clone().sub(a);
     let d = ac.length();
@@ -36,129 +79,196 @@ const Figure = (() => {
     mesh.scale.set(r, Math.max(len, 0.001), rz || r);
     if (len > 1e-5) mesh.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / len));
   }
+  // orient a mesh with local Y along `along` and local Z towards `face`
+  function orient(mesh, along, face) {
+    const y = along.clone().normalize();
+    const z = face.clone().sub(y.clone().multiplyScalar(face.dot(y)));
+    if (z.lengthSq() < 1e-6) z.set(0, 0, 1);
+    z.normalize();
+    const x = new THREE.Vector3().crossVectors(y, z).normalize();
+    mesh.quaternion.setFromRotationMatrix(tmpM.makeBasis(x, y, z));
+  }
 
   class Rig {
-    // opts: kit, skin, pads, helmet, cap, hat, gloves, bat, keeper
+    // opts: kit, trousers, skin, pads, helmet, cap, hat, gloves, gloveColor, bat, longSleeve, keeper, sweater
     constructor(opts = {}) {
       this.o = opts;
       this.group = new THREE.Group();
-      const kit = mat(opts.kit || 0xf2eee2);
-      const skin = mat(opts.skin || LBW.pick(SKINS));
-      const shoe = mat(opts.shoe || 0xf5f5f5, 0.6);
-      const glove = mat(opts.gloveColor || 0xf8f8f8, 0.7);
-      const add = (geo, m) => { const x = new THREE.Mesh(geo, m); x.castShadow = true; this.group.add(x); return x; };
+      const shirt = mat(opts.kit || 0xf4f0e4, 0.85);
+      const pants = mat(opts.trousers || 0xebe5d2, 0.85);
+      const skin = mat(opts.skin || LBW.pick(SKINS), 0.6);
+      const hair = mat(LBW.pick(HAIR), 0.9);
+      const shoe = mat(opts.shoe || 0xf8f8f8, 0.5);
+      const sole = mat(0x222222, 0.6);
+      const glove = mat(opts.gloveColor || 0xf6f6f6, 0.6);
+      const add = (geo, m, shadow = true) => { const x = new THREE.Mesh(geo, m); x.castShadow = shadow; x.receiveShadow = true; this.group.add(x); return x; };
+      const sleeve = opts.longSleeve ? shirt : skin;
+      const padM = opts.pads ? new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.7 }) : null;
       this.m = {
-        torso: add(cylTaper, kit), pelvis: add(sph, opts.trousers ? mat(opts.trousers) : kit),
-        neck: add(cyl, skin), head: add(sph, skin),
-        lUA: add(cyl, kit), rUA: add(cyl, kit), lFA: add(cyl, opts.longSleeve ? kit : skin), rFA: add(cyl, opts.longSleeve ? kit : skin),
-        lH: add(sph, opts.gloves ? glove : skin), rH: add(sph, opts.gloves ? glove : skin),
-        lT: add(cyl, opts.trousers ? mat(opts.trousers) : kit), rT: add(cyl, opts.trousers ? mat(opts.trousers) : kit),
-        lS: add(cyl, opts.pads ? mat(0xfdfdfb, 0.6) : (opts.trousers ? mat(opts.trousers) : kit)),
-        rS: add(cyl, opts.pads ? mat(0xfdfdfb, 0.6) : (opts.trousers ? mat(opts.trousers) : kit)),
-        lF: add(box, shoe), rF: add(box, shoe),
+        torso: add(torsoG, shirt), hips: add(sphG, pants), collar: add(cylG, shirt),
+        neck: add(cylG, skin), head: add(sphG, skin), nose: add(sphG, skin, false), earL: add(sphG, skin, false), earR: add(sphG, skin, false),
+        lSh: add(sphG, shirt), rSh: add(sphG, shirt), lUA: add(limbG, shirt), rUA: add(limbG, shirt),
+        lElb: add(sphG, sleeve), rElb: add(sphG, sleeve), lFA: add(limbG, sleeve), rFA: add(limbG, sleeve),
+        lH: add(opts.gloves ? boxG : sphG, opts.gloves ? glove : skin), rH: add(opts.gloves ? boxG : sphG, opts.gloves ? glove : skin),
+        lHip: add(sphG, pants), rHip: add(sphG, pants),
+        lT: add(limbG, pants), rT: add(limbG, pants), lKn: add(sphG, pants), rKn: add(sphG, pants),
+        lS: add(limbG, pants), rS: add(limbG, pants),
+        lF: add(sphG, shoe), rF: add(sphG, shoe), lSole: add(boxG, sole, false), rSole: add(boxG, sole, false),
       };
+      if (opts.pads) {
+        this.m.lPad = add(boxG, padM); this.m.rPad = add(boxG, padM);
+        this.m.lRoll = add(sphG, padM); this.m.rRoll = add(sphG, padM);
+      }
       if (opts.helmet) {
-        this.m.helm = add(half, mat(opts.helmet, 0.4));
-        this.m.grille = add(new THREE.TorusGeometry(1, 0.08, 6, 14, Math.PI), mat(0x999999, 0.3));
+        const hm = mat(opts.helmet, 0.35);
+        this.m.helm = add(halfG, hm);
+        this.m.peak = add(peakG, hm);
+        this.m.guard = add(halfG, hm);
+        const gm = mat(0x9aa0a8, 0.3, { metalness: 0.6 });
+        this.m.grille = [add(torusG, gm, false), add(torusG, gm, false), add(cylG, gm, false)];
       } else if (opts.hat) {
-        this.m.helm = add(half, mat(opts.hat));
-        this.m.brim = add(new THREE.CylinderGeometry(1, 1, 1, 16), mat(opts.hat));
+        this.m.helm = add(halfG, mat(opts.hat, 0.9));
+        this.m.brim = add(brimG, mat(opts.hat, 0.9));
       } else if (opts.cap) {
-        this.m.helm = add(half, mat(opts.cap, 0.6));
+        this.m.helm = add(halfG, mat(opts.cap, 0.8));
+        this.m.peak = add(peakG, mat(opts.cap, 0.8));
+      } else {
+        this.m.helm = add(halfG, hair);
       }
       if (opts.bat) {
-        this.m.handle = add(cyl, mat(0x222222, 0.5));
-        this.m.blade = add(box, mat(0xdcc48e, 0.7));
+        this.m.handle = add(cylG, mat(0x8c1020, 0.7));
+        this.m.blade = add(boxG, [mat(0xd6bf8a, 0.7), mat(0xd6bf8a, 0.7), mat(0xd6bf8a, 0.7), mat(0xd6bf8a, 0.7), new THREE.MeshStandardMaterial({ map: batTex, roughness: 0.6 }), mat(0xcbb27a, 0.7)]);
+        this.m.spine = add(boxG, mat(0xcfb682, 0.7));
       }
       this.j = {};
     }
 
-    // j: pelvis, neck, head, lSh, rSh, lHip, rHip, lKn, rKn, lAn, rAn, lEl, rEl, lHa, rHa, fwd (unit), batDir?, batFace?
     pose(j) {
       this.j = j;
       const m = this.m, o = this.o;
-      // torso as tapered cylinder from pelvis to neck
-      segment(m.torso, j.pelvis.clone().add(V(0, 0.05, 0)), j.neck, 0.17, 0.12);
-      const side = j.rSh.clone().sub(j.lSh); side.y = 0;
-      if (side.lengthSq() > 1e-6) {
-        // twist the torso to face across the shoulders
-        const up = j.neck.clone().sub(j.pelvis).normalize();
-        const s = side.normalize();
-        const f = new THREE.Vector3().crossVectors(s, up).normalize();
-        const s2 = new THREE.Vector3().crossVectors(up, f).normalize();
-        const mtx = new THREE.Matrix4().makeBasis(s2, up, f);
-        m.torso.quaternion.setFromRotationMatrix(mtx);
-      }
-      m.pelvis.position.copy(j.pelvis); m.pelvis.scale.set(0.16, 0.12, 0.13);
-      m.pelvis.quaternion.copy(m.torso.quaternion);
-      segment(m.neck, j.neck, j.head, 0.05);
-      m.head.position.copy(j.head); m.head.scale.setScalar(0.105);
-      segment(m.lUA, j.lSh, j.lEl, 0.055); segment(m.rUA, j.rSh, j.rEl, 0.055);
-      segment(m.lFA, j.lEl, j.lHa, 0.045); segment(m.rFA, j.rEl, j.rHa, 0.045);
-      const hr = o.gloves ? 0.06 : 0.045;
-      m.lH.position.copy(j.lHa); m.lH.scale.setScalar(hr);
-      m.rH.position.copy(j.rHa); m.rH.scale.setScalar(hr);
-      segment(m.lT, j.lHip, j.lKn, 0.075); segment(m.rT, j.rHip, j.rKn, 0.075);
-      if (o.pads) {
-        const ext = (a, b, up, down) => { const d = b.clone().sub(a).normalize(); return [a.clone().addScaledVector(d, -up), b.clone().addScaledVector(d, down)]; };
-        const [la, lb] = ext(j.lKn, j.lAn, 0.1, 0.02); segment(m.lS, la, lb, 0.085, 0.075);
-        const [ra, rb] = ext(j.rKn, j.rAn, 0.1, 0.02); segment(m.rS, ra, rb, 0.085, 0.075);
-      } else {
-        segment(m.lS, j.lKn, j.lAn, 0.06); segment(m.rS, j.rKn, j.rAn, 0.06);
-      }
-      const foot = (mesh, an, fw) => {
-        const f = fw.clone(); f.y = 0; f.normalize();
-        mesh.position.copy(an).addScaledVector(f, 0.07); mesh.position.y = Math.max(0.035, an.y - 0.04);
-        mesh.scale.set(0.1, 0.07, 0.27);
-        mesh.quaternion.setFromUnitVectors(V(0, 0, 1), f);
-      };
-      foot(m.lF, j.lAn, j.lFoot || j.fwd); foot(m.rF, j.rAn, j.rFoot || j.fwd);
+      const fwd = (j.fwd || V(0, 0, -1)).clone();
+      // ---- torso ----
+      const up = j.neck.clone().sub(j.pelvis);
+      const tLen = up.length(); up.normalize();
+      let side = j.rSh.clone().sub(j.lSh);
+      if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+      const tFace = new THREE.Vector3().crossVectors(side, up).normalize();   // chest direction
+      const mid = j.pelvis.clone().lerp(j.neck, 0.5).add(V(0, 0.02, 0));
+      m.torso.position.copy(mid);
+      orient(m.torso, up, tFace);
+      m.torso.scale.set(0.185, tLen * 1.08, 0.12);   // wide across the shoulders, shallow front-to-back
+      m.hips.position.copy(j.pelvis).add(V(0, -0.02, 0));
+      m.hips.quaternion.copy(m.torso.quaternion);
+      m.hips.scale.set(0.175, 0.12, 0.125);
+      segment(m.collar, j.neck.clone().addScaledVector(up, -0.03), j.neck.clone().addScaledVector(up, 0.03), 0.065);
+      segment(m.neck, j.neck, j.head.clone().addScaledVector(up, -0.06), 0.048);
+      // ---- head ----
+      const look = (j.look || tFace).clone(); look.y = 0; if (look.lengthSq() < 1e-6) look.copy(tFace); look.normalize();
+      m.head.position.copy(j.head); m.head.scale.set(0.092, 0.112, 0.1);
+      orient(m.head, UP, look);
+      m.nose.position.copy(j.head).addScaledVector(look, 0.098).add(V(0, -0.01, 0)); m.nose.scale.set(0.017, 0.024, 0.02);
+      const ear = new THREE.Vector3().crossVectors(UP, look).normalize();
+      m.earL.position.copy(j.head).addScaledVector(ear, 0.092); m.earL.scale.set(0.012, 0.026, 0.02);
+      m.earR.position.copy(j.head).addScaledVector(ear, -0.092); m.earR.scale.set(0.012, 0.026, 0.02);
+      // headwear
       if (m.helm) {
-        const f = (j.look || j.fwd).clone(); f.y = 0; f.normalize();
-        m.helm.position.copy(j.head).add(V(0, 0.01, 0)).addScaledVector(f, -0.005);
-        m.helm.scale.set(0.122, 0.12, 0.13);
-        m.helm.quaternion.setFromUnitVectors(V(0, 0, 1), f);
-        if (m.grille) {
-          m.grille.position.copy(j.head).addScaledVector(f, 0.09).add(V(0, -0.02, 0));
-          m.grille.scale.setScalar(0.1);
-          const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), f);
-          m.grille.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, Math.PI / 2)));
+        m.helm.position.copy(j.head).add(V(0, 0.012, 0)).addScaledVector(look, -0.008);
+        const big = o.helmet ? 1.18 : (o.hat ? 1.08 : 1.06);
+        m.helm.scale.set(0.095 * big, 0.11 * big, 0.105 * big);
+        orient(m.helm, UP, look);
+      }
+      if (m.peak) {
+        m.peak.position.copy(j.head).add(V(0, o.helmet ? 0.05 : 0.035, 0)).addScaledVector(look, 0.075);
+        m.peak.scale.set(0.1, 0.008, 0.1);
+        orient(m.peak, UP, look);
+        m.peak.rotateX(0.18);
+      }
+      if (m.brim) { m.brim.position.copy(j.head).add(V(0, 0.03, 0)); m.brim.scale.set(0.19, 0.006, 0.19); }
+      if (m.guard) {
+        m.guard.position.copy(j.head).add(V(0, -0.02, 0)).addScaledVector(look, -0.05);
+        m.guard.scale.set(0.09, 0.07, 0.06);
+        orient(m.guard, V(0, -1, 0), look.clone().negate());
+      }
+      if (m.grille) {
+        const [g1, g2, bar] = m.grille;
+        const q = new THREE.Quaternion();
+        orient(g1, UP, look); q.copy(g1.quaternion);
+        for (const [g, dy, r] of [[g1, -0.035, 0.1], [g2, -0.075, 0.095]]) {
+          g.position.copy(j.head).add(V(0, dy, 0));
+          g.scale.set(r, r, r);
+          g.quaternion.copy(q);
+          g.rotateX(Math.PI / 2); g.rotateZ(Math.PI * 0.05 - Math.PI);
         }
-        if (m.brim) {
-          m.brim.position.copy(j.head).add(V(0, 0.02, 0));
-          m.brim.scale.set(0.2, 0.01, 0.2);
+        bar.position.copy(j.head).add(V(0, -0.055, 0)).addScaledVector(look, 0.105);
+        bar.scale.set(0.005, 0.06, 0.005); bar.quaternion.copy(q);
+      }
+      // ---- arms ----
+      for (const s of ['l', 'r']) {
+        const sh = j[s + 'Sh'], el = j[s + 'El'], ha = j[s + 'Ha'];
+        m[s + 'Sh'].position.copy(sh); m[s + 'Sh'].scale.setScalar(0.062);
+        segment(m[s + 'UA'], sh, el, 0.058);
+        m[s + 'Elb'].position.copy(el); m[s + 'Elb'].scale.setScalar(0.046);
+        segment(m[s + 'FA'], el, ha, 0.047);
+        const h = m[s + 'H'];
+        h.position.copy(ha);
+        if (o.gloves) {
+          const big = o.keeper ? 1.3 : 1;
+          segment(h, el.clone().lerp(ha, 0.88), ha.clone().addScaledVector(ha.clone().sub(el).normalize(), 0.08), 1);
+          h.scale.set(0.075 * big, 0.13 * big, 0.06 * big);
+        } else h.scale.set(0.04, 0.05, 0.035);
+      }
+      // ---- legs ----
+      for (const s of ['l', 'r']) {
+        const hip = j[s + 'Hip'], kn = j[s + 'Kn'], an = j[s + 'An'];
+        m[s + 'Hip'].position.copy(hip); m[s + 'Hip'].scale.setScalar(0.085);
+        segment(m[s + 'T'], hip, kn, 0.082);
+        m[s + 'Kn'].position.copy(kn); m[s + 'Kn'].scale.setScalar(0.062);
+        segment(m[s + 'S'], kn, an, 0.062);
+        const ff = (j[s + 'Foot'] || fwd).clone(); ff.y = 0; if (ff.lengthSq() < 1e-6) ff.set(0, 0, -1); ff.normalize();
+        const foot = m[s + 'F'];
+        foot.position.copy(an).addScaledVector(ff, 0.06); foot.position.y = Math.max(0.045, an.y - 0.02);
+        foot.scale.set(0.05, 0.045, 0.135);
+        foot.quaternion.setFromUnitVectors(V(0, 0, 1), ff);
+        const so = m[s + 'Sole'];
+        so.position.copy(foot.position); so.position.y = Math.max(0.008, foot.position.y - 0.035);
+        so.scale.set(0.085, 0.016, 0.27); so.quaternion.copy(foot.quaternion);
+        if (o.pads) {
+          // pad faces the way the foot points (towards the bowler for a batter's front pad)
+          const along = kn.clone().sub(an); const len = along.length(); along.normalize();
+          const pad = m[s + 'Pad'];
+          const face = ff.clone();
+          pad.position.copy(an).addScaledVector(along, len * 0.5 + 0.02).addScaledVector(face, 0.02);
+          pad.scale.set(0.155, len + 0.16, 0.1);
+          orient(pad, along, face);
+          const roll = m[s + 'Roll'];
+          roll.position.copy(kn).addScaledVector(face, 0.06).addScaledVector(along, 0.03);
+          roll.scale.set(0.085, 0.07, 0.05);
+          orient(roll, along, face);
         }
       }
+      // ---- bat ----
       if (m.blade && j.batDir) {
-        const top = j.lHa.clone().add(j.rHa).multiplyScalar(0.5).addScaledVector(j.batDir, -0.08);
+        const top = j.lHa.clone().add(j.rHa).multiplyScalar(0.5).addScaledVector(j.batDir, -0.1);
         const hEnd = top.clone().addScaledVector(j.batDir, 0.3);
-        segment(m.handle, top, hEnd, 0.017);
+        segment(m.handle, top, hEnd, 0.018);
         const toe = hEnd.clone().addScaledVector(j.batDir, 0.56);
-        m.blade.position.copy(hEnd).add(toe).multiplyScalar(0.5);
         const face = (j.batFace || V(0, 0, 1)).clone();
-        face.sub(j.batDir.clone().multiplyScalar(face.dot(j.batDir))).normalize();
-        const x = new THREE.Vector3().crossVectors(j.batDir, face).normalize();
-        m.blade.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, j.batDir, face));
-        m.blade.scale.set(0.108, 0.56, 0.05);
+        m.blade.position.copy(hEnd).add(toe).multiplyScalar(0.5);
+        orient(m.blade, j.batDir, face);
+        m.blade.scale.set(0.108, 0.56, 0.035);
+        m.spine.quaternion.copy(m.blade.quaternion);
+        const back = V(0, 0, -1).applyQuaternion(m.blade.quaternion);
+        m.spine.position.copy(m.blade.position).addScaledVector(back, 0.025).addScaledVector(j.batDir, 0.05);
+        m.spine.scale.set(0.05, 0.4, 0.03);
         this.batToe = toe;
       }
-    }
-
-    setOpacity(a) {
-      this.group.traverse((o) => {
-        if (o.isMesh) {
-          if (!o.userData.ownMat) { o.material = o.material.clone(); o.userData.ownMat = true; }
-          o.material.transparent = a < 1; o.material.opacity = a; o.castShadow = a > 0.5;
-        }
-      });
     }
   }
 
   // ---------- generic pose builder ----------
-  // Build a standing/running/crouching pose in a local frame (x right, z forward) — returned
-  // in three.js group-local coordinates (forward = -z).
+  // Build a pose in a local frame (x right, y up, z forward) and return joints in three.js
+  // group-local coordinates (forward = -z).
   function localPose(o) {
-    // o: {crouch, lean, lFoot:[x,y,z], rFoot:[...], lHand:[...], rHand:[...], bob, twist, headLook}
     const L = (x, y, z) => V(x, y, -z);
     const crouch = o.crouch || 0;
     const pel = L(o.px || 0, 0.95 - crouch + (o.bob || 0), o.pz || 0);
@@ -169,8 +279,8 @@ const Figure = (() => {
     const shx = 0.19 * Math.cos(tw), shz = 0.19 * Math.sin(tw);
     const lSh = neck.clone().add(L(-shx, -0.05, shz));
     const rSh = neck.clone().add(L(shx, -0.05, -shz));
-    const head = neck.clone().add(L(0, 0.15, 0.02 + 0.06 * Math.sin(lean)));
-    const lHip = pel.clone().add(L(-0.1, -0.04, 0)), rHip = pel.clone().add(L(0.1, -0.04, 0));
+    const head = neck.clone().add(L(0, 0.16, 0.02 + 0.06 * Math.sin(lean)));
+    const lHip = pel.clone().add(L(-0.1, -0.05, 0)), rHip = pel.clone().add(L(0.1, -0.05, 0));
     const lAn = L(...o.lFoot), rAn = L(...o.rFoot);
     const knPole = L(0, 0, 1);
     const lKn = ik(lHip, lAn, 0.44, 0.44, knPole), rKn = ik(rHip, rAn, 0.44, 0.44, knPole);

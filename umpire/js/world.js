@@ -57,9 +57,11 @@ const World = (() => {
 
     // ---- outfield grass ----
     const grassTex = canvasTex(1024, 1024, (g, w, h) => {
-      const bands = 16;
-      for (let i = 0; i < bands; i++) { g.fillStyle = i % 2 ? '#3f7a2c' : '#4b8a33'; g.fillRect(0, (i * h) / bands, w, h / bands + 1); }
-      noise(g, w, h, 60000, ['rgba(20,50,10,0.18)', 'rgba(120,170,80,0.12)', 'rgba(30,70,20,0.15)'], 2);
+      // broadcast-style mowing: bold stripes along the pitch with a faint cross-cut
+      const bands = 22;
+      for (let i = 0; i < bands; i++) { g.fillStyle = i % 2 ? '#356f27' : '#4a8f31'; g.fillRect((i * w) / bands, 0, w / bands + 1, h); }
+      for (let i = 0; i < bands; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.03)'; g.fillRect(0, (i * h) / bands, w, h / bands + 1); }
+      noise(g, w, h, 90000, ['rgba(20,50,10,0.16)', 'rgba(120,170,80,0.1)', 'rgba(30,70,20,0.14)'], 2);
     });
     const field = new THREE.Mesh(new THREE.CircleGeometry(72, 96), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
     field.rotation.x = -Math.PI / 2; field.position.set(0, 0, -MID); field.receiveShadow = true;
@@ -71,6 +73,13 @@ const World = (() => {
     const rope = new THREE.Mesh(new THREE.TorusGeometry(67, 0.08, 6, 160), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
     rope.rotation.x = Math.PI / 2; rope.position.set(0, 0.08, -MID);
     scene.add(rope);
+    // 30-yard circle dots
+    const dotM = new THREE.MeshBasicMaterial({ color: 0xf4f4f0 });
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      const dd = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), dotM);
+      dd.rotation.x = -Math.PI / 2; dd.position.set(Math.cos(a) * 30, 0.006, Math.sin(a) * 30 * 1.12 - MID); scene.add(dd);
+    }
 
     // ---- the square & pitch ----
     const sqTex = grassTex.clone(); sqTex.needsUpdate = true; sqTex.wrapS = sqTex.wrapT = THREE.RepeatWrapping; sqTex.repeat.set(0.3, 0.4);
@@ -154,21 +163,29 @@ const World = (() => {
     }
 
     // ---- stands + crowd ----
-    const crowdTex = canvasTex(1024, 512, (g, w, h) => {
-      g.fillStyle = '#2a3140'; g.fillRect(0, 0, w, h);
-      const rows = 24, rh = h / rows;
-      const shirts = ['#f2f2f2', '#ffd400', '#0d2c6b', '#c8102e', '#2a7de1', '#1d8f4e', '#e87722', '#777', '#222', '#f5b7c5', '#8ecae6'];
+    const crowdTex = canvasTex(2048, 1024, (g, w, h) => {
+      g.fillStyle = '#1c2433'; g.fillRect(0, 0, w, h);
+      const rows = 30, rh = h / rows;
+      const shirts = ['#f2f2f2', '#f2f2f2', '#ffd400', '#0d2c6b', '#c8102e', '#2a7de1', '#1d8f4e', '#e87722', '#8a8f98', '#222', '#f5b7c5', '#8ecae6', '#6b2d7a'];
+      const skins = ['#e0b394', '#8d5a3c', '#c68e6a', '#f0c8a8', '#b57a52'];
       for (let r = 0; r < rows; r++) {
-        g.fillStyle = r % 2 ? '#323a4b' : '#283041'; g.fillRect(0, r * rh, w, rh);
-        for (let x = 2; x < w; x += 8 + Math.random() * 3) {
-          if (Math.random() < 0.1) continue;
-          const y = r * rh + rh * 0.35;
+        const y0 = r * rh;
+        g.fillStyle = '#2c3a55'; g.fillRect(0, y0, w, rh);              // seat backs
+        g.fillStyle = '#56606f'; g.fillRect(0, y0 + rh * 0.86, w, rh * 0.14); // step edge
+        for (let x = 4; x < w; x += 11 + Math.random() * 3) {
+          if (x % 256 < 26) continue;                                       // aisles
+          if (Math.random() < 0.12) { g.fillStyle = '#3b5b8f'; g.fillRect(x - 4, y0 + rh * 0.3, 9, rh * 0.5); continue; } // empty seat
+          const y = y0 + rh * 0.28 + Math.random() * 2;
           g.fillStyle = shirts[(Math.random() * shirts.length) | 0];
-          g.fillRect(x - 3, y + 4, 7, rh * 0.55);
-          g.fillStyle = ['#e0b394', '#8d5a3c', '#c68e6a', '#f0c8a8'][(Math.random() * 4) | 0];
-          g.beginPath(); g.arc(x, y + 1.5, 2.6, 0, 7); g.fill();
-          if (Math.random() < 0.15) { g.fillStyle = ['#fff', '#ffd400', '#0d2c6b'][(Math.random() * 3) | 0]; g.fillRect(x - 3, y - 3, 7, 2); }
+          g.beginPath(); g.ellipse(x, y + rh * 0.42, 5.2, rh * 0.32, 0, 0, 7); g.fill();
+          g.fillStyle = skins[(Math.random() * skins.length) | 0];
+          g.beginPath(); g.arc(x, y + 1, 3.4, 0, 7); g.fill();
+          const hat = Math.random();
+          if (hat < 0.25) { g.fillStyle = ['#fff', '#ffd400', '#0d2c6b', '#c8102e'][(Math.random() * 4) | 0]; g.fillRect(x - 4, y - 3, 8, 3); }
+          else { g.fillStyle = ['#1b1410', '#3a2616', '#8a6a3a', '#555'][(Math.random() * 4) | 0]; g.beginPath(); g.arc(x, y - 0.5, 3.4, Math.PI, 0); g.fill(); }
+          if (Math.random() < 0.04) { g.fillStyle = '#fff'; g.fillRect(x - 6, y - 12, 12, 8); }  // a sign
         }
+        for (let ax = 0; ax < w; ax += 256) { g.fillStyle = '#7b828c'; g.fillRect(ax, y0, 24, rh); g.fillStyle = '#5f6670'; g.fillRect(ax, y0 + rh * 0.5, 24, 2); }
       }
     }, [10, 1]);
     // lower tier
