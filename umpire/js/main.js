@@ -96,8 +96,8 @@
   const LV = () => LBW.LEVELS.test;
 
   // ---------------- bowler kinematics ----------------
-  function newOverBowler() {
-    const pace = Math.random() < 0.6;
+  function newOverBowler(kind) {
+    const pace = kind ? kind === 'pace' : Math.random() < 0.6;
     return pace
       ? { type: 'pace', name: 'Right-arm fast', runDist: 14, runSpeed: 6.2, delivDur: 0.5, stride: 1.75 }
       : { type: 'spin', spin: Math.random() < 0.6 ? 'off' : 'leg', name: '', runDist: 5.5, runSpeed: 3.4, delivDur: 0.62, stride: 1.05 };
@@ -418,7 +418,7 @@
   // ---------------- ball setup ----------------
   function setupBall() {
     const B = {};
-    B.bowler = G.overBowler;
+    B.bowler = (G.bowlers && G.bowlers[G.ballNo]) || G.overBowler;
     B.side = B.bowler.type === 'pace' ? (Math.random() < 0.75 ? 'over' : 'round') : (Math.random() < 0.6 ? 'over' : 'round');
     B.bt = bowlerTimes(B.bowler);
     B.tRel = B.bt.tRel;
@@ -438,7 +438,8 @@
       { t: B.tRel + d.s.T, fn: () => Sfx.bounce() },
       { t: B.tImp, fn: () => Sfx.pad() },
     ];
-    if (d.s.edgeAt) B.events.push({ t: B.tRel + d.s.edgeAt.t, fn: () => Sfx.edge(clamp(0.12 + Math.abs(d.p.edgeDx) * 1.4, 0.18, 0.75)) });
+    if (d.s.edgeAt) B.events.push({ t: B.tRel + d.s.edgeAt.t, fn: () => Sfx.edge(d.p.nickK) });
+    if (d.p.lateBat) B.events.push({ t: B.tImp + d.p.lateBat, fn: () => Sfx.edge(d.p.nickK * 0.8) });
     // ball rotation: seam-up backspin for pace, side spin for the spinners (visual rate)
     B.spin = B.bowler.type === 'pace' ? { axis: 'x', rate: -42 } : { axis: 'z', rate: (B.bowler.spin === 'off' ? 1 : -1) * 38 };
     setField(B);
@@ -496,7 +497,9 @@
   function startOver() {
     G.ballNo = 0; G.score = 0; G.results = [];
     G.plan = LBW.overPlan();
-    G.overBowler = newOverBowler();
+    // three quicks and three spinners every over, in a random order
+    G.bowlers = ['pace', 'pace', 'pace', 'spin', 'spin', 'spin'].sort(() => Math.random() - 0.5).map((k) => newOverBowler(k));
+    G.rewatch = null; G.summarised = null;
     show('title', false); show('summary', false); show('hud', true);
     startBall();
   }
@@ -509,7 +512,11 @@
     G.state = 'intro';
     G.introT = 0;
     $('bcNum').textContent = G.ballNo + 1;
-    $('bcSub').textContent = G.B.desc;
+    $('bcSub').textContent = G.B.desc.split(' · ').slice(1).join(' · ');
+    const bw = G.B.bowler;
+    $('bcType').textContent = bw.type === 'pace' ? 'FAST BOWLER' : (bw.spin === 'off' ? 'OFF-SPINNER' : 'LEG-SPINNER');
+    $('bcType').className = 'btype ' + bw.type;
+    $('bcIcon').textContent = bw.type === 'pace' ? '⚡' : '🌀';
     show('ballCard', true);
     $('ballCard').classList.remove('fade'); void $('ballCard').offsetWidth; $('ballCard').classList.add('in');
     show('decide', false); show('review', false); show('appeal', false); show('uePanel', false); show('orbitHint', false);
@@ -538,7 +545,7 @@
     const correct = c.truth === 'UC' ? true : c.truth === call;
     const pts = correct ? 100 + Math.max(0, Math.round(50 - secs * 12)) : 0;
     G.score += pts;
-    G.results[G.ballNo] = { diff: G.B.d.diff, call, truth: c.truth, correct, pts, secs, c, desc: G.B.desc, kph: G.B.kph };
+    G.results[G.ballNo] = { B: G.B, diff: G.B.d.diff, call, truth: c.truth, correct, pts, secs, c, desc: G.B.desc, kph: G.B.kph };
     show('decide', false);
     flashSignal(call);
     G.state = 'signal';
@@ -584,7 +591,7 @@
     const R = G.results[G.ballNo];
     $('rvCards').innerHTML = '';
     $('rvVerdict').innerHTML = '';
-    show('rvNext', false); show('rvReplay', false); show('rvReset', false);
+    show('rvNext', false); show('rvReplay', false); show('rvReset', false); show('rvReplayEdge', false);
     show('review', true);
     G.review = { stage: 'edge', t: 0, R, c, cards: 0, verdict: false, tracked: false };
     startEdgeCheck();
@@ -634,13 +641,13 @@
     if (done && !r.edgeDone) {
       r.edgeDone = true;
       if (r.cards === 0) {
-        addCard('ULTRAEDGE', r.c.bat ? 'SPIKE: BAT FIRST' : 'NO EDGE', r.c.bat ? 'bad' : 'good', true);
+        addCard('ULTRAEDGE', r.c.bat ? 'SPIKE: BAT FIRST' : r.c.lateBat ? 'PAD FIRST, THEN BAT' : 'NO EDGE', r.c.bat ? 'bad' : 'good', true);
         r.cards = 1;
       }
-      if (r.c.bat) { showVerdict(); r.stage = 'done'; show('rvReplay', true); $('rvReplay').textContent = '↺ Replay edge check'; }
-      else r.nextAt = r.t + 0.9;
+      // a nick means not out, but the TV still shows the ball tracking for the record
+      r.nextAt = r.t + (r.c.bat && !r.tracked ? 1.5 : 0.9);
     }
-    if (r.edgeDone && !r.c.bat && r.nextAt && r.t >= r.nextAt) { r.nextAt = 0; startTracking(); }
+    if (r.edgeDone && r.nextAt && r.t >= r.nextAt) { r.nextAt = 0; startTracking(); }
   }
 
   // ---------- step 2: ball tracking ----------
@@ -661,8 +668,9 @@
     const B = G.B, s = B.d.s, c = B.d.c, p = B.d.p, r = G.review;
     r.stage = 'track';
     show('uePanel', false);
-    $('rvStage').textContent = 'STEP 2 · BALL TRACKING';
-    $('rvSteps').innerHTML = '① Edge ✔ → <b>② Ball tracking</b>';
+    $('rvStage').textContent = c.bat ? 'BALL TRACKING · FOR THE RECORD' : 'STEP 2 · BALL TRACKING';
+    $('rvSteps').innerHTML = c.bat ? '① Edge: bat first, so NOT OUT → <b>② what would have happened</b>' : '① Edge ✔ → <b>② Ball tracking</b>';
+    show('rvReplayEdge', true);
     while (reviewG.children.length) { const ch = reviewG.children.pop(); ch.geometry && ch.geometry.dispose(); }
     setPlayersVisible(false);
     ball.visible = false;
@@ -702,8 +710,8 @@
     const wkCol = c.wickets === 'hitting' ? COL.good : c.wickets === 'uc' ? COL.uc : COL.bad;
     r.ghost = new THREE.Mesh(new THREE.SphereGeometry(LBW.R, 16, 12), new THREE.MeshBasicMaterial({ color: wkCol, transparent: true, opacity: 0.85 }));
     r.ghost.position.copy(w(s.stp.x, s.stp.y, LBW.STUMP_D - 0.04)); reviewG.add(r.ghost);
-    r.box = new THREE.Mesh(new THREE.PlaneGeometry(LBW.SH * 2, LBW.SHT), new THREE.MeshBasicMaterial({ color: wkCol, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
-    r.box.position.copy(w(0, LBW.SHT / 2, LBW.STUMP_D - 0.03)); reviewG.add(r.box);
+    r.box = new THREE.Mesh(new THREE.PlaneGeometry(LBW.SH * 2, LBW.ZT), new THREE.MeshBasicMaterial({ color: wkCol, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+    r.box.position.copy(w(0, LBW.ZT / 2, LBW.STUMP_D - 0.03)); reviewG.add(r.box);
     // a pad-shaped ghost so you can see where the ball struck
     r.padGhost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
     r.padGhost.position.copy(w(s.padHit.x, 0.32, s.padHit.d + 0.09)); reviewG.add(r.padGhost);
@@ -812,11 +820,11 @@
     $('rvVerdict').innerHTML = `
       <div class="vd ${R.correct ? 'ok' : 'no'}">${R.correct ? '✔ CORRECT' : '✘ WRONG'}</div>
       <div class="vline">You gave <b>${R.call}</b> · The review says <b>${truthTxt}</b></div>
-      <div class="vwhy">${LBW.explain(c)}${c.bat ? ' No need for ball tracking.' : ''}</div>
+      <div class="vwhy">${LBW.explain(c)}</div>
       <div class="vdiff ${R.diff}">${DIFF_TXT[R.diff] || ''}</div>
       <div class="vpts">${R.correct ? '+' + R.pts + ' pts' + (R.pts > 100 ? ' (incl. quick-decision bonus)' : '') : 'No points'}</div>`;
     show('rvNext', true);
-    $('rvNext').textContent = G.ballNo >= 5 ? 'See the over ▶' : 'Next ball ▶';
+    $('rvNext').textContent = G.rewatch != null ? 'Back to the over ▶' : G.ballNo >= 5 ? 'See the over ▶' : 'Next ball ▶';
     R.correct ? Sfx.good() : Sfx.bad();
   }
 
@@ -824,7 +832,11 @@
     const r = G.review;
     if (!r) return;
     if (r.stage === 'track') { r.tt = 0.35; return; }
-    // edge-only reviews replay the slow-motion edge check
+    replayEdge();
+  }
+  function replayEdge() {
+    const r = G.review;
+    if (!r) return;
     r.stage = 'edge'; r.t = 0; r.edgeDone = false; r.nextAt = 0;
     startEdgeCheck();
   }
@@ -848,7 +860,9 @@
     const s = G.B.d.s;
     const t0 = s.tImp - EDGE_PRE, span = EDGE_PRE + EDGE_POST;
     const xOf = (t) => ((t - t0) / span) * W;
-    const padX = xOf(s.tImp), edgeX = s.edgeAt ? xOf(s.edgeAt.t) : -9999;
+    const pp = G.B.d.p, nk = pp.nickK == null ? 0.5 : pp.nickK;
+    const padX = xOf(s.tImp), edgeX = s.edgeAt ? xOf(s.edgeAt.t) : pp.lateBat ? xOf(s.tImp + pp.lateBat) : -9999;
+    const spikeA = 0.2 + 0.75 * nk, spikeW = 3 + 6 * nk;
     const n = Math.floor(clamp(xOf(tNow), 0, W));
     const amp = H / 2 - 4, sc = W / 320;
     g.strokeStyle = '#5ee3ff'; g.lineWidth = big ? 2 : 1.4; g.beginPath();
@@ -857,7 +871,7 @@
       const dp = (x - padX) / sc;
       if (dp >= 0 && dp < 40) a += Math.sin(dp * 0.6) * amp * 0.75 * Math.exp(-dp / 12);
       const de = (x - edgeX) / sc;
-      if (de >= 0 && de < 9) a += ((Math.floor(de * 2) % 2) ? -1 : 1) * amp * clamp(0.3 + Math.abs(G.B.d.p.edgeDx) * 1.8, 0.35, 0.95) * Math.exp(-de / 2.5);
+      if (de >= 0 && de < spikeW) a += ((Math.floor(de * 2) % 2) ? -1 : 1) * amp * spikeA * Math.exp(-de / (1 + 1.5 * nk));
       const y = H / 2 - a;
       x ? g.lineTo(x, y) : g.moveTo(x, y);
     }
@@ -867,14 +881,15 @@
       g.strokeStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.moveTo(n, 0); g.lineTo(n, H); g.stroke();
       g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = `${12 * sc / 2}px Barlow, Arial`;
       if (n > padX && padX > 0) g.fillText('PAD', padX + 4, 16);
-      if (s.edgeAt && n > edgeX) { g.fillStyle = '#ff6b6b'; g.fillText('BAT', edgeX - 34, 16); }
+      if ((s.edgeAt || pp.lateBat) && n > edgeX) { g.fillStyle = '#ff6b6b'; g.fillText('BAT', pp.lateBat ? edgeX + 4 : edgeX - 34, pp.lateBat ? 30 : 16); }
     }
   }
 
   function nextBall() {
     if (G.state !== 'review' || !G.review || !G.review.verdict) return;
-    G.ballNo++;
     show('orbitHint', false); show('uePanel', false);
+    if (G.rewatch != null) { G.rewatch = null; G.ballNo = 6; return showSummary(); }
+    G.ballNo++;
     if (G.ballNo >= 6) return showSummary();
     startBall();
   }
@@ -946,16 +961,20 @@
     show('review', false); show('hud', false); show('decide', false);
     const right = G.results.filter((r) => r.correct).length;
     const [, title, blurb] = RATINGS.find(([n]) => right >= n);
-    const key = 'umpire.best.test';
-    const best = +(localStorage.getItem(key) || 0);
-    const isBest = G.score > best;
-    if (isBest) localStorage.setItem(key, G.score);
+    // best score is settled once per over (watching balls again doesn't change it)
+    if (!G.summarised) {
+      const key = 'umpire.best.test';
+      const best = +(localStorage.getItem(key) || 0);
+      G.summarised = { best, isBest: G.score > best };
+      if (G.score > best) localStorage.setItem(key, G.score);
+    }
+    const { best, isBest } = G.summarised;
     $('smTitle').textContent = title;
     $('smBlurb').textContent = blurb;
     $('smScore').innerHTML = `${right}/6 correct · <b>${G.score}</b> pts ${isBest ? '<em>NEW BEST</em>' : `<small>best ${best}</small>`}`;
     $('smRows').innerHTML = G.results.map((r, i) => {
       const truth = r.truth === 'UC' ? "Umpire's call" : r.truth;
-      return `<tr class="${r.correct ? 'ok' : 'no'}"><td>${i + 1}</td><td>${r.desc.split(' · ')[0]}, ${r.kph} km/h</td><td><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td>${r.correct ? '✔' : '✘'}</td></tr>`;
+      return `<tr class="${r.correct ? 'ok' : 'no'}" data-i="${i}" title="Watch this ball and its review again"><td>${i + 1}</td><td>${r.desc.split(' · ')[0]}, ${r.kph} km/h</td><td><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td>${r.correct ? '✔' : '✘'}</td><td class="watch">▶ Watch</td></tr>`;
     }).join('');
     show('summary', true);
   }
@@ -971,6 +990,21 @@
   if (localStorage.getItem('umpire.mute')) Sfx.setMuted(true);
   $('btnStart').onclick = () => { Sfx.init(); startOver(); };
   $('smAgain').onclick = () => startOver();
+  $('smRows').onclick = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) rewatch(+tr.dataset.i); };
+  $('rvReplayEdge').onclick = () => replayEdge();
+  // watch a ball from the over again: the live delivery at full speed, then the full review
+  function rewatch(i) {
+    const R = G.results[i];
+    if (!R || !R.B) return;
+    G.rewatch = i; G.ballNo = i; G.B = R.B;
+    clearReview();
+    show('summary', false); show('hud', true); show('decide', false); show('review', false); show('uePanel', false); show('orbitHint', false);
+    setPlayersVisible(true); ball.visible = true;
+    G.t = 0; G.appealShown = true; G.state = 'rewatch';
+    $('rewatchTag').textContent = 'BALL ' + (i + 1) + ' AGAIN · ' + R.B.desc.split(' · ')[0];
+    show('rewatchTag', true);
+    renderDots(); renderTop();
+  }
   $('smMenu').onclick = () => { G.state = 'title'; show('summary', false); show('title', true); showBest(); };
   function showBest() { const b = localStorage.getItem('umpire.best.test'); $('bestLine').textContent = b ? 'Best over: ' + b + ' pts' : ''; }
   showBest();
@@ -1011,9 +1045,9 @@
     } else {
       if (G.state === 'intro') {
         G.introT += dt;
-        if (G.introT > 1.7) { $('ballCard').classList.add('fade'); }
-        if (G.introT > 2.1) { show('ballCard', false); G.state = 'live'; }
-      } else if (G.state === 'live' || G.state === 'decide' || G.state === 'signal') {
+        if (G.introT > 2.0) { $('ballCard').classList.add('fade'); }
+        if (G.introT > 2.4) { show('ballCard', false); G.state = 'live'; }
+      } else if (G.state === 'live' || G.state === 'decide' || G.state === 'signal' || G.state === 'rewatch') {
         const prev = G.t;
         G.t = Math.min(G.t + dt * LV().timeScale, G.B.tImp + 4);
         fireEvents(prev, G.t);
@@ -1023,6 +1057,7 @@
           setTimeout(() => show('appeal', false), 1400);
         }
         if (G.state === 'live' && G.t >= G.B.tImp + 0.9) goDecide();
+        if (G.state === 'rewatch' && G.t >= G.B.tImp + 0.9) { show('rewatchTag', false); startReview(); }
       }
       poseAll(G.t);
       // umpire's eyes: steady, with a little life
@@ -1043,6 +1078,6 @@
   requestAnimationFrame(frame);
 
   // test hook
-  window.__ump = { renderer, scene, G, LBW, decide, nextBall, startOver, startBall, startReview, replayReview, poseAll, camera, orbit, batter,
+  window.__ump = { rewatch, renderer, scene, G, LBW, decide, nextBall, startOver, startBall, startReview, replayReview, poseAll, camera, orbit, batter,
     step: (s) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) tick(last + 1000 / 60); } };
 })();

@@ -39,7 +39,15 @@
   #ballCard .big { font-family: "Barlow Condensed"; font-weight: 800; font-size: min(26vw, 170px); line-height: .95; text-shadow: 0 6px 30px rgba(0,0,0,.55); }
   #ballCard .big span { color: #ffd400; }
   #ballCard .sub { margin-top: 8px; font-size: 16px; font-weight: 600; background: rgba(0,0,0,.45); padding: 6px 14px; border-radius: 16px; }
-  #ballCard.in .big { animation: popIn .45s cubic-bezier(.2,1.4,.4,1); }
+  #ballCard.in .btype { animation: popIn .45s cubic-bezier(.2,1.4,.4,1); }
+  #ballCard .lab span { color: #ffd400; }
+  #ballCard .bicon { font-size: min(14vw, 64px); margin-top: 6px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+  #ballCard .btype { font-family: "Barlow Condensed"; font-weight: 800; font-size: min(17vw, 132px); line-height: .95; letter-spacing: .02em; text-shadow: 0 6px 30px rgba(0,0,0,.6); }
+  #ballCard .btype.pace { color: #ff6a4d; } #ballCard .btype.spin { color: #5cc0ff; }
+  #rewatchTag { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 13; background: #ffd400; color: #111; font-weight: 800; letter-spacing: .12em; font-size: 13px; padding: 6px 14px; border-radius: 14px; white-space: nowrap; }
+  #smRows tr[data-i] { cursor: pointer; } #smRows tr[data-i]:hover { background: rgba(255,212,0,.08); }
+  #smRows td.watch { color: #ffd400; font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .smHint { font-size: 13px; opacity: .65; margin: 6px 0 10px; }
   @keyframes popIn { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
   #appeal { position: fixed; top: 22%; left: 0; right: 0; text-align: center; z-index: 13; pointer-events: none; font-family: "Barlow Condensed"; font-weight: 800; font-size: min(14vw, 96px); color: #ffd400; -webkit-text-stroke: 2px #3a0000; text-shadow: 0 0 24px rgba(200,0,0,.8), 0 5px 0 #7a0000; }
@@ -147,10 +155,12 @@
 </div>
 
 <div id="ballCard" hidden>
-  <div class="lab">BALL</div>
-  <div class="big"><span id="bcNum">1</span> / 6</div>
+  <div class="lab">BALL <span id="bcNum">1</span> OF 6</div>
+  <div class="bicon" id="bcIcon"></div>
+  <div class="btype" id="bcType"></div>
   <div class="sub" id="bcSub"></div>
 </div>
+<div id="rewatchTag" hidden></div>
 <div id="appeal" hidden>HOWZAAT!</div>
 <div id="replayTag" hidden>REPLAY</div>
 <div id="signal" hidden></div>
@@ -169,6 +179,7 @@
   <div id="rvCards"></div>
   <div id="rvVerdict"></div>
   <div class="rvBtns">
+    <button class="pill" id="rvReplayEdge" hidden>↺ Replay edge check</button>
     <button class="pill" id="rvReplay" hidden>↺ Replay Hawk-Eye</button>
     <button class="pill" id="rvReset" hidden>⟲ Reset view</button>
     <button id="rvNext" hidden>Next ball ▶</button>
@@ -200,15 +211,16 @@
     <div id="smScore"></div>
     <div id="smBlurb" style="opacity:.8"></div>
     <table><tbody id="smRows"></tbody></table>
-    <div class="btns"><button class="bigbtn alt" id="smMenu">Change level</button><button class="bigbtn" id="smAgain">Another over ▶</button></div>
+    <div class="smHint">Click any ball to watch it again, with the edge check and Hawk-Eye.</div>
+    <div class="btns"><button class="bigbtn alt" id="smMenu">Main menu</button><button class="bigbtn" id="smAgain">Another over ▶</button></div>
   </div>
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="js/delivery.js?v=15"></script>
-<script src="js/audio.js?v=15"></script>
-<script src="js/figure.js?v=15"></script>
-<script src="js/world.js?v=15"></script>
-<script src="js/main.js?v=15"></script>
+<script src="js/delivery.js?v=18"></script>
+<script src="js/audio.js?v=18"></script>
+<script src="js/figure.js?v=18"></script>
+<script src="js/world.js?v=18"></script>
+<script src="js/main.js?v=18"></script>
 </body>
 </html>
