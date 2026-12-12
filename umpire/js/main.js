@@ -124,7 +124,9 @@
   function newOverBowler(kind) {
     const pace = kind ? kind === 'pace' : Math.random() < 0.6;
     return pace
-      ? { type: 'pace', name: 'Right-arm fast', runDist: 14, runSpeed: 6.2, delivDur: 0.5, stride: 1.75 }
+      ? (Math.random() < 0.5
+        ? { type: 'pace', pace: 'fast', name: 'Right-arm fast', runDist: 15, runSpeed: 6.6, delivDur: 0.48, stride: 1.8 }
+        : { type: 'pace', pace: 'fastmed', name: 'Right-arm fast-medium', runDist: 12.5, runSpeed: 5.7, delivDur: 0.52, stride: 1.7 })
       : { type: 'spin', spin: Math.random() < 0.6 ? 'off' : 'leg', name: '', runDist: 5.5, runSpeed: 3.4, delivDur: 0.62, stride: 1.05 };
   }
 
@@ -453,7 +455,7 @@
     const R = toP(hw);
     const L = Math.random() < LV().lhb ? -1 : 1;
     const cat = G.plan[G.ballNo];
-    const d = LBW.generateBall({ type: B.bowler.type, spin: B.bowler.spin, R, stock: B.bowler.stock }, L, cat);
+    const d = LBW.generateBall({ type: B.bowler.type, pace: B.bowler.pace, spin: B.bowler.spin, R, stock: B.bowler.stock }, L, cat);
     B.d = d; B.L = d.L;
     B.tImp = B.tRel + d.s.tImp;
     B.dead = deadBallPath(d.s);
@@ -471,7 +473,10 @@
     setField(B);
     const kph = Math.round(d.p.speed * 3.6);
     const bw = B.bowler;
-    const what = bw.type === 'pace' ? 'Right-arm fast' : (bw.spin === 'off' ? 'Right-arm off-spin' : 'Right-arm leg-spin');
+    const what = bw.type === 'pace' ? bw.name : (bw.spin === 'off' ? 'Right-arm off-spin' : 'Right-arm leg-spin');
+    // what the ball actually did, named the way a commentator would
+    B.ballName = bw.type === 'pace' ? ({ out: 'outswinger', in: 'inswinger', wobble: 'wobble seam' }[d.p.kind] || 'seamer')
+      : d.p.variation ? 'skidder (straighter one)' : (bw.spin === 'off' ? 'off-break' : 'leg-break');
     B.desc = `${what} · ${B.side} the wicket · ${B.L === 1 ? 'right' : 'left'}-handed batter`;
     B.kph = kph;
     return B;
@@ -548,7 +553,7 @@
     // three quicks and three spinners every over, in a random order
     // one quick and one spinner share the over, three balls each, and each has a stock ball
     const quick = newOverBowler('pace'), spinner = newOverBowler('spin');
-    quick.stock = LBW.makeStock('pace'); spinner.stock = LBW.makeStock('spin');
+    quick.stock = LBW.makeStock('pace', quick.pace); spinner.stock = LBW.makeStock('spin');
     G.bowlers = [quick, quick, quick, spinner, spinner, spinner].sort(() => Math.random() - 0.5);
     G.rewatch = null; G.summarised = null; G.pending = null;
     show('title', false); show('summary', false); show('hud', true);
@@ -565,10 +570,10 @@
     G.introT = 0;
     $('bcNum').textContent = G.ballNo + 1;
     const bw = G.B.bowler, st = bw.stock;
-    const stockTxt = !st ? '' : bw.type === 'pace' ? (st.swing === 'away' ? 'stock ball swings away' : 'stock ball swings in') + (st.swingMag > 1.4 ? ' a lot' : '')
+    const stockTxt = !st ? '' : bw.type === 'pace' ? (bw.pace === 'fast' ? '140–155 km/h · ' : '125–139 km/h · ') + (st.swing === 'away' ? 'mostly outswing' : 'mostly inswing') + (st.swingMag > 1.4 ? ', big swing' : '')
       : (st.turn > 1.4 ? 'big turner' : st.turn > 1.1 ? 'turns it steadily' : 'turns it a little');
     $('bcSub').textContent = [stockTxt, ...G.B.desc.split(' · ').slice(1)].filter(Boolean).join(' · ');
-    $('bcType').textContent = bw.type === 'pace' ? 'FAST BOWLER' : (bw.spin === 'off' ? 'OFF-SPINNER' : 'LEG-SPINNER');
+    $('bcType').textContent = bw.type === 'pace' ? (bw.pace === 'fast' ? 'FAST BOWLER' : 'FAST-MEDIUM BOWLER') : (bw.spin === 'off' ? 'OFF-SPINNER' : 'LEG-SPINNER');
     $('bcType').className = 'btype ' + bw.type;
     $('bcIcon').textContent = bw.type === 'pace' ? '⚡' : '🌀';
     show('ballCard', true);
@@ -581,6 +586,8 @@
   }
 
   const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.16, depthWrite: false });
+
+  const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
 
   function setPlayersVisible(v) {
     [batter, keeper, shortLegHelmet, nonStriker, bowler, sqUmp, ...fielders].forEach((f) => { f.group.visible = v; });
@@ -601,7 +608,7 @@
     const correct = c.truth === 'UC' ? true : c.truth === call;
     const pts = correct ? 100 + Math.max(0, Math.round(50 - secs * 12)) : 0;
     G.score += pts;
-    G.results[G.ballNo] = { B: G.B, diff: G.B.d.diff, call, truth: c.truth, correct, pts, secs, c, desc: G.B.desc, kph: G.B.kph };
+    G.results[G.ballNo] = { B: G.B, diff: G.B.d.diff, call, truth: c.truth, correct, pts, secs, c, desc: G.B.desc, kph: G.B.kph, ballName: G.B.ballName };
     show('decide', false);
     flashSignal(call);
     G.state = 'signal';
@@ -675,6 +682,7 @@
     ball.visible = true;
     $('rvStage').textContent = 'STEP 1 · CHECKING FOR AN EDGE';
     $('rvSteps').innerHTML = '<b>① Edge</b> → ② Ball tracking';
+    $('rvBall').textContent = cap(G.B.ballName) + ' · ' + G.B.kph + ' km/h';
     show('uePanel', true); show('orbitHint', false); show('rvReset', true);
     r.lastEdgeT = G.B.tRel + G.B.d.s.tImp - EDGE_PRE;
     G.t = r.lastEdgeT;
@@ -1043,7 +1051,7 @@
     $('smScore').innerHTML = `${right}/6 correct · <b>${G.score}</b> pts ${isBest ? '<em>NEW BEST</em>' : `<small>best ${best}</small>`}`;
     $('smRows').innerHTML = G.results.map((r, i) => {
       const truth = r.truth === 'UC' ? "Umpire's call" : r.truth;
-      return `<tr class="${r.correct ? 'ok' : 'no'}" data-i="${i}" title="Watch this ball and its review again"><td>${i + 1}</td><td>${r.desc.split(' · ')[0]}, ${r.kph} km/h</td><td><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td>${r.correct ? '✔' : '✘'}</td><td class="watch">▶ Watch</td></tr>`;
+      return `<tr class="${r.correct ? 'ok' : 'no'}" data-i="${i}" title="Watch this ball and its review again"><td>${i + 1}</td><td>${r.desc.split(' · ')[0].replace('Right-arm ', '')} · ${r.ballName || ''}, ${r.kph} km/h</td><td><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td>${r.correct ? '✔' : '✘'}</td><td class="watch">▶ Watch</td></tr>`;
     }).join('');
     show('summary', true);
   }

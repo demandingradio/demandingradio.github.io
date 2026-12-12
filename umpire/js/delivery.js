@@ -304,20 +304,34 @@ const LBW = (() => {
   // Each bowler has a stock ball. A quick swings it one way (away from or into the batter),
   // with now and then one that goes the other way. A spinner turns it about the same amount
   // each ball, with the odd one that skids on straight.
-  function makeStock(type) {
-    if (type === 'pace') return { swing: Math.random() < 0.6 ? 'away' : 'in', swingMag: rand(0.8, 1.8), seam: rand(0.35, 0.8) };
+  // Every quick bowls outswingers, inswingers and wobble-seam balls; the stock sets which one
+  // they lean on. Out-and-out fast bowlers (140-155 km/h) swing it a bit less than the
+  // fast-medium swing bowlers (125-139 km/h), who live off movement.
+  function makeStock(type, pace) {
+    if (type === 'pace') {
+      const fast = pace === 'fast';
+      return { swing: Math.random() < 0.6 ? 'away' : 'in', swingMag: fast ? rand(0.6, 1.4) : rand(0.9, 1.9), seam: rand(0.35, 0.8) };
+    }
     return { turn: rand(0.9, 1.8), drift: rand(-0.35, 0.35) };
   }
 
   function solveBall(bowler, L, t, variation) {
     const pace = bowler.type === 'pace';
     const p = { R: bowler.R, L };
-    p.speed = pace ? rand(33.5, 40) : rand(20.5, 24.5);
+    // release speed (what the speed gun shows): fast 140-155 km/h, fast-medium 125-139
+    p.speed = !pace ? rand(20.5, 24.5) : bowler.pace === 'fast' ? rand(38.9, 43.0) : rand(34.7, 38.6);
     const st = bowler.stock;
     p.variation = st ? !!variation : false;
     if (st && pace) {
-      const dir = st.swing === 'away' ? -L : L;              // away = towards the batter's off side
-      p.swing = p.variation ? -dir * st.swingMag * rand(0.25, 0.7) : dir * st.swingMag * rand(0.75, 1.25);
+      // variation here is the kind of ball: 'out' (away from the batter), 'in' or 'wobble'
+      const kind = typeof variation === 'string' ? variation : (st.swing === 'away' ? 'out' : 'in');
+      p.kind = kind;
+      p.variation = kind !== (st.swing === 'away' ? 'out' : 'in');
+      if (kind === 'wobble') p.swing = rand(-0.35, 0.35);   // scrambled seam: barely swings, then does something off the pitch
+      else {
+        const dir = kind === 'out' ? -L : L;                 // out = towards the batter's off side
+        p.swing = dir * st.swingMag * (p.variation ? rand(0.5, 0.9) : rand(0.8, 1.25));
+      }
     } else if (st) p.swing = st.drift + rand(-0.15, 0.15);
     else p.swing = pace ? rand(-2.2, 2.2) : rand(-0.6, 0.6);
     p.rebound = (pace ? REBOUND.pace : REBOUND.spin) + rand(-REBOUND.wobble, REBOUND.wobble);
@@ -352,7 +366,10 @@ const LBW = (() => {
     { const b = bounceAt(p, Pd); p.retain = b.retain; p.e = b.e; }
     if (Math.abs(px) > 0.75) return null;
     p.P = { x: px, d: Pd };
-    if (pace) { if (Math.abs(p.dev) > (st ? Math.max(0.5, st.seam * 1.5) : 1.0)) return null; }
+    if (pace) {
+      if (p.kind === 'wobble') { if (Math.abs(p.dev) > 1.15) return null; }   // a wobble ball can jag either way
+      else if (Math.abs(p.dev) > (st ? Math.max(0.5, st.seam * 1.5) : 1.0)) return null;
+    }
     else {
       const turn = p.dev * (bowler.spin === 'off' ? 1 : -1);
       if (st) {
@@ -398,9 +415,19 @@ const LBW = (() => {
     const pool = spec.diff === 'hard' ? TYPES_HARD : TYPES_EASY;
     const order = [spec.type, ...shuffle([...new Set(pool)]).filter((x) => x !== spec.type)];
     // decide once per ball whether this is the bowler's stock ball or the variation
-    const vary = !!bowler.stock && Math.random() < (bowler.type === 'pace' ? 0.2 : 0.15);
+    let kinds;
+    if (bowler.stock && bowler.type === 'pace') {
+      // stock swing about half the time, the other swing 30%, wobble seam 20%
+      const stockK = bowler.stock.swing === 'away' ? 'out' : 'in', other = stockK === 'out' ? 'in' : 'out';
+      const u = Math.random();
+      const first = u < 0.5 ? stockK : u < 0.8 ? other : 'wobble';
+      kinds = [first, ...[stockK, other, 'wobble'].filter((k) => k !== first)];
+    } else {
+      const vary = !!bowler.stock && Math.random() < 0.15;
+      kinds = [vary, !vary];
+    }
     for (const type of order) {
-      for (const v of [vary, !vary]) {
+      for (const v of kinds) {
         for (const hand of [L, -L]) {
           const r = generate(bowler, hand, { type, diff: spec.diff, variation: v });
           if (r) { r.L = hand; r.random = !!spec.random; return r; }
