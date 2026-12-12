@@ -428,7 +428,7 @@
     const R = toP(hw);
     const L = Math.random() < LV().lhb ? -1 : 1;
     const cat = G.plan[G.ballNo];
-    const d = LBW.generateBall({ type: B.bowler.type, spin: B.bowler.spin, R }, L, cat, G.level);
+    const d = LBW.generateBall({ type: B.bowler.type, spin: B.bowler.spin, R }, L, cat);
     B.d = d; B.L = d.L;
     B.tImp = B.tRel + d.s.tImp;
     B.dead = deadBallPath(d.s);
@@ -438,7 +438,7 @@
       { t: B.tRel + d.s.T, fn: () => Sfx.bounce() },
       { t: B.tImp, fn: () => Sfx.pad() },
     ];
-    if (d.s.edgeAt) B.events.push({ t: B.tRel + d.s.edgeAt.t, fn: () => Sfx.edge(0.35) });
+    if (d.s.edgeAt) B.events.push({ t: B.tRel + d.s.edgeAt.t, fn: () => Sfx.edge(clamp(0.12 + Math.abs(d.p.edgeDx) * 1.4, 0.18, 0.75)) });
     // ball rotation: seam-up backspin for pace, side spin for the spinners (visual rate)
     B.spin = B.bowler.type === 'pace' ? { axis: 'x', rate: -42 } : { axis: 'z', rate: (B.bowler.spin === 'off' ? 1 : -1) * 38 };
     setField(B);
@@ -538,7 +538,7 @@
     const correct = c.truth === 'UC' ? true : c.truth === call;
     const pts = correct ? 100 + Math.max(0, Math.round(50 - secs * 12)) : 0;
     G.score += pts;
-    G.results[G.ballNo] = { call, truth: c.truth, correct, pts, secs, c, desc: G.B.desc, kph: G.B.kph };
+    G.results[G.ballNo] = { diff: G.B.d.diff, call, truth: c.truth, correct, pts, secs, c, desc: G.B.desc, kph: G.B.kph };
     show('decide', false);
     flashSignal(call);
     G.state = 'signal';
@@ -594,8 +594,14 @@
     const B = G.B, hit = B.d.s.padHit;
     // square on the off side, slightly in front: you can see daylight between bat and pad
     const off = -B.L;
-    camera.position.copy(w(hit.x + off * 5.2, 0.75, hit.d - 2.6));
-    camera.lookAt(w(hit.x + off * 0.1, 0.4, hit.d - 0.35));
+    if (G.review && G.review.free) {
+      // the user has taken the camera: orbit around the point of impact
+      camera.position.copy(orbitPos());
+      camera.lookAt(orbit.target);
+    } else {
+      camera.position.copy(w(hit.x + off * 5.2, 0.75, hit.d - 2.6));
+      camera.lookAt(w(hit.x + off * 0.1, 0.4, hit.d - 0.35));
+    }
     camera.fov = fovFor(24); camera.updateProjectionMatrix();
   }
 
@@ -606,7 +612,7 @@
     ball.visible = true;
     $('rvStage').textContent = 'STEP 1 · CHECKING FOR AN EDGE';
     $('rvSteps').innerHTML = '<b>① Edge</b> → ② Ball tracking';
-    show('uePanel', true); show('orbitHint', false);
+    show('uePanel', true); show('orbitHint', false); show('rvReset', true);
     r.lastEdgeT = G.B.tRel + G.B.d.s.tImp - EDGE_PRE;
     G.t = r.lastEdgeT;
     edgeCamera();
@@ -796,6 +802,7 @@
     Sfx.blip();
   }
 
+  const DIFF_TXT = { easy: 'Easy call', medium: 'Fair test', hard: 'Hard call' };
   function showVerdict() {
     const r = G.review;
     if (r.verdict) return;
@@ -806,6 +813,7 @@
       <div class="vd ${R.correct ? 'ok' : 'no'}">${R.correct ? '✔ CORRECT' : '✘ WRONG'}</div>
       <div class="vline">You gave <b>${R.call}</b> · The review says <b>${truthTxt}</b></div>
       <div class="vwhy">${LBW.explain(c)}${c.bat ? ' No need for ball tracking.' : ''}</div>
+      <div class="vdiff ${R.diff}">${DIFF_TXT[R.diff] || ''}</div>
       <div class="vpts">${R.correct ? '+' + R.pts + ' pts' + (R.pts > 100 ? ' (incl. quick-decision bonus)' : '') : 'No points'}</div>`;
     show('rvNext', true);
     $('rvNext').textContent = G.ballNo >= 5 ? 'See the over ▶' : 'Next ball ▶';
@@ -849,7 +857,7 @@
       const dp = (x - padX) / sc;
       if (dp >= 0 && dp < 40) a += Math.sin(dp * 0.6) * amp * 0.75 * Math.exp(-dp / 12);
       const de = (x - edgeX) / sc;
-      if (de >= 0 && de < 9) a += ((Math.floor(de * 2) % 2) ? -1 : 1) * amp * 0.95 * Math.exp(-de / 2.5);
+      if (de >= 0 && de < 9) a += ((Math.floor(de * 2) % 2) ? -1 : 1) * amp * clamp(0.3 + Math.abs(G.B.d.p.edgeDx) * 1.8, 0.35, 0.95) * Math.exp(-de / 2.5);
       const y = H / 2 - a;
       x ? g.lineTo(x, y) : g.moveTo(x, y);
     }
@@ -874,12 +882,25 @@
   // ---------------- orbit controls (ball tracking) ----------------
   const pointers = new Map();
   let pinchDist = 0;
-  const canOrbit = () => G.state === 'review' && G.review && G.review.stage === 'track';
+  const canOrbit = () => G.state === 'review' && !!G.review;
+  // take over the edge-check camera: orbit around the impact point from where it is now
+  function freeEdgeCam() {
+    const r = G.review;
+    if (r.stage === 'track' || r.free) return;
+    const h = G.B.d.s.padHit;
+    orbit.target.copy(w(h.x, 0.4, h.d - 0.1));
+    const off = camera.position.clone().sub(orbit.target);
+    orbit.r = off.length();
+    orbit.phi = Math.acos(clamp(off.y / orbit.r, -1, 1));
+    orbit.theta = Math.atan2(off.x, off.z);
+    r.free = true;
+  }
   canvas.addEventListener('pointerdown', (e) => {
     if (!canOrbit()) return;
-    canvas.setPointerCapture(e.pointerId);
+    freeEdgeCam();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or stale pointer */ }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (G.review.glide < 1) G.review.glide = 1;
+    if (G.review.stage === 'track' && G.review.glide < 1) G.review.glide = 1;
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); }
     $('orbitHint').classList.add('used');
   });
@@ -890,7 +911,7 @@
     pointers.set(e.pointerId, cur);
     if (pointers.size === 1) {
       orbit.theta -= (cur.x - prev.x) * 0.006;
-      orbit.phi = clamp(orbit.phi - (cur.y - prev.y) * 0.006, 0.12, 1.5);
+      orbit.phi = clamp(orbit.phi - (cur.y - prev.y) * 0.006, 0.12, 1.53);
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -904,6 +925,7 @@
   canvas.addEventListener('wheel', (e) => {
     if (!canOrbit()) return;
     e.preventDefault();
+    freeEdgeCam();
     orbit.r = clamp(orbit.r * Math.exp(e.deltaY * 0.0012), 1.5, 40);
   }, { passive: false });
 
@@ -933,7 +955,7 @@
     $('smScore').innerHTML = `${right}/6 correct · <b>${G.score}</b> pts ${isBest ? '<em>NEW BEST</em>' : `<small>best ${best}</small>`}`;
     $('smRows').innerHTML = G.results.map((r, i) => {
       const truth = r.truth === 'UC' ? "Umpire's call" : r.truth;
-      return `<tr class="${r.correct ? 'ok' : 'no'}"><td>${i + 1}</td><td>${r.desc.split(' · ')[0]}, ${r.kph} km/h</td><td>${r.call}</td><td>${truth}</td><td>${r.correct ? '✔' : '✘'}</td></tr>`;
+      return `<tr class="${r.correct ? 'ok' : 'no'}"><td>${i + 1}</td><td>${r.desc.split(' · ')[0]}, ${r.kph} km/h</td><td><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td>${r.correct ? '✔' : '✘'}</td></tr>`;
     }).join('');
     show('summary', true);
   }
@@ -943,7 +965,7 @@
   $('btnNot').onclick = () => decide('NOT OUT');
   $('rvNext').onclick = () => nextBall();
   $('rvReplay').onclick = () => replayReview();
-  $('rvReset').onclick = () => { resetOrbit(); };
+  $('rvReset').onclick = () => { const r = G.review; if (!r) return; if (r.stage === 'track') resetOrbit(); else r.free = false; };
   $('viewBtn').onclick = () => { view = view === 'focus' ? 'wide' : 'focus'; localStorage.setItem('umpire.view2', view); renderTop(); };
   $('muteBtn').onclick = () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); localStorage.setItem('umpire.mute', Sfx.muted ? '1' : ''); renderTop(); };
   if (localStorage.getItem('umpire.mute')) Sfx.setMuted(true);

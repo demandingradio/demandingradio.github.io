@@ -125,13 +125,35 @@ const LBW = (() => {
   }
 
   // ---------- generation ----------
-  // One level only: Test match conditions.
+  // Balls are built backwards. First choose where the ball would hit (or miss) the stumps,
+  // and the line at impact (or where it pitched). Then solve for the swing, seam movement
+  // and bounce that produce it, and keep the ball only if every number is something a real
+  // bowler could do. That spreads deliveries over the whole face of the stumps and around it:
+  // shooters, balls clipping the bails, ones just over the top and ones just past the edges.
   const LEVELS = {
-    test: { name: 'Test', timeScale: 1.0, close: [0.0, 0.07], replays: 0, lhb: 0.35, edge: [0.15, 0.35] },
+    test: { name: 'Test', timeScale: 1.0, lhb: 0.35 },
   };
 
+  const TYPES_EASY = ['out', 'out', 'out', 'miss', 'miss', 'leg', 'leg', 'impact', 'bat'];
+  const TYPES_HARD = ['out', 'out', 'out', 'miss', 'miss', 'leg', 'impact', 'uc', 'uc', 'bat', 'pad'];
+
+  // Each over has 3 easy balls, 1 random and 2 hard, in a random order.
   function overPlan() {
-    return shuffle(['out', pick(['out', 'pad']), 'leg', 'miss', pick(['bat', 'impact']), 'uc']);
+    for (let tries = 0; tries < 50; tries++) {
+      const plan = [];
+      for (let i = 0; i < 3; i++) plan.push({ diff: 'easy', type: pick(TYPES_EASY) });
+      const rd = pick(['easy', 'medium', 'hard']);
+      plan.push({ diff: rd, type: pick(rd === 'hard' ? TYPES_HARD : TYPES_EASY), random: true });
+      for (let i = 0; i < 2; i++) plan.push({ diff: 'hard', type: pick(TYPES_HARD) });
+      const n = {}; plan.forEach((b) => { n[b.type] = (n[b.type] || 0) + 1; });
+      if (Object.values(n).some((v) => v > 2)) continue;           // keep the over varied
+      if ((n.bat || 0) > 1 || (n.pad || 0) > 1) continue;            // one inside edge / no-shot trap at most
+      const outs = plan.filter((b) => ['out', 'pad', 'uc'].includes(b.type)).length;
+      if (outs < 1 || outs > 4) continue;                          // something to give, something to turn down
+      return shuffle(plan);
+    }
+    return shuffle([{ diff: 'easy', type: 'out' }, { diff: 'easy', type: 'miss' }, { diff: 'easy', type: 'leg' },
+      { diff: 'medium', type: 'out', random: true }, { diff: 'hard', type: 'uc' }, { diff: 'hard', type: 'miss' }]);
   }
 
   function matches(cat, c) {
@@ -147,70 +169,155 @@ const LBW = (() => {
     return false;
   }
 
-  // bowler: {type:'pace'|'spin', spin:'off'|'leg', side:'over'|'round', R:{x,y,d}}
-  function sampleParams(bowler, L, cat, lv) {
+  // How far from the decision flipping (metres). Small = hard.
+  function marginOf(c) {
+    if (c.truth === 'UC') return 0;
+    if (c.truth === 'OUT') return c.close;
+    if (c.reason === 'pitch') return c.close;
+    return c.close - R;               // impact / wickets: distance beyond the umpire's-call band
+  }
+  const BANDS = { easy: [0.06, 9], medium: [0.03, 0.09], hard: [0, 0.036] };
+
+  // Where the ball should go, for a type and difficulty. sx/sy: at the stumps;
+  // ix: line at impact; px: line where it pitched (give ix or px).
+  function target(type, diff, L) {
+    const band = diff === 'easy' ? [0.075, 0.22] : diff === 'hard' ? [0.003, 0.032] : [0.035, 0.075];
+    const m = rand(band[0], band[1]);
+    const inside = (mm) => rand(-(SH - mm), SH - mm);
+    const lo = 0.045;                                  // a shooter, just off the ground
+    const t = { shot: Math.random() < 0.7, edge: false, edgeDx: 0 };
+    const anywhere = () => { t.sx = inside(0.008); t.sy = rand(lo, SHT - 0.008); };
+    const sideSign = () => (Math.random() < 0.5 ? 1 : -1);
+    switch (type) {
+      case 'out':
+      case 'bat': {
+        if (type === 'bat' || diff === 'easy') {
+          t.sx = inside(0.06); t.sy = rand(lo, SHT - 0.07); t.ix = inside(0.06);
+        } else {
+          anywhere(); t.ix = inside(0.02);
+          const f = pick(['side', 'side', 'top', 'top', 'imp', 'pitch']);
+          if (f === 'side') { t.sx = sideSign() * (SH - m); t.sy = rand(lo, SHT - 0.03); }
+          else if (f === 'top') { t.sy = SHT - m; }
+          else if (f === 'imp') t.ix = sideSign() * (SH - m);
+          else { delete t.ix; t.px = L * (SH + R - m); }
+        }
+        if (type === 'bat') {
+          t.shot = true; t.edge = true;
+          const mag = diff === 'easy' ? rand(0.28, 0.42) : diff === 'hard' ? rand(0.05, 0.13) : rand(0.14, 0.28);
+          t.edgeDx = -L * mag * (Math.random() < 0.5 ? 1 : -0.6);
+        }
+        break;
+      }
+      case 'miss': {
+        t.ix = inside(0.02);
+        const side = pick(['off', 'leg', 'over', 'over']);
+        if (side === 'over') { t.sy = SHT + R + m; t.sx = rand(-(SH + 0.03), SH + 0.03); }
+        else { t.sx = (side === 'leg' ? L : -L) * (SH + R + m); t.sy = rand(lo, SHT + 0.12); }
+        break;
+      }
+      case 'leg':
+        anywhere(); t.px = L * (SH + R + m);
+        break;
+      case 'impact':
+        anywhere(); t.shot = true; t.ix = sideSign() * (SH + R + m);
+        break;
+      case 'pad':
+        anywhere(); t.shot = false; t.ix = -L * (SH + R + rand(0.02, 0.14));
+        break;
+      case 'uc': {
+        const f = pick(['side', 'top', 'imp']);
+        const u = rand(0.004, R - 0.004);
+        anywhere(); t.ix = inside(0.03);
+        if (f === 'side') t.sx = sideSign() * (SH + u);
+        else if (f === 'top') t.sy = SHT + u;
+        else { t.ix = sideSign() * (SH + u); t.shot = true; }
+        break;
+      }
+    }
+    return t;
+  }
+
+  // Solve for a delivery that goes through the target. Returns null if no realistic one.
+  function solveBall(bowler, L, t) {
     const pace = bowler.type === 'pace';
     const p = { R: bowler.R, L };
     p.speed = pace ? rand(33.5, 40) : rand(20.5, 24.5);
-    p.P = { x: rand(-0.6, 0.6), d: pace ? rand(13.0, 17.4) : rand(14.6, 17.4) };
-    if (pace) {
-      p.swing = rand(-2.4, 2.4);
-      p.dev = rand(-0.9, 0.9);
-      p.e = rand(0.42, 0.52); p.retain = 0.93;
-    } else {
-      p.swing = rand(-0.7, 0.7);
-      p.dev = (bowler.spin === 'off' ? 1 : -1) * rand(0.25, 2.1);
-      p.e = rand(0.46, 0.55); p.retain = 0.9;
-    }
-    p.front = !pace || p.P.d > 15.6 || Math.random() < 0.25;
+    const Pd = pace ? rand(12.4, 17.7) : rand(14.2, 17.7);
+    p.swing = pace ? rand(-2.2, 2.2) : rand(-0.6, 0.6);
+    p.retain = pace ? 0.93 : 0.9;
+    p.front = !pace || Pd > 15.6 || Math.random() < 0.25;
     p.dImp = p.front ? rand(17.6, 18.55) : rand(19.0, 19.45);
-    if (p.dImp < p.P.d + 0.7) p.dImp = p.P.d + 0.7;
-    p.shot = cat === 'pad' ? false : (cat === 'impact' || cat === 'bat') ? true : Math.random() < 0.72;
-    p.edge = cat === 'bat';
-    p.edgeDx = p.edge ? -L * rand(lv.edge[0], lv.edge[1]) * (Math.random() < 0.5 ? 1 : -0.6) : 0;
+    if (p.dImp < Pd + 0.7) p.dImp = Pd + 0.7;
+    // along-the-pitch timing doesn't depend on the line, so it can be solved first
+    const vd = p.speed * 0.985, a = DRAG_K * vd * vd;
+    const T = tFor(vd, a, Pd - p.R.d);
+    const vd1 = (vd - a * T) * p.retain, a1 = DRAG_K * vd1 * vd1;
+    const tauI = tFor(vd1, a1, p.dImp - Pd), tauS = tFor(vd1, a1, STUMP_D - Pd);
+    const k = tauI / tauS;
+    const px = t.px != null ? t.px : (t.ix - t.sx * k) / (1 - k);
+    if (Math.abs(px) > 0.75) return null;
+    p.P = { x: px, d: Pd };
+    // sideways: swing in the air, then seam/spin off the pitch
+    const vx0 = (px - p.R.x - 0.5 * p.swing * T * T) / T;
+    const vx1 = (t.sx - px) / tauS;
+    p.dev = vx1 - vx0 - p.swing * T;
+    if (pace) { if (Math.abs(p.dev) > 1.0) return null; }
+    else {
+      const turn = p.dev * (bowler.spin === 'off' ? 1 : -1);
+      if (turn < 0.12 || turn > 2.4) return null;
+    }
+    // up and down: the bounce that carries it to the target height
+    const vy0 = (R - p.R.y + 0.5 * G * T * T) / T, vyB = vy0 - G * T;
+    const vy1 = (t.sy - R + 0.5 * G * tauS * tauS) / tauS;
+    p.e = vy1 / -vyB;
+    if (p.e < (pace ? 0.3 : 0.34) || p.e > (pace ? 0.62 : 0.64)) return null;
+    p.shot = t.shot; p.edge = !!t.edge; p.edgeDx = t.edgeDx || 0;
     p.batGap = rand(0.12, 0.2);
-    return p;
+    const s = simulate(p);
+    if (s.padHit.y < 0.08 || s.padHit.y > 0.6) return null;
+    const ixl = s.padHit.x * L;
+    if (ixl < -0.4 || ixl > 0.55) return null;
+    return { p, s };
   }
 
-  function generate(bowler, L, cat, level) {
-    const lv = LEVELS[level];
-    let best = null;
-    for (let i = 0; i < 25000; i++) {
-      const p = sampleParams(bowler, L, cat, lv);
-      const s = simulate(p);
-      const iy = s.padHit.y, ixl = s.padHit.x * L;
-      if (iy < 0.1 || iy > 0.55) continue;
-      if (ixl < -0.38 || ixl > 0.55) continue;
-      const c = classify(s);
-      if (!matches(cat, c)) continue;
-      const okClose = c.close >= lv.close[0] && c.close <= lv.close[1];
-      if (cat === 'uc' || okClose) return { p, s, c, cat };
-      if (!best) best = { p, s, c, cat };
+  function generate(bowler, L, spec) {
+    const { type, diff } = spec;
+    for (let i = 0; i < 1500; i++) {
+      // keep the chosen target and look for a delivery that reaches it, so the spread of
+      // targets (low, high, wide) survives the realism checks
+      const t = target(type, diff, L);
+      let r = null;
+      for (let j = 0; j < 40 && !r; j++) r = solveBall(bowler, L, t);
+      if (!r) continue;
+      const c = classify(r.s);
+      if (!matches(type, c)) continue;
+      if (type !== 'bat' && type !== 'pad' && type !== 'uc') {
+        const mg = marginOf(c), b = BANDS[diff];
+        if (mg < b[0] || mg > b[1]) continue;
+      }
+      return { p: r.p, s: r.s, c, cat: type, diff };
     }
-    if (best || cat !== 'out') return best;
-    // last resort: any valid delivery
-    for (;;) {
-      const p = sampleParams(bowler, L, 'out', lv);
-      const s = simulate(p);
-      if (s.padHit.y < 0.1 || s.padHit.y > 0.55) continue;
-      return { p, s, c: classify(s), cat: 'any' };
-    }
+    return null;
   }
 
-  // Some categories are physically impossible for some bowler/batter combos
-  // (an off-spinner can't pitch outside a right-hander's leg stump and turn back in).
-  function generateBall(bowler, L, cat, level) {
-    const order = [cat, 'miss', 'out', 'pad', 'bat'];
-    for (const c of order) {
+  // Some combinations can't happen (an off-spinner can't pitch outside a right-hander's
+  // leg stump and still hit), so fall back to the other hand, then another type of the
+  // same difficulty.
+  function generateBall(bowler, L, spec) {
+    if (typeof spec === 'string') spec = { type: spec, diff: 'medium' };
+    const pool = spec.diff === 'hard' ? TYPES_HARD : TYPES_EASY;
+    const order = [spec.type, ...shuffle([...new Set(pool)]).filter((x) => x !== spec.type)];
+    for (const type of order) {
       for (const hand of [L, -L]) {
-        if (hand !== L && LBW_LEVELS_NO_LHB(level)) continue;
-        const r = generate(bowler, hand, c, level);
-        if (r) { r.L = hand; return r; }
+        const r = generate(bowler, hand, { type, diff: spec.diff });
+        if (r) { r.L = hand; r.random = !!spec.random; return r; }
       }
     }
-    const r = generate(bowler, L, 'out', level); r.L = L; return r;
+    for (;;) {
+      const r = generate(bowler, L, { type: 'out', diff: 'easy' });
+      if (r) { r.L = L; return r; }
+    }
   }
-  const LBW_LEVELS_NO_LHB = (level) => LEVELS[level].lhb === 0;
 
   function explain(c) {
     const out = [];
@@ -223,5 +330,5 @@ const LBW = (() => {
     return 'Pitched in line, hit in line, and hitting the stumps. Plumb. OUT.';
   }
 
-  return { G, R, SH, SHT, STUMP_D, POP_D, LEVELS, simulate, pos, classify, generate, generateBall, overPlan, explain, rand, pick };
+  return { G, R, SH, SHT, STUMP_D, POP_D, LEVELS, simulate, pos, classify, generate, generateBall, overPlan, explain, marginOf, rand, pick };
 })();
