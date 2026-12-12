@@ -80,6 +80,9 @@
   .vd.ok { color: #6ff09a; } .vd.no { color: #ff6b6b; }
   .vline { font-size: 14px; margin: 2px 0 6px; }
   .vwhy { font-size: 14px; opacity: .85; line-height: 1.35; }
+  .vdiff, .dtag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; margin-top: 6px; background: #2a3550; color: #cfd8ea; }
+  .vdiff.easy, .dtag.easy { background: #1f4f33; color: #8ff0b4; } .vdiff.hard, .dtag.hard { background: #5a2330; color: #ffb3c0; }
+  #uePanel .drag { color: #cfe; opacity: .6; letter-spacing: .08em; font-weight: 500; }
   .vpts { margin-top: 6px; color: #ffd400; font-weight: 700; }
   .rvBtns { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; pointer-events: auto; }
   #rvSteps { font-size: 13px; opacity: .85; padding: 0 4px; } #rvSteps b { color: #ffd400; }
@@ -171,7 +174,7 @@
     <button id="rvNext" hidden>Next ball ▶</button>
   </div>
 </div>
-<div id="uePanel" hidden><div class="lab">ULTRAEDGE · STUMP MIC · SLOW MOTION</div><canvas id="ueBig" width="960" height="150"></canvas></div>
+<div id="uePanel" hidden><div class="lab">ULTRAEDGE · STUMP MIC · SLOW MOTION <span class="drag">· drag to move the camera</span></div><canvas id="ueBig" width="960" height="150"></canvas></div>
 <div id="orbitHint" hidden>🖱 Drag to move the camera · scroll or pinch to zoom</div>
 
 <div class="screen" id="title">
@@ -202,10 +205,10 @@
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="js/delivery.js?v=12"></script>
-<script src="js/audio.js?v=12"></script>
-<script src="js/figure.js?v=12"></script>
-<script src="js/world.js?v=12"></script>
-<script src="js/main.js?v=12"></script>
+<script src="js/delivery.js?v=15"></script>
+<script src="js/audio.js?v=15"></script>
+<script src="js/figure.js?v=15"></script>
+<script src="js/world.js?v=15"></script>
+<script src="js/main.js?v=15"></script>
 </body>
 </html>
