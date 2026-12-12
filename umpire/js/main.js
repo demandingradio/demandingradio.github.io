@@ -136,7 +136,59 @@
     return { tRunEnd, tEnd: tRunEnd + b.delivDur, tRel: tRunEnd + b.delivDur * (0.5 + 0.12 / (2 * Math.PI)) };
   }
 
-  // returns { x, d, yaw, pose (local), bowlA, frontB }
+  // ---- the delivery stride, keyframed from real bowling actions ----
+  // u runs 0..1 over the stride; release is at U_REL (see bowlerTimes). Feet are given as absolute
+  // distances down the pitch (lfD/rfD, d=0 is the bowling crease) so they stay planted.
+  // arm: the bowling arm's swing angle (0 = straight up, negative = behind, positive = in front),
+  // armX: how far it crosses the body, armK: 0 = bent arm (hand keyframed), 1 = straight windmill arm.
+  const U_REL = 0.5 + 0.12 / (2 * Math.PI);
+  const KF = {
+    // run-up ends -> bound (airborne, coiled, both hands at the chin) -> back foot lands side-on,
+    // front arm reaching high -> front foot braced -> hips then shoulders whip round, front arm pulls
+    // down, straight arm over the top -> follow-through over the front leg, bowling arm across the body
+    pace: [
+      { u: 0.00, d: -1.30, bob: 0.00, crouch: 0.05, lean: 0.25, side: 0, twist: 0.10, hip: 0.00, lfD: -1.25, lfY: 0.08, rfD: -1.80, rfY: 0.30, lH: [-0.22, 1.05, 0.30], rH: [0.22, 1.00, -0.10], arm: -2.9, armX: 0.05, armK: 0 },
+      { u: 0.15, d: -0.70, bob: 0.24, crouch: 0.00, lean: 0.05, side: 0, twist: 0.85, hip: 0.60, lfD: -0.50, lfY: 0.45, rfD: -0.95, rfY: 0.35, lH: [-0.12, 1.50, 0.32], rH: [0.02, 1.45, 0.18], arm: -2.9, armX: 0.05, armK: 0 },
+      { u: 0.30, d: -0.15, bob: -0.02, crouch: 0.06, lean: -0.18, side: 0, twist: 1.35, hip: 1.10, lfD: 0.30, lfY: 0.42, rfD: 0.00, rfY: 0.08, lH: [-0.02, 2.00, 0.50], rH: [0.20, 0.85, -0.10], arm: -2.7, armX: 0.06, armK: 1 },
+      { u: 0.44, d: 0.42, bob: 0.00, crouch: 0.12, lean: -0.04, side: -0.05, twist: 1.00, hip: 0.55, lfD: 1.10, lfY: 0.08, rfD: 0.05, rfY: 0.12, lH: [-0.20, 1.85, 0.55], rH: [0.20, 0.85, -0.10], arm: -1.35, armX: 0.06, armK: 1 },
+      { u: U_REL, d: 0.60, bob: 0.00, crouch: 0.07, lean: 0.12, side: -0.12, twist: 0.05, hip: -0.10, lfD: 1.10, lfY: 0.08, rfD: 0.22, rfY: 0.18, lH: [-0.38, 1.05, 0.08], rH: [0.20, 0.85, -0.10], arm: 0.15, armX: 0.04, armK: 1 },
+      { u: 0.70, d: 1.00, bob: 0.00, crouch: 0.07, lean: 0.85, side: -0.08, twist: -0.70, hip: -0.50, lfD: 1.10, lfY: 0.08, rfD: 0.90, rfY: 0.35, lH: [-0.40, 0.90, -0.15], rH: [0.20, 0.85, -0.10], arm: 2.4, armX: -0.30, armK: 1 },
+      { u: 1.00, d: 1.50, bob: 0.00, crouch: 0.03, lean: 0.45, side: 0, twist: -0.20, hip: -0.10, lfD: 1.50, lfY: 0.26, rfD: 1.50, rfY: 0.08, lH: [-0.25, 0.95, 0.05], rH: [0.25, 0.95, 0.05], arm: 3.3, armX: -0.40, armK: 0 },
+    ],
+    // spinners: a short skip, more upright, shorter stride, pivot over the front foot, arm a touch lower
+    spin: [
+      { u: 0.00, d: -0.75, bob: 0.00, crouch: 0.03, lean: 0.10, side: 0, twist: 0.10, hip: 0.00, lfD: -0.70, lfY: 0.08, rfD: -1.05, rfY: 0.20, lH: [-0.20, 1.10, 0.25], rH: [0.18, 1.05, 0.10], arm: -2.9, armX: 0.05, armK: 0 },
+      { u: 0.15, d: -0.45, bob: 0.12, crouch: 0.00, lean: 0.02, side: 0, twist: 0.80, hip: 0.60, lfD: -0.30, lfY: 0.30, rfD: -0.60, rfY: 0.25, lH: [-0.10, 1.50, 0.30], rH: [0.02, 1.40, 0.15], arm: -2.9, armX: 0.05, armK: 0 },
+      { u: 0.32, d: -0.05, bob: 0.00, crouch: 0.04, lean: -0.08, side: 0, twist: 1.30, hip: 1.00, lfD: 0.35, lfY: 0.30, rfD: 0.05, rfY: 0.08, lH: [-0.05, 1.90, 0.45], rH: [0.20, 0.85, -0.10], arm: -2.6, armX: 0.06, armK: 1 },
+      { u: 0.44, d: 0.35, bob: 0.00, crouch: 0.06, lean: 0.00, side: -0.03, twist: 0.90, hip: 0.50, lfD: 0.85, lfY: 0.08, rfD: 0.10, rfY: 0.10, lH: [-0.20, 1.75, 0.50], rH: [0.20, 0.85, -0.10], arm: -1.30, armX: 0.05, armK: 1 },
+      { u: U_REL, d: 0.48, bob: 0.00, crouch: 0.05, lean: 0.15, side: -0.05, twist: 0.10, hip: -0.05, lfD: 0.85, lfY: 0.08, rfD: 0.18, rfY: 0.14, lH: [-0.35, 1.10, 0.10], rH: [0.20, 0.85, -0.10], arm: 0.30, armX: 0.00, armK: 1 },
+      { u: 0.72, d: 0.80, bob: 0.00, crouch: 0.05, lean: 0.60, side: -0.05, twist: -0.80, hip: -0.60, lfD: 0.85, lfY: 0.08, rfD: 0.75, rfY: 0.30, lH: [-0.35, 1.00, -0.10], rH: [0.20, 0.85, -0.10], arm: 2.4, armX: -0.35, armK: 1 },
+      { u: 1.00, d: 1.15, bob: 0.00, crouch: 0.03, lean: 0.45, side: 0, twist: -0.30, hip: -0.15, lfD: 1.15, lfY: 0.26, rfD: 1.15, rfY: 0.08, lH: [-0.25, 0.95, 0.05], rH: [0.25, 0.95, 0.05], arm: 3.2, armX: -0.40, armK: 0 },
+    ],
+  };
+  // smooth (Hermite) interpolation through the keyframes, so the body flows instead of stopping at each key
+  function keyed(frames, u) {
+    const n = frames.length;
+    let i = 0;
+    while (i < n - 2 && u > frames[i + 1].u) i++;
+    const A = frames[i], Bf = frames[i + 1], P0 = frames[Math.max(0, i - 1)], P3 = frames[Math.min(n - 1, i + 2)];
+    const h = Bf.u - A.u, s = clamp((u - A.u) / h, 0, 1);
+    const s2 = s * s, s3 = s2 * s;
+    const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+    const one = (a, b, p0, p3) => {
+      const mA = i === 0 ? (b - a) / h : (b - p0) / (Bf.u - P0.u);
+      const mB = i + 2 > n - 1 ? (b - a) / h : (p3 - a) / (P3.u - A.u);
+      return h00 * a + h10 * h * mA + h01 * b + h11 * h * mB;
+    };
+    const out = {};
+    for (const k in A) {
+      if (k === 'u') continue;
+      out[k] = Array.isArray(A[k]) ? A[k].map((v, c) => one(v, Bf[k][c], P0[k][c], P3[k][c])) : one(A[k], Bf[k], P0[k], P3[k]);
+    }
+    return out;
+  }
+
+  // returns { x, d, yaw, pose (local), arm }
   function bowlerState(t, B) {
     const b = B.bowler, bt = B.bt;
     const bodyX = B.side === 'over' ? -0.47 : 0.45;
@@ -146,7 +198,7 @@
     let st;
     if (t <= bt.tRunEnd) {
       const tt = Math.max(0, t);
-      const d = 0.2 - b.runDist + b.runSpeed * tt;
+      const d = KF[b.type][0].d - b.runDist + b.runSpeed * tt;
       const x = lerp(startX, bodyX, smooth(tt / bt.tRunEnd));
       const moving = t > 0 ? 1 : 0;
       const ph = (b.runSpeed * tt) / b.stride * Math.PI;
@@ -163,20 +215,13 @@
       };
     } else if (t <= bt.tEnd) {
       const u = (t - bt.tRunEnd) / b.delivDur;
-      const d = 0.2 + 0.75 * u;
-      const bob = u < 0.45 ? 0.26 * Math.sin(Math.PI * u / 0.45) : 0;
-      const land = smooth((u - 0.45) / 0.2) * (1 - smooth((u - 0.8) / 0.2));
-      const rFootD = u < 0.4 ? d - 0.25 : (u < 0.78 ? 0.45 : lerp(0.45, d + 0.2, smooth((u - 0.78) / 0.22)));
-      const rFootY = u < 0.4 ? 0.12 + bob : (u < 0.78 ? 0.08 : 0.08 + 0.3 * Math.sin(Math.PI * smooth((u - 0.78) / 0.22)));
-      const lFootD = u < 0.5 ? d + 0.32 : 1.12;
-      const lFootY = u < 0.5 ? 0.28 + bob * 0.6 : 0.08;
+      const k = keyed(KF[b.type], u);
       st = {
-        x: bodyX, d, yaw: 0, alpha: -Math.PI + 2 * Math.PI * u, beta: 0.3 + 2.6 * u,
+        x: bodyX, d: k.d, yaw: 0, arm: { alpha: k.arm, lx: k.armX, k: clamp(k.armK, 0, 1) },
         pose: {
-          crouch: 0.1 * land, bob, lean: u < 0.45 ? -0.12 : lerp(-0.12, 0.55, smooth((u - 0.45) / 0.55)),
-          twist: lerp(1.15, -0.5, smooth((u - 0.3) / 0.6)), sideLean: -0.06,
-          lFoot: [-0.11, lFootY, lFootD - d], rFoot: [0.11, rFootY, rFootD - d],
-          lHand: [-0.25, 1.4, 0.3], rHand: [0.25, 1.0, 0.0],
+          crouch: k.crouch, bob: k.bob, lean: k.lean, sideLean: k.side, twist: k.twist, hipTwist: k.hip,
+          lFoot: [-0.1, Math.max(0.08, k.lfY), k.lfD - k.d], rFoot: [0.12, Math.max(0.08, k.rfY), k.rfD - k.d],
+          lHand: k.lH, rHand: k.rH,
         },
       };
     } else {
@@ -188,7 +233,7 @@
       const moving = tau < dur ? 1 - tau / dur : 0;
       const A = 0.4 * moving;
       st = {
-        x: bodyX + sideSign * 1.1 * smooth(tau / dur), d: 0.95 + s, yaw: 0, phase: ph,
+        x: bodyX + sideSign * 1.1 * smooth(tau / dur), d: KF[b.type][KF[b.type].length - 1].d + s, yaw: 0, phase: ph,
         pose: {
           crouch: 0.03, lean: lerp(0.45, 0.08, smooth(tau / 0.8)),
           lFoot: [-0.11, 0.08 + Math.max(0, Math.cos(ph)) * 0.18 * moving, A * Math.sin(ph)],
@@ -215,13 +260,12 @@
     g.position.copy(w(st.x, 0, st.d));
     g.rotation.y = st.yaw;
     const j = Figure.localPose(st.pose);
-    if (st.alpha !== undefined) {
-      // bowling arm windmill (right arm) and front arm pull-down
-      const arm = (sh, ang, lx) => sh.clone().add(V(lx, Math.cos(ang) * 0.6, -Math.sin(ang) * 0.6));
-      j.rHa = arm(j.rSh, st.alpha, -0.08);
-      j.rEl = j.rSh.clone().lerp(j.rHa, 0.5);
-      j.lHa = arm(j.lSh, st.beta, -0.05);
-      j.lEl = j.lSh.clone().lerp(j.lHa, 0.5);
+    if (st.arm && st.arm.k > 0) {
+      // the bowling arm: a straight arm swinging over the top (blended in from the bent-arm gather)
+      const { alpha, lx, k } = st.arm;
+      const hand = j.rSh.clone().addScaledVector(V(lx, Math.cos(alpha), -Math.sin(alpha)).normalize(), 0.59);
+      j.rHa.lerp(hand, k);
+      j.rEl.lerp(j.rSh.clone().lerp(j.rHa, 0.5), k);
     }
     bowler.pose(j);
     // footsteps
@@ -261,7 +305,7 @@
       S2.fA = w(hit.x, 0.08, da); S2.fK = w(hit.x, 0.52, da - 0.12);
       S2.bA = w(0.3 * L, 0.08, 19.36);
       S2.pel = w(hit.x + 0.16 * L, 0.8, da + 0.27);
-      S2.neckOff = V(-0.06 * L, 0.46, 0.12);
+      S2.neckOff = V(-0.08 * L, 0.44, 0.17);
     } else {
       const da = hit.d + 0.085 + 0.05 * (yi - 0.08) / 0.44;
       S2.bA = w(hit.x, 0.08, da); S2.bK = w(hit.x, 0.52, da - 0.05);
@@ -283,16 +327,23 @@
       S2.batFace = V(0, 0.2, 1);
     } else {
       const pel = toP(S2.pel);
-      S2.H = w(pel.x - 0.05 * L, 1.55, pel.d + 0.05);
-      S2.batDir = V(0.25 * L, 0.75, -0.55).normalize();
+      S2.H = w(pel.x + 0.02 * L, 1.72, pel.d + 0.1);
+      S2.batDir = V(0.2 * L, 0.8, -0.5).normalize();
       S2.batFace = V(-L, 0, 0);
     }
-    return { S0, S1, S2 };
+    const pel2 = toP(S2.pel);
+    const S3 = Object.assign({}, S2, {
+      pel: w(pel2.x, 0.92, pel2.d + (p.front ? 0.08 : 0)), neckOff: V(-0.05 * L, 0.5, 0.03),
+      H: w(pel2.x - 0.24 * L, 0.98, pel2.d - 0.06), batDir: V(-0.08 * L, -1, 0.12).normalize(), batFace: V(0, 0.1, 1),
+    });
+    delete S3.fK; delete S3.bK;
+    return { S0, S1, S2, S3 };
   }
 
-  function lerpParams(a, b, k) {
+  function lerpParams(a, b, k, kBat = k) {
     const o = {};
-    for (const key of ['fA', 'bA', 'pel', 'neckOff', 'H', 'batDir', 'batFace']) o[key] = a[key].clone().lerp(b[key], k);
+    for (const key of ['fA', 'bA', 'pel', 'neckOff']) o[key] = a[key].clone().lerp(b[key], k);
+    for (const key of ['H', 'batDir', 'batFace']) o[key] = a[key].clone().lerp(b[key], kBat);
     o.batDir.normalize();
     o.fK = b.fK ? { v: b.fK, k } : (a.fK ? { v: a.fK, k: 1 - k } : null);
     o.bK = b.bK ? { v: b.bK, k } : (a.bK ? { v: a.bK, k: 1 - k } : null);
@@ -321,14 +372,24 @@
   }
 
   function poseBatter(t, B) {
-    const { S0, S1, S2 } = B.bp;
-    const tRel = B.tRel, tImp = B.tImp;
+    const { S0, S1, S2, S3 } = B.bp;
+    const tRel = B.tRel, tImp = B.tImp, fl = tImp - tRel;
     let P;
-    if (t < tRel - 0.35) P = lerpParams(S0, S0, 0);
-    else if (t < tRel) P = lerpParams(S0, S1, smooth((t - (tRel - 0.35)) / 0.35));
-    else {
-      const a = tRel + 0.25 * (tImp - tRel), b = tImp - 0.07;
-      P = lerpParams(S1, S2, smooth((t - a) / (b - a)));
+    if (t < tRel - 0.35) {
+      P = lerpParams(S0, S0, 0);
+      // waiting: a couple of taps of the bat, settling before the bowler gets there
+      const tap = Math.max(0, Math.sin(t * 6.2)) ** 2 * (1 - smooth((t - (tRel - 1.1)) / 0.5));
+      P.H.y += 0.035 * tap;
+      P.batDir.addScaledVector(V(0, 0, 1), -0.12 * tap).normalize();
+    } else if (t < tRel) P = lerpParams(S0, S1, smooth((t - (tRel - 0.35)) / 0.35));
+    else if (t <= tImp + 0.25) {
+      // the stride starts as the ball is released; the downswing comes in the last moment
+      const a = tRel + 0.2 * fl, b = tImp - 0.09;
+      const ba = Math.max(a, tImp - Math.min(0.45, 0.65 * fl)), bb = tImp - 0.04;
+      P = lerpParams(S1, S2, smooth((t - a) / (b - a)), smooth((t - ba) / (bb - ba)));
+    } else {
+      const k = smooth((t - (tImp + 0.25)) / 0.9);
+      P = lerpParams(S2, S3, k);
     }
     batter.pose(batterJoints(P, B.L));
   }
@@ -1112,7 +1173,7 @@
     $('smScore').innerHTML = `<div class="stat"><span class="label">Correct</span><b>${right}/6</b></div><div class="stat"><span class="label">Points</span><b class="gold">${G.score}</b></div><div class="stat"><span class="label">Speed bonus</span><b>+${totBonus}</b></div><div class="stat"><span class="label">Best</span><b>${isBest ? G.score + '<em>NEW</em>' : best}</b></div>`;
     $('smRows').innerHTML = G.results.map((r, i) => {
       const truth = r.truth === 'UC' ? "Umpire's call" : r.truth;
-      return `<tr class="${r.correct ? 'ok' : 'no'}" data-i="${i}" tabindex="0" title="Watch this ball and its review again"><td>${i + 1}</td><td>${cap(r.ballName || '')}<br><small style="color:var(--faint)">${r.desc.split(' · ')[0].replace('Right-arm ', '')} · ${r.kph} km/h</small></td><td class="hideS"><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td class="res">${r.correct ? '✓ +' + r.pts : '✗ 0'}</td><td class="watch">▶ Watch</td></tr>`;
+      return `<tr class="${r.correct ? 'ok' : 'no'}" data-i="${i}" tabindex="0" title="Watch this ball and its review again"><td>${i + 1}</td><td>${cap(r.ballName || '')}<br><small style="color:var(--faint)">${r.desc.split(' · ')[0].replace('Right-arm ', '')} · <span style="white-space:nowrap">${r.kph} km/h</span></small></td><td class="hideS"><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td class="res">${r.correct ? '✓ +' + r.pts : '✗ 0'}</td><td class="watch" aria-label="Watch again">▶<span class="wTxt"> Watch</span></td></tr>`;
     }).join('');
     show('summary', true);
   }

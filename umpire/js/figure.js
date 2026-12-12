@@ -358,7 +358,9 @@ const Figure = (() => {
     const lSh = neck.clone().add(L(-shx, -0.05, shz));
     const rSh = neck.clone().add(L(shx, -0.05, -shz));
     const head = neck.clone().add(L(0, 0.16, 0.02 + 0.06 * Math.sin(lean)));
-    const lHip = pel.clone().add(L(-0.1, -0.05, 0)), rHip = pel.clone().add(L(0.1, -0.05, 0));
+    // hips can turn separately from the shoulders (hip-shoulder separation in a bowling action)
+    const ht = o.hipTwist || 0, hx = 0.1 * Math.cos(ht), hz = 0.1 * Math.sin(ht);
+    const lHip = pel.clone().add(L(-hx, -0.05, hz)), rHip = pel.clone().add(L(hx, -0.05, -hz));
     const lAn = L(...o.lFoot), rAn = L(...o.rFoot);
     const knPole = L(0, 0, 1);
     const lKn = ik(lHip, lAn, 0.44, 0.44, knPole), rKn = ik(rHip, rAn, 0.44, 0.44, knPole);
