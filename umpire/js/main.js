@@ -735,6 +735,8 @@
     poseAll(G.t);
     edgeCamera();
     drawEdgeTrace($('ueBig'), tf, true);
+    // phones: the trace sits just above the review panel, clear of the bat and pad
+    $('uePanel').style.bottom = innerWidth <= 640 ? ($('review').offsetHeight + 18) + 'px' : '';
     const done = r.t > hold + (EDGE_PRE + EDGE_POST) / EDGE_SLOW + 0.4;
     if (done && !r.edgeDone) {
       r.edgeDone = true;
