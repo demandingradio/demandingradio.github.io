@@ -542,7 +542,8 @@
   function renderTop() {
     $('score').textContent = G.score;
     $('viewBtn').textContent = view === 'focus' ? '🔭 Focus' : '👁 Wide';
-    $('muteBtn').textContent = Sfx.muted ? '🔇' : '🔊';
+    $('muteBtn').textContent = (Sfx.muted || (Sfx.level('music') === 0 && Sfx.level('sfx') === 0)) ? '🔇' : '🔊';
+    renderSound();
   }
   function show(id, on) { $(id).hidden = !on; }
 
@@ -1090,7 +1091,31 @@
   $('rvReplay').onclick = () => replayReview();
   $('rvReset').onclick = () => { const r = G.review; if (!r) return; if (r.stage === 'track') resetOrbit(); else r.free = false; };
   $('viewBtn').onclick = () => { view = view === 'focus' ? 'wide' : 'focus'; localStorage.setItem('umpire.view2', view); renderTop(); };
-  $('muteBtn').onclick = () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); localStorage.setItem('umpire.mute', Sfx.muted ? '1' : ''); renderTop(); };
+  // sound panel: separate music and effects volume (0-10), remembered between visits
+  function renderSound() {
+    for (const [bus, id] of [['music', 'barMusic'], ['sfx', 'barSfx']]) {
+      const v = Sfx.level(bus);
+      $(id).innerHTML = Array.from({ length: 10 }, (_, i) => '<i class="' + (i < v ? 'on' : '') + '" style="height:' + (35 + i * 6.5) + '%"></i>').join('');
+    }
+    $('sndMute').textContent = Sfx.muted ? 'Unmute' : 'Mute all';
+  }
+  const toggleMute = () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); localStorage.setItem('umpire.mute', Sfx.muted ? '1' : ''); renderTop(); };
+  $('muteBtn').onclick = (e) => { e.stopPropagation(); Sfx.init(); show('sndPanel', $('sndPanel').hidden); renderSound(); };
+  $('sndMute').onclick = (e) => { e.stopPropagation(); toggleMute(); };
+  document.querySelectorAll('.sndB').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation(); Sfx.init();
+      const bus = b.dataset.bus;
+      Sfx.setLevel(bus, Sfx.level(bus) + +b.dataset.d);
+      if (Sfx.muted) { Sfx.setMuted(false); localStorage.setItem('umpire.mute', ''); }
+      localStorage.setItem('umpire.vol.' + bus, Sfx.level(bus));
+      if (bus === 'sfx') Sfx.blip();
+      renderTop();
+    };
+  });
+  $('sndPanel').addEventListener('pointerdown', (e) => e.stopPropagation());
+  document.addEventListener('pointerdown', (e) => { if (!$('sndPanel').hidden && !$('sndPanel').contains(e.target) && e.target !== $('muteBtn')) show('sndPanel', false); });
+  for (const bus of ['music', 'sfx']) { const v = localStorage.getItem('umpire.vol.' + bus); if (v !== null && v !== '') Sfx.setLevel(bus, +v); }
   if (localStorage.getItem('umpire.mute')) Sfx.setMuted(true);
   $('btnStart').onclick = () => { Sfx.init(); startOver(); };
   $('smAgain').onclick = () => startOver();
@@ -1123,7 +1148,7 @@
       if (k === 'r' && !$('rvReplay').hidden) replayReview();
     }
     if (k === 'v') $('viewBtn').onclick();
-    if (k === 'm') $('muteBtn').onclick();
+    if (k === 'm') toggleMute();
   });
 
   // ---------------- loop ----------------
