@@ -23,10 +23,17 @@ const LBW = (() => {
   // 140 km/h ball arrives about 10% slower, like the real thing. Times along the pitch
   // come from solving d = v·t − ½·a·t².
   const DRAG_K = 0.0032;
-  // The pitch: one true, consistent bounce (vertical coefficient of restitution) for pace and
-  // one for spin, with only a tiny ball-to-ball wobble. Height at the stumps then comes from
-  // the length and pace of the ball, so the same length always behaves the same way.
-  const BOUNCE = { pace: 0.53, spin: 0.57, wobble: 0.012 };
+  // The bounce, tuned to published pitch research (James, Carré & Haake; county pitch testing):
+  // - The ball leaves the pitch at a fixed share of the angle it came in at: about 52% on a
+  //   low-bouncing pitch, 72% on a bouncy one. This is a good Test pitch, so about two thirds,
+  //   with only a tiny ball-to-ball wobble: the same length always behaves the same way.
+  // - A seam delivery slides through the bounce, so friction takes speed off in proportion to
+  //   how hard it is pressed into the pitch: steep (short) balls hold up, full balls skid on.
+  // - Turn comes from sideways friction, which also costs speed: big turners slow more.
+  // - Spinners' topspin makes the ball dip (extra downward pull), so it lands steeper.
+  const REBOUND = { pace: 0.65, spin: 0.67, wobble: 0.015 };
+  const FRICTION_K = { pace: 0.45, spin: 0.32 };   // speed lost along the line per unit of tan(landing angle)
+  const TURN_COST = 0.6;        // speed lost along the line per m/s of sideways change at the bounce
   const LENGTH = { pace: [10.5, 18.4], spin: [12.5, 18.3] };   // pitching distance from the bowler's stumps
   const tFor = (v, a, dist) => { const disc = Math.max(0, v * v - 2 * a * dist); return (v - Math.sqrt(disc)) / a; };
 
@@ -35,14 +42,15 @@ const LBW = (() => {
     const a = DRAG_K * vd * vd;
     const T = tFor(vd, a, p.P.d - p.R.d);
     const vdB = vd - a * T;
-    const vy0 = (R - p.R.y + 0.5 * G * T * T) / T;
+    const g1 = G + (p.dip || 0);                       // gravity plus topspin dip, before the bounce
+    const vy0 = (R - p.R.y + 0.5 * g1 * T * T) / T;
     const vx0 = (p.P.x - p.R.x - 0.5 * p.swing * T * T) / T;
-    const vyB = vy0 - G * T;
+    const vyB = vy0 - g1 * T;
     const vx1 = vx0 + p.swing * T + p.dev;
     const vd1 = vdB * p.retain;
     const a1 = DRAG_K * vd1 * vd1;
     const vy1 = -vyB * p.e;
-    const s = { p, T, vd, a, vy0, vx0, vx1, vd1, a1, vy1 };
+    const s = { p, T, vd, a, g1, vy0, vx0, vx1, vd1, a1, vy1, vdB, vyB };
     s.post = (tau) => ({ x: p.P.x + vx1 * tau, y: Math.max(R, R + vy1 * tau - 0.5 * G * tau * tau), d: p.P.d + vd1 * tau - 0.5 * a1 * tau * tau });
     s.tauFor = (d) => tFor(vd1, a1, d - p.P.d);       // time after the bounce to reach d
     const tauI = s.tauFor(p.dImp);
@@ -78,7 +86,7 @@ const LBW = (() => {
   function pos(s, t) {
     const p = s.p;
     if (t <= s.T) {
-      return { x: p.R.x + s.vx0 * t + 0.5 * p.swing * t * t, y: p.R.y + s.vy0 * t - 0.5 * G * t * t, d: p.R.d + s.vd * t - 0.5 * s.a * t * t };
+      return { x: p.R.x + s.vx0 * t + 0.5 * p.swing * t * t, y: p.R.y + s.vy0 * t - 0.5 * s.g1 * t * t, d: p.R.d + s.vd * t - 0.5 * s.a * t * t };
     }
     if (s.edgeAt && t > s.edgeAt.t) {
       const tt = t - s.edgeAt.t, e = s.edgeAt;
@@ -256,13 +264,23 @@ const LBW = (() => {
 
   // Solve for a delivery that goes through the target. Returns null if no realistic one.
   // Height of the ball as it reaches the stumps, for a given length (speed, release and bounce fixed).
-  function heightAt(p, Pd) {
+  // What happens at the bounce for a ball pitching Pd from the bowler's stumps.
+  function bounceAt(p, Pd) {
+    const g1 = G + (p.dip || 0);
     const vd = p.speed * 0.985, a = DRAG_K * vd * vd;
     const T = tFor(vd, a, Pd - p.R.d);
-    const vyB = (R - p.R.y + 0.5 * G * T * T) / T - G * T;
-    const vd1 = (vd - a * T) * p.retain, a1 = DRAG_K * vd1 * vd1;
+    const vdB = vd - a * T;
+    const vyB = (R - p.R.y + 0.5 * g1 * T * T) / T - g1 * T;   // downward at landing (negative)
+    const tanIn = -vyB / vdB;
+    const retain = Math.max(0.7, Math.min(0.97, 1 - (p.dip ? FRICTION_K.spin : FRICTION_K.pace) * tanIn - TURN_COST * Math.abs(p.dev || 0) / vdB));
+    // vertical: rebound angle = REBOUND × landing angle, i.e. vy1/vd1 = rebound · |vyB|/vdB
+    return { T, vdB, vyB, tanIn, retain, e: p.rebound * retain };
+  }
+  function heightAt(p, Pd) {
+    const b = bounceAt(p, Pd);
+    const vd1 = b.vdB * b.retain, a1 = DRAG_K * vd1 * vd1;
     const tauS = tFor(vd1, a1, STUMP_D - Pd);
-    return R - vyB * p.e * tauS - 0.5 * G * tauS * tauS;
+    return R - b.vyB * b.e * tauS - 0.5 * G * tauS * tauS;
   }
   // The fullest length that reaches height sy (scan from full to short, then refine).
   function lengthFor(p, sy, range) {
@@ -286,27 +304,38 @@ const LBW = (() => {
     const p = { R: bowler.R, L };
     p.speed = pace ? rand(33.5, 40) : rand(20.5, 24.5);
     p.swing = pace ? rand(-2.2, 2.2) : rand(-0.6, 0.6);
-    p.retain = pace ? 0.93 : 0.9;
-    p.e = (pace ? BOUNCE.pace : BOUNCE.spin) + rand(-BOUNCE.wobble, BOUNCE.wobble);
-    // find the length that brings the ball to the target height at the stumps
-    const Pd = lengthFor(p, t.sy, pace ? LENGTH.pace : LENGTH.spin);
-    if (Pd == null) return null;
-    p.front = !pace || Pd > 15.6 || Math.random() < 0.25;
-    p.dImp = p.front ? rand(17.6, 18.55) : rand(19.0, 19.45);
-    if (p.dImp < Pd + 0.7) p.dImp = Pd + 0.7;
-    // along-the-pitch timing doesn't depend on the line, so it can be solved first
-    const vd = p.speed * 0.985, a = DRAG_K * vd * vd;
-    const T = tFor(vd, a, Pd - p.R.d);
-    const vd1 = (vd - a * T) * p.retain, a1 = DRAG_K * vd1 * vd1;
-    const tauI = tFor(vd1, a1, p.dImp - Pd), tauS = tFor(vd1, a1, STUMP_D - Pd);
-    const k = tauI / tauS;
-    const px = t.px != null ? t.px : (t.ix - t.sx * k) / (1 - k);
+    p.rebound = (pace ? REBOUND.pace : REBOUND.spin) + rand(-REBOUND.wobble, REBOUND.wobble);
+    p.dip = pace ? 0 : rand(0.8, 2.2);                 // m/s² of topspin dip
+    p.dev = 0;
+    const frontRoll = Math.random(), uF = Math.random(), uB = Math.random();
+    // The length sets the height, and the turn (sideways change at the bounce) costs speed,
+    // which changes the length needed, so solve the two together for a few rounds.
+    let Pd, T, px, tauS;
+    for (let pass = 0; pass < 3; pass++) {
+      Pd = lengthFor(p, t.sy, pace ? LENGTH.pace : LENGTH.spin);
+      if (Pd == null) return null;
+      const b = bounceAt(p, Pd);
+      p.retain = b.retain; p.e = b.e; T = b.T;
+      p.front = !pace || Pd > 15.6 || frontRoll < 0.25;
+      p.dImp = p.front ? 17.6 + uF * 0.95 : 19.0 + uB * 0.45;
+      if (p.dImp < Pd + 0.7) p.dImp = Pd + 0.7;
+      const vd1 = b.vdB * b.retain, a1 = DRAG_K * vd1 * vd1;
+      const tauI = tFor(vd1, a1, p.dImp - Pd);
+      tauS = tFor(vd1, a1, STUMP_D - Pd);
+      const k = tauI / tauS;
+      px = t.px != null ? t.px : (t.ix - t.sx * k) / (1 - k);
+      // sideways: swing in the air, then seam/spin off the pitch
+      const vx0 = (px - p.R.x - 0.5 * p.swing * T * T) / T;
+      p.dev = (t.sx - px) / tauS - vx0 - p.swing * T;
+      // bail out early if the movement needed is clearly beyond the bowler
+      if (pass === 0) {
+        if (Math.abs(px) > 0.85) return null;
+        if (pace ? Math.abs(p.dev) > 1.25 : (p.dev * (bowler.spin === 'off' ? 1 : -1) < 0 || Math.abs(p.dev) > 2.8)) return null;
+      }
+    }
+    { const b = bounceAt(p, Pd); p.retain = b.retain; p.e = b.e; }
     if (Math.abs(px) > 0.75) return null;
     p.P = { x: px, d: Pd };
-    // sideways: swing in the air, then seam/spin off the pitch
-    const vx0 = (px - p.R.x - 0.5 * p.swing * T * T) / T;
-    const vx1 = (t.sx - px) / tauS;
-    p.dev = vx1 - vx0 - p.swing * T;
     if (pace) { if (Math.abs(p.dev) > 1.0) return null; }
     else {
       const turn = p.dev * (bowler.spin === 'off' ? 1 : -1);
