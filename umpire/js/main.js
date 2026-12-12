@@ -537,12 +537,14 @@
       const dot = document.createElement('span');
       const r = G.results[i];
       dot.className = 'dot' + (r ? (r.correct ? ' ok' : ' bad') : (i === G.ballNo ? ' cur' : ''));
+      dot.textContent = r ? (r.correct ? '✓' : '✗') : '';
       el.appendChild(dot);
     }
+    $('ballOf').textContent = 'Ball ' + Math.min(6, G.ballNo + 1) + ' of 6';
   }
   function renderTop() {
     $('score').textContent = G.score;
-    $('viewBtn').textContent = view === 'focus' ? '🔭 Focus' : '👁 Wide';
+    $('viewBtn').textContent = view === 'focus' ? 'View: Close' : 'View: Wide';
     $('muteBtn').textContent = (Sfx.muted || (Sfx.level('music') === 0 && Sfx.level('sfx') === 0)) ? '🔇' : '🔊';
     renderSound();
   }
@@ -602,28 +604,31 @@
     const b = speedBonus((performance.now() - G.decideStart) / 1000);
     const f = b / BONUS_MAX;
     $('spdFill').style.width = (f * 100).toFixed(1) + '%';
-    $('spdFill').style.background = f > 0.6 ? '#3ddc84' : f > 0.25 ? '#ffd400' : '#ff5a4e';
-    $('spdTxt').textContent = b > 0 ? 'SPEED BONUS +' + b : 'NO SPEED BONUS';
+    $('spdTxt').textContent = '+' + b;
+    $('spdTxt').classList.toggle('zero', b === 0);
   }
 
   function goDecide() {
     G.state = 'decide';
     G.decideStart = performance.now();
+    ['btnOut', 'btnNot'].forEach((id) => $(id).classList.remove('chosen', 'dim'));
     show('decide', true);
     renderBonus();
     renderTop();
   }
 
   function decide(call) {
-    if (G.state !== 'decide') return;
+    if (G.state !== 'decide' || G.paused) return;
     const secs = (performance.now() - G.decideStart) / 1000;
     const c = G.B.d.c;
     const correct = c.truth === 'UC' ? true : c.truth === call;
     const bonus = correct ? speedBonus(secs) : 0;
     const pts = correct ? 100 + bonus : 0;
     G.score += pts;
+    $(call === 'OUT' ? 'btnOut' : 'btnNot').classList.add('chosen');
+    $(call === 'OUT' ? 'btnNot' : 'btnOut').classList.add('dim');
     G.results[G.ballNo] = { B: G.B, diff: G.B.d.diff, call, truth: c.truth, correct, pts, bonus, secs, c, desc: G.B.desc, kph: G.B.kph, ballName: G.B.ballName };
-    show('decide', false);
+    setTimeout(() => show('decide', false), 160);
     flashSignal(call);
     G.state = 'signal';
     setTimeout(() => { if (G.state === 'signal') startReview(); }, 1300);
@@ -632,7 +637,7 @@
 
   function flashSignal(call) {
     const el = $('signal');
-    el.innerHTML = call === 'OUT' ? '<div class="finger">☝</div><div>OUT</div>' : '<div class="finger">🙅</div><div>NOT OUT</div>';
+    el.innerHTML = call === 'OUT' ? '<div class="finger">☝</div><div>OUT</div>' : '<div class="finger">✋</div><div>NOT OUT</div>';
     el.className = call === 'OUT' ? 'out' : 'notout';
     show('signal', true);
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
@@ -661,13 +666,18 @@
   const EDGE_SLOW = 0.1;               // slow-motion speed of the edge replay
   const EDGE_PRE = 0.22, EDGE_POST = 0.18;
 
+  function renderSteps(now) {
+    const names = ['1 · Edge', '2 · Hawk-Eye', '3 · Verdict'];
+    $('rvSteps').innerHTML = names.map((n, i) => '<i class="' + (i < now ? 'done' : i === now ? 'now' : '') + '">' + (i < now ? '✓ ' : '') + n + '</i>').join('');
+  }
+
   function startReview() {
     const B = G.B, c = B.d.c;
     G.state = 'review';
     clearReview();
     const R = G.results[G.ballNo];
     $('rvCards').innerHTML = '';
-    $('rvVerdict').innerHTML = '';
+    $('rvVerdict').innerHTML = ''; $('rvVerdict').className = '';
     show('rvNext', false); show('rvReplay', false); show('rvReset', false); show('rvReplayEdge', false);
     show('review', true);
     G.review = { stage: 'edge', t: 0, R, c, cards: 0, verdict: false, tracked: false };
@@ -694,8 +704,8 @@
     r.stage = 'edge'; r.t = 0;
     setPlayersVisible(true);
     ball.visible = true;
-    $('rvStage').textContent = 'STEP 1 · CHECKING FOR AN EDGE';
-    $('rvSteps').innerHTML = '<b>① Edge</b> → ② Ball tracking';
+    $('rvStage').textContent = 'Checking for an edge';
+    renderSteps(0);
     $('rvBall').textContent = cap(G.B.ballName) + ' · ' + G.B.kph + ' km/h';
     show('uePanel', true); show('orbitHint', false); show('rvReset', true);
     r.lastEdgeT = G.B.tRel + G.B.d.s.tImp - EDGE_PRE;
@@ -746,8 +756,8 @@
     const B = G.B, s = B.d.s, c = B.d.c, p = B.d.p, r = G.review;
     r.stage = 'track';
     show('uePanel', false);
-    $('rvStage').textContent = c.bat ? 'BALL TRACKING · FOR THE RECORD' : 'STEP 2 · BALL TRACKING';
-    $('rvSteps').innerHTML = c.bat ? '① Edge: bat first, so NOT OUT → <b>② what would have happened</b>' : '① Edge ✔ → <b>② Ball tracking</b>';
+    $('rvStage').textContent = c.bat ? 'Bat first: shown for the record' : 'Ball tracking';
+    renderSteps(1);
     show('rvReplayEdge', true);
     while (reviewG.children.length) { const ch = reviewG.children.pop(); ch.geometry && ch.geometry.dispose(); }
     setPlayersVisible(false);
@@ -888,7 +898,7 @@
         r.tracked = true;
         showVerdict();
         show('rvReplay', true);
-        $('rvReplay').textContent = '↺ Replay Hawk-Eye';
+        $('rvReplay').textContent = '↺ Hawk-Eye';
       }
     }
   }
@@ -913,12 +923,14 @@
     r.verdict = true;
     const R = r.R, c = r.c;
     const truthTxt = c.truth === 'UC' ? "UMPIRE'S CALL" : c.truth;
+    $('rvVerdict').className = R.correct ? 'ok' : 'no';
     $('rvVerdict').innerHTML = `
-      <div class="vd ${R.correct ? 'ok' : 'no'}">${R.correct ? '✔ CORRECT' : '✘ WRONG'}</div>
-      <div class="vline">You gave <b>${R.call}</b> · The review says <b>${truthTxt}</b></div>
+      <div class="vtop"><div class="vd ${R.correct ? 'ok' : 'no'}">${R.correct ? '✓ CORRECT' : '✗ WRONG'}</div><div class="vpts ${R.pts ? '' : 'zero'}">+${R.pts}</div></div>
+      <div class="vline">You gave <b>${R.call}</b> · Review: <b>${truthTxt}</b></div>
       <div class="vwhy">${LBW.explain(c)}</div>
-      <div class="vdiff ${R.diff}">${DIFF_TXT[R.diff] || ''}</div>
-      <div class="vpts">${R.correct ? '+100 correct' + (R.bonus > 0 ? ' · +' + R.bonus + ' speed bonus' : ' · no speed bonus') + ' <span class="vsecs">(' + R.secs.toFixed(1) + ' s)</span>' : 'No points · the speed bonus only counts on a correct call'}</div>`;
+      <div class="vmeta"><span class="vdiff ${R.diff}">${DIFF_TXT[R.diff] || ''}</span><span>${R.correct ? '100 for the call + ' + R.bonus + ' speed bonus (' + R.secs.toFixed(1) + ' s)' : 'No points. The speed bonus only counts on a correct call.'}</span></div>`;
+    $('rvStage').textContent = R.correct ? 'You got it right' : 'You got it wrong';
+    renderSteps(2);
     show('rvNext', true);
     $('rvNext').textContent = G.rewatch != null ? 'Back to the over ▶' : G.ballNo >= 5 ? 'See the over ▶' : 'Next ball ▶';
     R.correct ? Sfx.good() : Sfx.bad();
@@ -1077,10 +1089,10 @@
     $('smTitle').textContent = title;
     $('smBlurb').textContent = blurb;
     const totBonus = G.results.reduce((a, x) => a + (x.bonus || 0), 0);
-    $('smScore').innerHTML = `${right}/6 correct · <b>${G.score}</b> pts <small>(+${totBonus} speed bonus)</small> ${isBest ? '<em>NEW BEST</em>' : `<small>best ${best}</small>`}`;
+    $('smScore').innerHTML = `<div class="stat"><span class="label">Correct</span><b>${right}/6</b></div><div class="stat"><span class="label">Points</span><b class="gold">${G.score}</b></div><div class="stat"><span class="label">Speed bonus</span><b>+${totBonus}</b></div><div class="stat"><span class="label">Best</span><b>${isBest ? G.score + '<em>NEW</em>' : best}</b></div>`;
     $('smRows').innerHTML = G.results.map((r, i) => {
       const truth = r.truth === 'UC' ? "Umpire's call" : r.truth;
-      return `<tr class="${r.correct ? 'ok' : 'no'}" data-i="${i}" title="Watch this ball and its review again"><td>${i + 1}</td><td>${r.desc.split(' · ')[0].replace('Right-arm ', '')} · ${r.ballName || ''}, ${r.kph} km/h</td><td><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td>${r.correct ? '✔' : '✘'}</td><td class="watch">▶ Watch</td></tr>`;
+      return `<tr class="${r.correct ? 'ok' : 'no'}" data-i="${i}" tabindex="0" title="Watch this ball and its review again"><td>${i + 1}</td><td>${cap(r.ballName || '')}<br><small style="color:var(--faint)">${r.desc.split(' · ')[0].replace('Right-arm ', '')} · ${r.kph} km/h</small></td><td class="hideS"><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td class="res">${r.correct ? '✓ +' + r.pts : '✗ 0'}</td><td class="watch">▶ Watch</td></tr>`;
     }).join('');
     show('summary', true);
   }
@@ -1121,6 +1133,19 @@
   $('btnStart').onclick = () => { Sfx.init(); startOver(); };
   $('smAgain').onclick = () => startOver();
   $('smRows').onclick = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) rewatch(+tr.dataset.i); };
+  $('smRows').onkeydown = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rewatch(+tr.dataset.i); } };
+  // pause: Esc or the ❚❚ button. The game clock stops; the speed-bonus clock does not (no free thinking time).
+  const PAUSABLE = ['intro', 'live', 'decide', 'signal', 'review', 'rewatch'];
+  function setPause(on) {
+    if (on && !PAUSABLE.includes(G.state)) return;
+    G.paused = on;
+    show('pause', on); show('sndPanel', false);
+    if (on) $('pzResume').focus();
+  }
+  $('pauseBtn').onclick = () => setPause(true);
+  $('pzResume').onclick = () => setPause(false);
+  $('pzRestart').onclick = () => { setPause(false); show('review', false); show('decide', false); show('uePanel', false); show('orbitHint', false); show('rewatchTag', false); startOver(); };
+  $('pzMenu').onclick = () => { setPause(false); clearReview(); setPlayersVisible(true); ball.visible = true; ['review', 'decide', 'uePanel', 'orbitHint', 'rewatchTag', 'hud', 'ballCard', 'signal', 'appeal'].forEach((id) => show(id, false)); G.rewatch = null; G.state = 'title'; show('title', true); showBest(); };
   $('rvReplayEdge').onclick = () => replayEdge();
   // watch a ball from the over again: the live delivery at full speed, then the full review
   function rewatch(i) {
@@ -1140,6 +1165,8 @@
   showBest();
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (k === 'escape') { setPause(!G.paused); return; }
+    if (G.paused) return;
     if (G.state === 'decide') {
       if (k === 'o' || k === 'arrowup') decide('OUT');
       else if (k === 'n' || k === 'arrowdown') decide('NOT OUT');
@@ -1159,7 +1186,7 @@
   G.overBowler = newOverBowler(); G.plan = LBW.overPlan(); G.B = setupBall();
 
   function tick(now) {
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    const dt = G.paused ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
 
     if (G.state === 'title' || G.state === 'summary') {
