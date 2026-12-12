@@ -31,7 +31,7 @@ const LBW = (() => {
   //   how hard it is pressed into the pitch: steep (short) balls hold up, full balls skid on.
   // - Turn comes from sideways friction, which also costs speed: big turners slow more.
   // - Spinners' topspin makes the ball dip (extra downward pull), so it lands steeper.
-  const REBOUND = { pace: 0.65, spin: 0.67, wobble: 0.015 };
+  const REBOUND = { pace: 0.68, spin: 0.70, wobble: 0.015 };   // +5% on the research middle: a bouncy Test deck
   const FRICTION_K = { pace: 0.45, spin: 0.32 };   // speed lost along the line per unit of tan(landing angle)
   const TURN_COST = 0.6;        // speed lost along the line per m/s of sideways change at the bounce
   const LENGTH = { pace: [10.5, 18.4], spin: [12.5, 18.3] };   // pitching distance from the bowler's stumps
@@ -299,11 +299,25 @@ const LBW = (() => {
     return null;                                       // this speed can't get it that high
   }
 
-  function solveBall(bowler, L, t) {
+  // Each bowler has a stock ball. A quick swings it one way (away from or into the batter),
+  // with now and then one that goes the other way. A spinner turns it about the same amount
+  // each ball, with the odd one that skids on straight.
+  function makeStock(type) {
+    if (type === 'pace') return { swing: Math.random() < 0.6 ? 'away' : 'in', swingMag: rand(0.8, 1.8), seam: rand(0.35, 0.8) };
+    return { turn: rand(0.9, 1.8), drift: rand(-0.35, 0.35) };
+  }
+
+  function solveBall(bowler, L, t, variation) {
     const pace = bowler.type === 'pace';
     const p = { R: bowler.R, L };
     p.speed = pace ? rand(33.5, 40) : rand(20.5, 24.5);
-    p.swing = pace ? rand(-2.2, 2.2) : rand(-0.6, 0.6);
+    const st = bowler.stock;
+    p.variation = st ? !!variation : false;
+    if (st && pace) {
+      const dir = st.swing === 'away' ? -L : L;              // away = towards the batter's off side
+      p.swing = p.variation ? -dir * st.swingMag * rand(0.25, 0.7) : dir * st.swingMag * rand(0.75, 1.25);
+    } else if (st) p.swing = st.drift + rand(-0.15, 0.15);
+    else p.swing = pace ? rand(-2.2, 2.2) : rand(-0.6, 0.6);
     p.rebound = (pace ? REBOUND.pace : REBOUND.spin) + rand(-REBOUND.wobble, REBOUND.wobble);
     p.dip = pace ? 0 : rand(0.8, 2.2);                 // m/s² of topspin dip
     p.dev = 0;
@@ -336,10 +350,13 @@ const LBW = (() => {
     { const b = bounceAt(p, Pd); p.retain = b.retain; p.e = b.e; }
     if (Math.abs(px) > 0.75) return null;
     p.P = { x: px, d: Pd };
-    if (pace) { if (Math.abs(p.dev) > 1.0) return null; }
+    if (pace) { if (Math.abs(p.dev) > (st ? Math.max(0.5, st.seam * 1.5) : 1.0)) return null; }
     else {
       const turn = p.dev * (bowler.spin === 'off' ? 1 : -1);
-      if (turn < 0.12 || turn > 2.4) return null;
+      if (st) {
+        const lim = p.variation ? [0.03, 0.35 * st.turn] : [0.65 * st.turn, 1.35 * st.turn];
+        if (turn < lim[0] || turn > lim[1]) return null;
+      } else if (turn < 0.12 || turn > 2.4) return null;
     }
     p.shot = t.shot; p.edge = !!t.edge; p.edgeDx = t.edgeDx || 0;
     p.nickK = t.nickK; p.edgeGap = t.edgeGap; p.lateBat = t.lateBat || 0;
@@ -353,12 +370,12 @@ const LBW = (() => {
 
   function generate(bowler, L, spec) {
     const { type, diff } = spec;
-    for (let i = 0; i < 1500; i++) {
+    for (let i = 0; i < 500; i++) {
       // keep the chosen target and look for a delivery that reaches it, so the spread of
       // targets (low, high, wide) survives the realism checks
       const t = target(type, diff, L);
       let r = null;
-      for (let j = 0; j < 40 && !r; j++) r = solveBall(bowler, L, t);
+      for (let j = 0; j < 40 && !r; j++) r = solveBall(bowler, L, t, spec.variation);
       if (!r) continue;
       const c = classify(r.s);
       if (!matches(type, c)) continue;
@@ -378,10 +395,14 @@ const LBW = (() => {
     if (typeof spec === 'string') spec = { type: spec, diff: 'medium' };
     const pool = spec.diff === 'hard' ? TYPES_HARD : TYPES_EASY;
     const order = [spec.type, ...shuffle([...new Set(pool)]).filter((x) => x !== spec.type)];
+    // decide once per ball whether this is the bowler's stock ball or the variation
+    const vary = !!bowler.stock && Math.random() < (bowler.type === 'pace' ? 0.2 : 0.15);
     for (const type of order) {
-      for (const hand of [L, -L]) {
-        const r = generate(bowler, hand, { type, diff: spec.diff });
-        if (r) { r.L = hand; r.random = !!spec.random; return r; }
+      for (const v of [vary, !vary]) {
+        for (const hand of [L, -L]) {
+          const r = generate(bowler, hand, { type, diff: spec.diff, variation: v });
+          if (r) { r.L = hand; r.random = !!spec.random; return r; }
+        }
       }
     }
     for (;;) {
@@ -402,5 +423,5 @@ const LBW = (() => {
     return 'Pitched in line, hit in line, and hitting the stumps. Plumb. OUT.';
   }
 
-  return { G, R, SH, SHT, ZT, STUMP_D, POP_D, LEVELS, simulate, pos, classify, generate, generateBall, overPlan, explain, marginOf, rand, pick };
+  return { G, R, SH, SHT, ZT, STUMP_D, POP_D, LEVELS, simulate, pos, classify, generate, generateBall, overPlan, makeStock, explain, marginOf, rand, pick };
 })();

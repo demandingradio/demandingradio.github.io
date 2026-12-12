@@ -85,6 +85,31 @@
   ball.add(ballMesh);
   scene.add(ball);
 
+  // a faint motion trail: ghosts of the ball a few milliseconds behind it
+  const TRAIL_N = 5, TRAIL_DT = 0.0055;
+  const trail = [];
+  for (let i = 1; i <= TRAIL_N; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(LBW.R * (1 - i * 0.06), 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0xd8b0a8, transparent: true, opacity: 0.22 * (1 - i / (TRAIL_N + 1)), depthWrite: false }));
+    m.visible = false; scene.add(m); trail.push(m);
+  }
+  // a puff of dust where the ball pitches (driven by game time, so it works in slow motion too)
+  const puffTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(150,118,78,0.95)'); gr.addColorStop(0.5, 'rgba(165,132,90,0.5)'); gr.addColorStop(1, 'rgba(170,140,98,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  })();
+  const PUFF_N = 9, PUFF_LIFE = 0.75;
+  const puff = [];
+  for (let i = 0; i < PUFF_N; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0 }));
+    sp.visible = false; scene.add(sp); puff.push(sp);
+  }
+  function hideFx() { trail.forEach((m) => { m.visible = false; }); puff.forEach((m) => { m.visible = false; }); }
+
   linearise(scene);
 
   // ---------------- game state ----------------
@@ -428,7 +453,7 @@
     const R = toP(hw);
     const L = Math.random() < LV().lhb ? -1 : 1;
     const cat = G.plan[G.ballNo];
-    const d = LBW.generateBall({ type: B.bowler.type, spin: B.bowler.spin, R }, L, cat);
+    const d = LBW.generateBall({ type: B.bowler.type, spin: B.bowler.spin, R, stock: B.bowler.stock }, L, cat);
     B.d = d; B.L = d.L;
     B.tImp = B.tRel + d.s.tImp;
     B.dead = deadBallPath(d.s);
@@ -441,6 +466,7 @@
     if (d.s.edgeAt) B.events.push({ t: B.tRel + d.s.edgeAt.t, fn: () => Sfx.edge(d.p.nickK) });
     if (d.p.lateBat) B.events.push({ t: B.tImp + d.p.lateBat, fn: () => Sfx.edge(d.p.nickK * 0.8) });
     // ball rotation: seam-up backspin for pace, side spin for the spinners (visual rate)
+    B.puff = Array.from({ length: PUFF_N }, () => ({ vx: LBW.rand(-0.35, 0.35), vy: LBW.rand(0.25, 0.9), vd: LBW.rand(0.4, 1.8), s: LBW.rand(0.09, 0.17) }));
     B.spin = B.bowler.type === 'pace' ? { axis: 'x', rate: -42 } : { axis: 'z', rate: (B.bowler.spin === 'off' ? 1 : -1) * 38 };
     setField(B);
     const kph = Math.round(d.p.speed * 3.6);
@@ -467,6 +493,28 @@
     } else {
       ball.position.copy(bowlerHandWorld()).add(V(0, 0.03, 0));
     }
+    poseFx(t, B);
+  }
+
+  function poseFx(t, B) {
+    const s = B.d.s, tf = t - B.tRel;
+    const inFlight = ball.visible && tf > 0 && tf <= s.tImp;
+    trail.forEach((m, i) => {
+      const tt = tf - (i + 1) * TRAIL_DT;
+      m.visible = inFlight && tt > 0;
+      if (m.visible) { const q = LBW.pos(s, tt); m.position.copy(w(q.x, q.y, q.d)); }
+    });
+    const age = tf - s.T, P = B.d.p.P;
+    puff.forEach((m, i) => {
+      const k = B.puff[i];
+      m.visible = ball.visible && age >= 0 && age < PUFF_LIFE;
+      if (!m.visible) return;
+      const y = Math.max(0.01, 0.02 + k.vy * age - 1.6 * age * age);
+      m.position.copy(w(P.x + k.vx * age, y, P.d + k.vd * age));
+      const sc = k.s * (0.5 + age * 2.6);
+      m.scale.set(sc, sc, sc);
+      m.material.opacity = 0.75 * Math.pow(1 - age / PUFF_LIFE, 1.6);
+    });
   }
 
   function fireEvents(t0, t1) {
@@ -498,22 +546,28 @@
     G.ballNo = 0; G.score = 0; G.results = [];
     G.plan = LBW.overPlan();
     // three quicks and three spinners every over, in a random order
-    G.bowlers = ['pace', 'pace', 'pace', 'spin', 'spin', 'spin'].sort(() => Math.random() - 0.5).map((k) => newOverBowler(k));
-    G.rewatch = null; G.summarised = null;
+    // one quick and one spinner share the over, three balls each, and each has a stock ball
+    const quick = newOverBowler('pace'), spinner = newOverBowler('spin');
+    quick.stock = LBW.makeStock('pace'); spinner.stock = LBW.makeStock('spin');
+    G.bowlers = [quick, quick, quick, spinner, spinner, spinner].sort(() => Math.random() - 0.5);
+    G.rewatch = null; G.summarised = null; G.pending = null;
     show('title', false); show('summary', false); show('hud', true);
     startBall();
   }
 
   function startBall() {
     clearReview();
-    G.B = setupBall();
+    G.B = (G.pending && G.pending.idx === G.ballNo) ? G.pending.B : setupBall();
+    G.pending = null;
     G.t = 0; G.lastT = 0;
     G.appealShown = false;
     G.state = 'intro';
     G.introT = 0;
     $('bcNum').textContent = G.ballNo + 1;
-    $('bcSub').textContent = G.B.desc.split(' · ').slice(1).join(' · ');
-    const bw = G.B.bowler;
+    const bw = G.B.bowler, st = bw.stock;
+    const stockTxt = !st ? '' : bw.type === 'pace' ? (st.swing === 'away' ? 'stock ball swings away' : 'stock ball swings in') + (st.swingMag > 1.4 ? ' a lot' : '')
+      : (st.turn > 1.4 ? 'big turner' : st.turn > 1.1 ? 'turns it steadily' : 'turns it a little');
+    $('bcSub').textContent = [stockTxt, ...G.B.desc.split(' · ').slice(1)].filter(Boolean).join(' · ');
     $('bcType').textContent = bw.type === 'pace' ? 'FAST BOWLER' : (bw.spin === 'off' ? 'OFF-SPINNER' : 'LEG-SPINNER');
     $('bcType').className = 'btype ' + bw.type;
     $('bcIcon').textContent = bw.type === 'pace' ? '⚡' : '🌀';
@@ -674,6 +728,7 @@
     while (reviewG.children.length) { const ch = reviewG.children.pop(); ch.geometry && ch.geometry.dispose(); }
     setPlayersVisible(false);
     ball.visible = false;
+    hideFx();
 
     // the in-line zone, stumps to stumps
     const zone = new THREE.Mesh(new THREE.PlaneGeometry(LBW.SH * 2, 20.12), new THREE.MeshBasicMaterial({ color: 0x3a8dff, transparent: true, opacity: 0.22, depthWrite: false }));
@@ -826,6 +881,15 @@
     show('rvNext', true);
     $('rvNext').textContent = G.rewatch != null ? 'Back to the over ▶' : G.ballNo >= 5 ? 'See the over ▶' : 'Next ball ▶';
     R.correct ? Sfx.good() : Sfx.bad();
+    // build the next delivery now, while the review is on screen, so the next ball starts instantly
+    if (G.rewatch == null && G.ballNo < 5) setTimeout(prepareNext, 80);
+  }
+
+  function prepareNext() {
+    if (G.state !== 'review' || G.pending || G.rewatch != null) return;
+    const cur = G.ballNo;
+    G.ballNo = cur + 1;
+    try { G.pending = { idx: cur + 1, B: setupBall() }; } finally { G.ballNo = cur; }
   }
 
   function replayReview() {
@@ -1049,7 +1113,10 @@
         if (G.introT > 2.4) { show('ballCard', false); G.state = 'live'; }
       } else if (G.state === 'live' || G.state === 'decide' || G.state === 'signal' || G.state === 'rewatch') {
         const prev = G.t;
-        G.t = Math.min(G.t + dt * LV().timeScale, G.B.tImp + 4);
+        let nt = Math.min(G.t + dt * LV().timeScale, G.B.tImp + 4);
+        const tb = G.B.tRel + G.B.d.s.T;
+        if (prev < tb && nt > tb) nt = tb;       // always show the frame where the ball meets the pitch
+        G.t = nt;
         fireEvents(prev, G.t);
         if (G.state === 'live' && !G.appealShown && G.t >= G.B.tAppeal) {
           G.appealShown = true;
