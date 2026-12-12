@@ -16,7 +16,7 @@ const Sfx = (() => {
     const len = ctx.sampleRate * 2.2, ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     verb.buffer = ir;
-    musicBus = ctx.createGain(); musicBus.gain.value = 0.144;  // 10% under the original 0.16
+    musicBus = ctx.createGain(); musicBus.gain.value = 0.072;  // half of the earlier 0.144
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
     const wet = ctx.createGain(); wet.gain.value = 0.35;
     musicBus.connect(lp); lp.connect(master); lp.connect(verb); verb.connect(wet); wet.connect(master);
