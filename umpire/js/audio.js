@@ -3,6 +3,10 @@
 
 const Sfx = (() => {
   let ctx = null, master = null, musicBus = null, sfxBus = null, muted = false, noiseBuf = null;
+  // volume steps 0-10 for each bus; music 5 = the old fixed level, effects 8 = the old 0.8
+  const lvl = { music: 5, sfx: 8 };
+  const musicGain = () => 0.0144 * lvl.music;
+  const sfxGain = () => 0.1 * lvl.sfx;
   let nextBar = 0, bar = 0, timer = null;
 
   function init() {
@@ -16,11 +20,11 @@ const Sfx = (() => {
     const len = ctx.sampleRate * 2.2, ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     verb.buffer = ir;
-    musicBus = ctx.createGain(); musicBus.gain.value = 0.072;  // half of the earlier 0.144
+    musicBus = ctx.createGain(); musicBus.gain.value = musicGain();
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
     const wet = ctx.createGain(); wet.gain.value = 0.35;
     musicBus.connect(lp); lp.connect(master); lp.connect(verb); verb.connect(wet); wet.connect(master);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxGain(); sfxBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -148,5 +152,11 @@ const Sfx = (() => {
     blip: () => tone({ f: 1200, dur: 0.05, vol: 0.12, type: 'square' }),
     setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.9; },
     get muted() { return muted; },
+    level: (bus) => lvl[bus],
+    setLevel(bus, v) {
+      lvl[bus] = Math.max(0, Math.min(10, Math.round(v)));
+      if (musicBus) musicBus.gain.setTargetAtTime(musicGain(), ctx.currentTime, 0.03);
+      if (sfxBus) sfxBus.gain.setTargetAtTime(sfxGain(), ctx.currentTime, 0.03);
+    },
   };
 })();

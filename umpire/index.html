@@ -31,6 +31,15 @@
   .pill { background: rgba(8,16,32,.72); color: #fff; border: 1px solid rgba(255,255,255,.15); border-radius: 18px; padding: 7px 13px; font-size: 14px; }
   .pill:hover:not(:disabled) { background: rgba(30,50,90,.85); }
   .pill:disabled { opacity: .4; cursor: default; }
+  #sndPanel { position: absolute; top: 42px; right: 0; background: rgba(8,16,32,.94); border: 1px solid rgba(255,255,255,.15); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.45); z-index: 30; }
+  #sndPanel[hidden] { display: none; }
+  .sndRow { display: grid; grid-template-columns: 120px 28px 104px 28px; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
+  .sndB { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(40,60,100,.8); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+  .sndB:hover { background: rgba(60,90,150,.9); }
+  .sndBar { display: flex; gap: 2px; height: 16px; align-items: flex-end; }
+  .sndBar i { flex: 1; background: rgba(255,255,255,.15); border-radius: 2px; }
+  .sndBar i.on { background: #ffd400; }
+  .sndMute { align-self: flex-end; background: none; border: 0; color: #9fb4d8; font-size: 12px; text-decoration: underline; cursor: pointer; }
 
   /* ball card (like the reference: dimmed scene, big count) */
   #ballCard { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(5,10,20,.42); pointer-events: none; transition: opacity .4s; }
@@ -155,7 +164,12 @@
   <div id="dotsWrap"><div id="dots" style="display:flex;gap:8px"></div></div>
   <div id="topR">
     <button class="pill" id="viewBtn">🔭 Focus</button>
-    <button class="pill" id="muteBtn">🔊</button>
+    <button class="pill" id="muteBtn" title="Sound">🔊</button>
+    <div id="sndPanel" hidden>
+      <div class="sndRow"><span>🎵 Music</span><button class="sndB" data-bus="music" data-d="-1">−</button><div class="sndBar" id="barMusic"></div><button class="sndB" data-bus="music" data-d="1">+</button></div>
+      <div class="sndRow"><span>💥 Sound effects</span><button class="sndB" data-bus="sfx" data-d="-1">−</button><div class="sndBar" id="barSfx"></div><button class="sndB" data-bus="sfx" data-d="1">+</button></div>
+      <button class="sndMute" id="sndMute">Mute all</button>
+    </div>
   </div>
 </div>
 
@@ -207,7 +221,7 @@
       <div><b>3. Wickets.</b> Would it have gone on to hit the stumps? Watch for bounce over the top.</div>
       <div><b>4. Bat first?</b> Listen for the tick. An inside edge onto the pad is never out.</div>
     </div>
-    <div class="keys">Decide: <kbd>O</kbd> out, <kbd>N</kbd> not out · Review: <kbd>R</kbd> replay Hawk-Eye, drag to move the camera · <kbd>V</kbd> focus/wide view · <kbd>M</kbd> mute · Correct calls score 100, plus a speed bonus of up to 100 that drains away over five seconds. Sound on helps.</div>
+    <div class="keys">Decide: <kbd>O</kbd> out, <kbd>N</kbd> not out · Review: <kbd>R</kbd> replay Hawk-Eye, drag to move the camera · <kbd>V</kbd> focus/wide view · 🔊 button: music and sound-effect volume · <kbd>M</kbd> mute · Correct calls score 100, plus a speed bonus of up to 100 that drains away over five seconds. Sound on helps.</div>
   </div>
 </div>
 
@@ -224,10 +238,10 @@
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="js/delivery.js?v=31"></script>
-<script src="js/audio.js?v=31"></script>
-<script src="js/figure.js?v=31"></script>
-<script src="js/world.js?v=31"></script>
-<script src="js/main.js?v=31"></script>
+<script src="js/delivery.js?v=32"></script>
+<script src="js/audio.js?v=32"></script>
+<script src="js/figure.js?v=32"></script>
+<script src="js/world.js?v=32"></script>
+<script src="js/main.js?v=32"></script>
 </body>
 </html>
