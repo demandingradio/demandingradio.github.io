@@ -16,7 +16,7 @@ const Figure = (() => {
   const boxG = new THREE.BoxGeometry(1, 1, 1);
   const torsoG = (() => {
     // one body from the crotch to the collar: hips, a little waist, chest, rounded shoulders
-    const pts = [[0.0, 0], [0.55, 0.01], [0.84, 0.06], [0.95, 0.16], [0.92, 0.27], [0.86, 0.38], [0.9, 0.5], [0.98, 0.66], [1.02, 0.8], [0.94, 0.91], [0.66, 0.98], [0.34, 1.0], [0.0, 1.0]]
+    const pts = [[0.0, 0], [0.55, 0.01], [0.84, 0.06], [0.95, 0.16], [0.92, 0.27], [0.865, 0.37], [0.86, 0.385], [0.86, 0.395], [0.865, 0.41], [0.9, 0.5], [0.98, 0.66], [1.02, 0.8], [0.94, 0.91], [0.66, 0.98], [0.34, 1.0], [0.0, 1.0]]
       .map(([r, y]) => new THREE.Vector2(r, y - 0.5));
     const g = new THREE.LatheGeometry(pts, 28);
     g.computeVertexNormals();
@@ -30,9 +30,28 @@ const Figure = (() => {
   const mat = (c, rough, extra) => {
     const map = extra && extra.map;
     const k = c + '|' + (map ? map.uuid : '');
-    return mats[k] || (mats[k] = new THREE.MeshToonMaterial({ color: map ? 0xffffff : c, map: map || null, gradientMap: RAMP }));
+    return mats[k] || (mats[k] = map ? new THREE.MeshStandardMaterial({ map, roughness: 0.85, metalness: 0 }) : new THREE.MeshToonMaterial({ color: c, gradientMap: RAMP }));
   };
   // shirt above the waist, trousers below, with a soft belt shadow between
+  // the body is painted with vertex colours (shirt above the waist, trousers below)
+  const bodyCache = {};
+  function bodyGeo(shirt, pants) {
+    const k = shirt + '|' + pants;
+    if (bodyCache[k]) return bodyCache[k];
+    const g = torsoG.clone(), p = g.attributes.position;
+    const cs = new THREE.Color(shirt).convertSRGBToLinear(), cp = new THREE.Color(pants).convertSRGBToLinear();
+    const belt = cp.clone().multiplyScalar(0.72);
+    const col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) + 0.5;
+      const c = y > 0.4 ? cs : y > 0.385 ? belt : cp;
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return (bodyCache[k] = g);
+  }
+  const bodyMat = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true });
+  bodyMat.userData.lin = true;
   const kitTexCache = {};
   function kitTex(shirt, pants) {
     const k = shirt + '|' + pants;
@@ -83,6 +102,7 @@ const Figure = (() => {
     t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
     return t;
   })();
+  bodyMat.gradientMap = RAMP;
   const OUTLINE = { res: new THREE.Vector2(1280, 720) };
   const inkMat = new THREE.ShaderMaterial({
     uniforms: { res: { value: OUTLINE.res }, px: { value: 1.7 }, ink: { value: new THREE.Color(0x2b2019).convertSRGBToLinear() } },
@@ -167,9 +187,9 @@ const Figure = (() => {
       const add = (geo, m, shadow = true, ink = true) => { const x = new THREE.Mesh(geo, m); x.castShadow = shadow; x.receiveShadow = false; this.group.add(x); if (ink) addInk(x); return x; };
       const sleeve = opts.longSleeve ? shirt : skin;
       const padM = opts.pads ? mat(0xffffff, 0, { map: padTex }) : null;
-      const body = mat(0xffffff, 0, { map: kitTex(opts.kit || 0xeee6d4, opts.trousers || 0xe6dec9) });
+      const bodyG = bodyGeo(opts.kit || 0xeee6d4, opts.trousers || 0xe6dec9);
       this.m = {
-        torso: add(torsoG, body), collar: add(cylG, shirt, true, false),
+        torso: add(bodyG, bodyMat), collar: add(cylG, shirt, true, false),
         neck: add(cylG, skin, true, false), head: add(sphG, skin),
         lSh: add(sphG, shirt), rSh: add(sphG, shirt), lUA: add(limbG, shirt), rUA: add(limbG, shirt),
         lElb: add(sphG, sleeve), rElb: add(sphG, sleeve), lFA: add(limbG, sleeve), rFA: add(limbG, sleeve),
