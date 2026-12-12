@@ -16,33 +16,44 @@ const LBW = (() => {
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   // ---------- flight ----------
+  // Air drag is modelled as a constant deceleration along the pitch (a ≈ k·v²), so a
+  // 140 km/h ball arrives about 10% slower, like the real thing. Times along the pitch
+  // come from solving d = v·t − ½·a·t².
+  const DRAG_K = 0.0032;
+  const tFor = (v, a, dist) => { const disc = Math.max(0, v * v - 2 * a * dist); return (v - Math.sqrt(disc)) / a; };
+
   function simulate(p) {
     const vd = p.speed * 0.985;
-    const T = (p.P.d - p.R.d) / vd;
+    const a = DRAG_K * vd * vd;
+    const T = tFor(vd, a, p.P.d - p.R.d);
+    const vdB = vd - a * T;
     const vy0 = (R - p.R.y + 0.5 * G * T * T) / T;
     const vx0 = (p.P.x - p.R.x - 0.5 * p.swing * T * T) / T;
     const vyB = vy0 - G * T;
     const vx1 = vx0 + p.swing * T + p.dev;
-    const vd1 = vd * p.retain;
+    const vd1 = vdB * p.retain;
+    const a1 = DRAG_K * vd1 * vd1;
     const vy1 = -vyB * p.e;
-    const s = { p, T, vd, vy0, vx0, vx1, vd1, vy1 };
-    s.post = (tau) => ({ x: p.P.x + vx1 * tau, y: Math.max(R, R + vy1 * tau - 0.5 * G * tau * tau), d: p.P.d + vd1 * tau });
-    const tauI = (p.dImp - p.P.d) / vd1;
+    const s = { p, T, vd, a, vy0, vx0, vx1, vd1, a1, vy1 };
+    s.post = (tau) => ({ x: p.P.x + vx1 * tau, y: Math.max(R, R + vy1 * tau - 0.5 * G * tau * tau), d: p.P.d + vd1 * tau - 0.5 * a1 * tau * tau });
+    s.tauFor = (d) => tFor(vd1, a1, d - p.P.d);       // time after the bounce to reach d
+    const tauI = s.tauFor(p.dImp);
     s.imp = s.post(tauI);
     s.tImpTrue = T + tauI;
-    const tauS = (STUMP_D - p.P.d) / vd1;
+    const tauS = s.tauFor(STUMP_D);
     s.stp = s.post(tauS);
     s.tStumps = T + tauS;
+    s.arriveKph = (vd1 - a1 * tauI) * 3.6;
 
     // optional inside edge: a small kink a few cm before the pad
     if (p.edge) {
       const dE = p.dImp - 0.24;
-      const tauE = (dE - p.P.d) / vd1;
+      const tauE = s.tauFor(dE);
       const e = s.post(tauE);
       const vyE = vy1 - G * tauE;
       s.edgeAt = { ...e, t: T + tauE };
       s.evx = vx1 + p.edgeDx;
-      s.evd = vd1 * 0.82;
+      s.evd = (vd1 - a1 * tauE) * 0.82;
       s.evy = vyE * 0.75;
       const tau2 = (p.dImp - dE) / s.evd;
       s.padHit = { x: e.x + s.evx * tau2, y: Math.max(R, e.y + s.evy * tau2 - 0.5 * G * tau2 * tau2), d: p.dImp };
@@ -58,7 +69,7 @@ const LBW = (() => {
   function pos(s, t) {
     const p = s.p;
     if (t <= s.T) {
-      return { x: p.R.x + s.vx0 * t + 0.5 * p.swing * t * t, y: p.R.y + s.vy0 * t - 0.5 * G * t * t, d: p.R.d + s.vd * t };
+      return { x: p.R.x + s.vx0 * t + 0.5 * p.swing * t * t, y: p.R.y + s.vy0 * t - 0.5 * G * t * t, d: p.R.d + s.vd * t - 0.5 * s.a * t * t };
     }
     if (s.edgeAt && t > s.edgeAt.t) {
       const tt = t - s.edgeAt.t, e = s.edgeAt;
@@ -114,15 +125,12 @@ const LBW = (() => {
   }
 
   // ---------- generation ----------
+  // One level only: Test match conditions.
   const LEVELS = {
-    club:  { name: 'Club',  timeScale: 0.72, close: [0.06, 0.6], replays: Infinity, lhb: 0.0, edge: [0.7, 1.1] },
-    state: { name: 'State', timeScale: 0.86, close: [0.02, 0.16], replays: 2, lhb: 0.3, edge: [0.35, 0.6] },
-    test:  { name: 'Test',  timeScale: 1.0,  close: [0.0, 0.07], replays: 0, lhb: 0.35, edge: [0.15, 0.35] },
+    test: { name: 'Test', timeScale: 1.0, close: [0.0, 0.07], replays: 0, lhb: 0.35, edge: [0.15, 0.35] },
   };
 
-  function overPlan(level) {
-    if (level === 'club') return shuffle(['out', 'out', 'leg', 'miss', 'bat', pick(['out', 'miss', 'impact'])]);
-    if (level === 'state') return shuffle(['out', 'out', 'leg', 'miss', pick(['bat', 'impact']), pick(['pad', 'uc', 'out'])]);
+  function overPlan() {
     return shuffle(['out', pick(['out', 'pad']), 'leg', 'miss', pick(['bat', 'impact']), 'uc']);
   }
 
@@ -148,11 +156,11 @@ const LBW = (() => {
     if (pace) {
       p.swing = rand(-2.4, 2.4);
       p.dev = rand(-0.9, 0.9);
-      p.e = rand(0.42, 0.52); p.retain = 0.9;
+      p.e = rand(0.42, 0.52); p.retain = 0.93;
     } else {
       p.swing = rand(-0.7, 0.7);
       p.dev = (bowler.spin === 'off' ? 1 : -1) * rand(0.25, 2.1);
-      p.e = rand(0.46, 0.55); p.retain = 0.85;
+      p.e = rand(0.46, 0.55); p.retain = 0.9;
     }
     p.front = !pace || p.P.d > 15.6 || Math.random() < 0.25;
     p.dImp = p.front ? rand(17.6, 18.55) : rand(19.0, 19.45);
