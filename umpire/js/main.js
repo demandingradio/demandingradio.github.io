@@ -681,6 +681,16 @@
     show('rvNext', false); show('rvReplay', false); show('rvReset', false); show('rvReplayEdge', false);
     show('review', true);
     G.review = { stage: 'edge', t: 0, R, c, cards: 0, verdict: false, tracked: false };
+    renderSlow();
+    if (!c.shot && !c.bat && !c.lateBat) {
+      // shouldered arms: the bat was never near it, so the TV skips the edge check
+      G.review.leave = true;
+      $('rvBall').textContent = cap(G.B.ballName) + ' · ' + G.B.kph + ' km/h';
+      addCard('ULTRAEDGE', 'NO SHOT · SKIPPED', 'good');
+      G.review.cards = 1;
+      startTracking();
+      return;
+    }
     startEdgeCheck();
   }
 
@@ -756,9 +766,9 @@
     const B = G.B, s = B.d.s, c = B.d.c, p = B.d.p, r = G.review;
     r.stage = 'track';
     show('uePanel', false);
-    $('rvStage').textContent = c.bat ? 'Bat first: shown for the record' : 'Ball tracking';
+    $('rvStage').textContent = c.bat ? 'Bat first: shown for the record' : r.leave ? 'No shot offered: straight to Hawk-Eye' : 'Ball tracking';
     renderSteps(1);
-    show('rvReplayEdge', true);
+    show('rvReplayEdge', !r.leave);
     while (reviewG.children.length) { const ch = reviewG.children.pop(); ch.geometry && ch.geometry.dispose(); }
     setPlayersVisible(false);
     ball.visible = false;
@@ -958,8 +968,16 @@
     startEdgeCheck();
   }
 
+  // replay speed: 1, 1/2 or 1/4, remembered between visits
+  const SLOWS = [1, 0.5, 0.25];
+  let slow = SLOWS.includes(+localStorage.getItem('umpire.slow')) ? +localStorage.getItem('umpire.slow') : 1;
+  function renderSlow() { $('rvSlow').textContent = '🐢 ' + (slow === 1 ? '1×' : slow === 0.5 ? '½×' : '¼×'); $('rvSlow').classList.toggle('on', slow !== 1); }
+  function cycleSlow() { slow = SLOWS[(SLOWS.indexOf(slow) + 1) % SLOWS.length]; localStorage.setItem('umpire.slow', slow); renderSlow(); }
+  $('rvSlow').onclick = cycleSlow;
+
   function updateReview(dt) {
     const r = G.review; if (!r) return;
+    dt *= slow;
     if (r.stage === 'edge') updateEdge(dt);
     else if (r.stage === 'track') updateTrack(dt);
     else if (r.stage === 'done') { r.t += dt; edgeCamera(); }
@@ -1134,6 +1152,22 @@
   $('smAgain').onclick = () => startOver();
   $('smRows').onclick = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) rewatch(+tr.dataset.i); };
   $('smRows').onkeydown = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rewatch(+tr.dataset.i); } };
+  // full screen (phones): the Fullscreen API where it exists; iPhone Safari has none, so explain Add to Home Screen
+  const fsEl = document.documentElement;
+  const canFs = !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen);
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  function toggleFs() {
+    if (!canFs) { show('fsTip', $('fsTip').hidden); return; }
+    if (isFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const p = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl); if (p && p.catch) p.catch(() => {}); }
+  }
+  function renderFs() { const t = isFs() ? '✕ Exit full screen' : '⛶ Full screen'; $('fsBtn').title = t; $('fsBtn').setAttribute('aria-label', t); $('fsTitle').textContent = t; }
+  ['fsBtn', 'fsTitle'].forEach((id) => { $(id).onclick = toggleFs; if (standalone) show(id, false); });
+  $('fsTip').onclick = () => show('fsTip', false);
+  document.addEventListener('fullscreenchange', renderFs); document.addEventListener('webkitfullscreenchange', renderFs);
+  renderFs();
+
   // pause: Esc or the ❚❚ button. The game clock stops; the speed-bonus clock does not (no free thinking time).
   const PAUSABLE = ['intro', 'live', 'decide', 'signal', 'review', 'rewatch'];
   function setPause(on) {
@@ -1174,7 +1208,9 @@
     if (G.state === 'review' && G.review) {
       if ((k === ' ' || k === 'enter') && G.review.verdict) { e.preventDefault(); nextBall(); }
       if (k === 'r' && !$('rvReplay').hidden) replayReview();
+      if (k === 's') cycleSlow();
     }
+    if (k === 'f' && !e.ctrlKey && !e.metaKey) toggleFs();
     if (k === 'v') $('viewBtn').onclick();
     if (k === 'm') toggleMute();
   });
@@ -1207,7 +1243,7 @@
       } else if (G.state === 'live' || G.state === 'decide' || G.state === 'signal' || G.state === 'rewatch') {
         if (G.state === 'decide') renderBonus();
         const prev = G.t;
-        let nt = Math.min(G.t + dt * LV().timeScale, G.B.tImp + 4);
+        let nt = Math.min(G.t + dt * LV().timeScale * (G.state === 'rewatch' ? slow : 1), G.B.tImp + 4);
         const tb = G.B.tRel + G.B.d.s.T;
         if (prev < tb && nt > tb) nt = tb;       // always show the frame where the ball meets the pitch
         G.t = nt;

@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1220">
 <title>Umpire's Call - Monday Jeffrey</title>
 <meta name="description" content="Umpire's Call: stand behind the stumps, watch six balls, and give your LBW decisions. Ball tracking tells you if you got it right.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -151,6 +155,10 @@
   #orbitHint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 13; background: var(--panel); border: 1px solid var(--line); padding: 8px 16px; border-radius: 18px; font-size: 14px; pointer-events: none; transition: opacity .6s; }
   #orbitHint.used { opacity: .35; }
 
+  .quiet.on { background: var(--accent); color: var(--accentInk); border-color: var(--accent); }
+  #fsTip { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 40; width: min(320px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; font-size: 15px; line-height: 1.4; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  #fsTip > b:first-child { display: block; font-family: "Barlow Condensed"; font-size: 24px; margin-bottom: 6px; }
+  #fsTip small { display: block; margin-top: 10px; color: var(--faint); }
   /* ============ screens ============ */
   .screen { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(ellipse at center, rgba(5,10,25,.4), rgba(5,10,25,.82)); overflow-y: auto; }
   .card { width: min(720px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 28px; box-shadow: 0 20px 60px rgba(0,0,0,.5); margin: auto; }
@@ -227,6 +235,7 @@
   <div id="dotsWrap" aria-live="polite"><span id="ballOf">Ball 1 of 6</span><div id="dots"></div></div>
   <div id="topR">
     <button class="pill" id="viewBtn" title="Switch between a close and a wide view (V)">View: Wide</button>
+    <button class="pill" id="fsBtn" aria-label="Full screen">⛶</button>
     <button class="pill" id="muteBtn" title="Music and sound volume" aria-label="Sound settings">🔊</button>
     <button class="pill" id="pauseBtn" title="Pause (Esc)" aria-label="Pause">❚❚</button>
     <div id="sndPanel" hidden role="dialog" aria-label="Sound">
@@ -269,18 +278,20 @@
       <button class="quiet" id="rvReplayEdge" hidden>↺ Edge check</button>
       <button class="quiet" id="rvReplay" hidden>↺ Hawk-Eye</button>
       <button class="quiet" id="rvReset" hidden>⟲ Reset camera</button>
+      <button class="quiet" id="rvSlow" title="Replay speed (S)">🐢 1×</button>
     </div>
     <button class="btn primary" id="rvNext" hidden>Next ball ▶</button>
   </div>
 </div>
 <div id="uePanel" hidden><div class="lab">ULTRAEDGE · STUMP MIC · SLOW MOTION <span class="drag">· drag to move the camera</span></div><canvas id="ueBig" width="960" height="150"></canvas></div>
+<div id="fsTip" hidden role="dialog"><b>Full screen on iPhone</b>Tap <b>Share</b> then <b>Add to Home Screen</b>. Open the game from that icon and it fills the screen.<small>Tap to close</small></div>
 <div id="orbitHint" hidden>🖱 Drag to move the camera · scroll or pinch to zoom</div>
 
 <div class="screen" id="title">
   <div class="card">
     <h1>UMPIRE'S <span>CALL</span></h1>
     <div class="tag">Six balls. Every one thuds into the pad and the whole field goes up. You've got the finger.</div>
-    <div class="startRow"><button class="btn primary" id="btnStart">Take the field ▶</button><span id="bestLine"></span></div>
+    <div class="startRow"><button class="btn primary" id="btnStart">Take the field ▶</button><button class="btn secondary" id="fsTitle">⛶ Full screen</button><span id="bestLine"></span></div>
     <div class="steps">
       <div><span class="n">1 · WATCH</span><b>See the ball</b><p>You're behind the stumps at Test match pace.</p></div>
       <div><span class="n">2 · CALL IT</span><b>Out or not out</b><p>Right calls score 100. Quicker ones earn up to 100 more.</p></div>
@@ -301,6 +312,8 @@
         <span><kbd>O</kbd> / <kbd>N</kbd></span><span>Give it out / not out</span>
         <span><kbd>Space</kbd></span><span>Next ball, once the review is done</span>
         <span><kbd>R</kbd></span><span>Replay Hawk-Eye · drag to move the camera</span>
+        <span><kbd>S</kbd></span><span>Replay speed: 1×, ½× or ¼× (the 🐢 button in the review)</span>
+        <span><kbd>F</kbd></span><span>Full screen</span>
         <span><kbd>V</kbd></span><span>Switch close / wide view</span>
         <span><kbd>Esc</kbd></span><span>Pause</span>
         <span><kbd>M</kbd></span><span>Mute · the 🔊 button sets music and effects separately. Sound helps: you can hear the edge.</span>
@@ -335,10 +348,10 @@
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="js/delivery.js?v=44"></script>
-<script src="js/audio.js?v=44"></script>
-<script src="js/figure.js?v=44"></script>
-<script src="js/world.js?v=44"></script>
-<script src="js/main.js?v=44"></script>
+<script src="js/delivery.js?v=45"></script>
+<script src="js/audio.js?v=45"></script>
+<script src="js/figure.js?v=45"></script>
+<script src="js/world.js?v=45"></script>
+<script src="js/main.js?v=45"></script>
 </body>
 </html>
