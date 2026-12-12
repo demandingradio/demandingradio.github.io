@@ -23,8 +23,11 @@ const LBW = (() => {
   // 140 km/h ball arrives about 10% slower, like the real thing. Times along the pitch
   // come from solving d = v·t − ½·a·t².
   const DRAG_K = 0.0032;
-  // vertical bounce (coefficient of restitution) the pitch allows, per bowler type
-  const BOUNCE = { pace: [0.48, 0.58], spin: [0.5, 0.6] };
+  // The pitch: one true, consistent bounce (vertical coefficient of restitution) for pace and
+  // one for spin, with only a tiny ball-to-ball wobble. Height at the stumps then comes from
+  // the length and pace of the ball, so the same length always behaves the same way.
+  const BOUNCE = { pace: 0.53, spin: 0.57, wobble: 0.012 };
+  const LENGTH = { pace: [10.5, 18.4], spin: [12.5, 18.3] };   // pitching distance from the bowler's stumps
   const tFor = (v, a, dist) => { const disc = Math.max(0, v * v - 2 * a * dist); return (v - Math.sqrt(disc)) / a; };
 
   function simulate(p) {
@@ -252,13 +255,42 @@ const LBW = (() => {
   }
 
   // Solve for a delivery that goes through the target. Returns null if no realistic one.
+  // Height of the ball as it reaches the stumps, for a given length (speed, release and bounce fixed).
+  function heightAt(p, Pd) {
+    const vd = p.speed * 0.985, a = DRAG_K * vd * vd;
+    const T = tFor(vd, a, Pd - p.R.d);
+    const vyB = (R - p.R.y + 0.5 * G * T * T) / T - G * T;
+    const vd1 = (vd - a * T) * p.retain, a1 = DRAG_K * vd1 * vd1;
+    const tauS = tFor(vd1, a1, STUMP_D - Pd);
+    return R - vyB * p.e * tauS - 0.5 * G * tauS * tauS;
+  }
+  // The fullest length that reaches height sy (scan from full to short, then refine).
+  function lengthFor(p, sy, range) {
+    const step = 0.15;
+    let prevD = range[1], prevH = heightAt(p, prevD);
+    if (prevH > sy) return null;                     // even the fullest ball is too high
+    for (let d = range[1] - step; d >= range[0] - 1e-9; d -= step) {
+      const h = heightAt(p, d);
+      if (h >= sy) {
+        let lo = d, hi = prevD;                        // height(lo) >= sy > height(hi)
+        for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (heightAt(p, mid) >= sy) lo = mid; else hi = mid; }
+        return (lo + hi) / 2;
+      }
+      prevD = d; prevH = h;
+    }
+    return null;                                       // this speed can't get it that high
+  }
+
   function solveBall(bowler, L, t) {
     const pace = bowler.type === 'pace';
     const p = { R: bowler.R, L };
     p.speed = pace ? rand(33.5, 40) : rand(20.5, 24.5);
-    const Pd = pace ? rand(12.4, 18.1) : rand(14.2, 17.7);
     p.swing = pace ? rand(-2.2, 2.2) : rand(-0.6, 0.6);
     p.retain = pace ? 0.93 : 0.9;
+    p.e = (pace ? BOUNCE.pace : BOUNCE.spin) + rand(-BOUNCE.wobble, BOUNCE.wobble);
+    // find the length that brings the ball to the target height at the stumps
+    const Pd = lengthFor(p, t.sy, pace ? LENGTH.pace : LENGTH.spin);
+    if (Pd == null) return null;
     p.front = !pace || Pd > 15.6 || Math.random() < 0.25;
     p.dImp = p.front ? rand(17.6, 18.55) : rand(19.0, 19.45);
     if (p.dImp < Pd + 0.7) p.dImp = Pd + 0.7;
@@ -280,13 +312,6 @@ const LBW = (() => {
       const turn = p.dev * (bowler.spin === 'off' ? 1 : -1);
       if (turn < 0.12 || turn > 2.4) return null;
     }
-    // up and down: the bounce that carries it to the target height
-    const vy0 = (R - p.R.y + 0.5 * G * T * T) / T, vyB = vy0 - G * T;
-    const vy1 = (t.sy - R + 0.5 * G * tauS * tauS) / tauS;
-    p.e = vy1 / -vyB;
-    // a good Test pitch: true, consistent bounce (no shooters, no balls that die after pitching)
-    const eB = pace ? BOUNCE.pace : BOUNCE.spin;
-    if (p.e < eB[0] || p.e > eB[1]) return null;
     p.shot = t.shot; p.edge = !!t.edge; p.edgeDx = t.edgeDx || 0;
     p.nickK = t.nickK; p.edgeGap = t.edgeGap; p.lateBat = t.lateBat || 0;
     p.batGap = rand(0.12, 0.2);
