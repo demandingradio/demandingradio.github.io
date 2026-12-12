@@ -137,7 +137,12 @@ const Sfx = (() => {
     step: (v = 0.25) => burst({ f: 180, type: 'lowpass', dur: 0.06, vol: v }),
     bounce: () => { tone({ f: 140, f2: 70, dur: 0.12, vol: 0.5 }); burst({ f: 600, type: 'lowpass', dur: 0.05, vol: 0.35 }); },
     pad: () => { tone({ f: 220, f2: 110, dur: 0.09, vol: 0.55 }); burst({ f: 900, q: 0.8, dur: 0.07, vol: 0.6 }); },
-    edge: (v = 0.5) => { tone({ f: 2600, f2: 1800, dur: 0.035, vol: v * 0.5, type: 'triangle' }); burst({ f: 4200, type: 'highpass', dur: 0.025, vol: v }); },
+    // k: 0 = a feather (faint, short, high tick) to 1 = a thick inside edge (loud woody crack)
+    edge: (k = 0.5) => {
+      const v = 0.12 + 0.65 * k;
+      tone({ f: 3400 - 1600 * k, f2: 2500 - 1000 * k, dur: 0.018 + 0.04 * k, vol: v * 0.5, type: 'triangle' });
+      burst({ f: 5000 - 1600 * k, type: 'highpass', dur: 0.012 + 0.03 * k, vol: v });
+    },
     good: () => { tone({ f: 660, dur: 0.12, vol: 0.2, type: 'triangle' }); tone({ f: 990, dur: 0.2, vol: 0.2, type: 'triangle', at: 0.1 }); },
     bad: () => { tone({ f: 200, f2: 120, dur: 0.35, vol: 0.25, type: 'sawtooth' }); },
     blip: () => tone({ f: 1200, dur: 0.05, vol: 0.12, type: 'square' }),

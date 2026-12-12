@@ -7,7 +7,10 @@ const LBW = (() => {
   const G = 9.81;
   const R = 0.036;          // ball radius
   const SH = 0.1143;        // half width of the stumps (outer edges)
-  const SHT = 0.711;        // stump height (bottom of the bails)
+  const SHT = 0.711;        // stump height (top of the stumps)
+  // ICC wicket zone for LBW reviews: outer edges of the stumps up to the TOP of the bails
+  // (raised from the bottom of the bails in 2021). Bails sit up to 12.7 mm above the stumps.
+  const ZT = SHT + 0.0127;
   const STUMP_D = 20.12;
   const POP_D = 18.90;
 
@@ -47,14 +50,15 @@ const LBW = (() => {
 
     // optional inside edge: a small kink a few cm before the pad
     if (p.edge) {
-      const dE = p.dImp - 0.24;
+      const dE = p.dImp - (p.edgeGap || 0.24);
       const tauE = s.tauFor(dE);
       const e = s.post(tauE);
       const vyE = vy1 - G * tauE;
       s.edgeAt = { ...e, t: T + tauE };
       s.evx = vx1 + p.edgeDx;
-      s.evd = (vd1 - a1 * tauE) * 0.82;
-      s.evy = vyE * 0.75;
+      const k = p.nickK || 0.5;                      // 0 = feather, 1 = thick inside edge
+      s.evd = (vd1 - a1 * tauE) * (0.95 - 0.25 * k);
+      s.evy = vyE * (0.88 - 0.3 * k);
       const tau2 = (p.dImp - dE) / s.evd;
       s.padHit = { x: e.x + s.evx * tau2, y: Math.max(R, e.y + s.evy * tau2 - 0.5 * G * tau2 * tau2), d: p.dImp };
       s.tImp = s.edgeAt.t + tau2;
@@ -81,21 +85,21 @@ const LBW = (() => {
   // ---------- the law ----------
   function classify(s) {
     const p = s.p, L = p.L;
-    const c = { bat: !!p.edge, shot: !!p.shot };
+    const c = { bat: !!p.edge, shot: !!p.shot, lateBat: !!p.lateBat };
     const pxl = p.P.x * L;
     c.pitch = pxl > SH + R ? 'leg' : (pxl < -(SH + R) ? 'off' : 'inline');
     const ax = Math.abs(s.imp.x);
     c.impSide = s.imp.x * L > 0 ? 'leg' : 'off';
     c.impact = ax <= SH ? 'inline' : (ax <= SH + R ? 'uc' : 'outside');
     const sx = Math.abs(s.stp.x), sy = s.stp.y;
-    c.wickets = (sx <= SH && sy <= SHT) ? 'hitting' : ((sx <= SH + R && sy <= SHT + R) ? 'uc' : 'missing');
-    c.missWhy = sy > SHT + R ? 'over' : (s.stp.x * L > 0 ? 'leg' : 'off');
+    c.wickets = (sx <= SH && sy <= ZT) ? 'hitting' : ((sx <= SH + R && sy <= ZT + R) ? 'uc' : 'missing');
+    c.missWhy = sy > ZT + R ? 'over' : (s.stp.x * L > 0 ? 'leg' : 'off');
     // does the impact matter? outside off with no shot offered still counts
     c.impactCounts = !(c.impSide === 'off' && !c.shot);
 
     const pitchM = (SH + R) - pxl;
     const impM = c.impactCounts ? SH - ax : 1;
-    const wkM = Math.min(SH - sx, SHT - sy);
+    const wkM = Math.min(SH - sx, ZT - sy);
 
     const impactFails = c.impactCounts && c.impact === 'outside';
     const impactUC = c.impactCounts && c.impact === 'uc';
@@ -117,7 +121,7 @@ const LBW = (() => {
       const fails = [];
       if (c.pitch === 'leg') fails.push(-pitchM);
       if (impactFails) fails.push(-impM);
-      if (c.wickets === 'missing') fails.push(sy > SHT + R ? (sy - SHT) : (sx - SH));
+      if (c.wickets === 'missing') fails.push(sy > ZT + R ? (sy - ZT) : (sx - SH));
       c.close = Math.max(...fails);
     }
     c.pitchM = pitchM; c.impM = impM; c.wkM = wkM;
@@ -134,8 +138,8 @@ const LBW = (() => {
     test: { name: 'Test', timeScale: 1.0, lhb: 0.35 },
   };
 
-  const TYPES_EASY = ['out', 'out', 'out', 'miss', 'miss', 'leg', 'leg', 'impact', 'bat'];
-  const TYPES_HARD = ['out', 'out', 'out', 'miss', 'miss', 'leg', 'impact', 'uc', 'uc', 'bat', 'pad'];
+  const TYPES_EASY = ['out', 'out', 'out', 'miss', 'miss', 'leg', 'leg', 'impact', 'bat', 'bat'];
+  const TYPES_HARD = ['out', 'out', 'out', 'miss', 'miss', 'leg', 'impact', 'uc', 'uc', 'bat', 'bat', 'pad', 'padbat'];
 
   // Each over has 3 easy balls, 1 random and 2 hard, in a random order.
   function overPlan() {
@@ -147,8 +151,8 @@ const LBW = (() => {
       for (let i = 0; i < 2; i++) plan.push({ diff: 'hard', type: pick(TYPES_HARD) });
       const n = {}; plan.forEach((b) => { n[b.type] = (n[b.type] || 0) + 1; });
       if (Object.values(n).some((v) => v > 2)) continue;           // keep the over varied
-      if ((n.bat || 0) > 1 || (n.pad || 0) > 1) continue;            // one inside edge / no-shot trap at most
-      const outs = plan.filter((b) => ['out', 'pad', 'uc'].includes(b.type)).length;
+      if ((n.bat || 0) > 1 || (n.pad || 0) > 1 || (n.padbat || 0) > 1) continue;            // one inside edge / no-shot trap at most
+      const outs = plan.filter((b) => ['out', 'pad', 'uc', 'padbat'].includes(b.type)).length;
       if (outs < 1 || outs > 4) continue;                          // something to give, something to turn down
       return shuffle(plan);
     }
@@ -158,7 +162,7 @@ const LBW = (() => {
 
   function matches(cat, c) {
     switch (cat) {
-      case 'out': return c.truth === 'OUT' && c.reason === 'out';
+      case 'out': case 'padbat': return c.truth === 'OUT' && c.reason === 'out';
       case 'pad': return c.truth === 'OUT' && c.reason === 'pad';
       case 'leg': return c.reason === 'pitch' && c.wickets !== 'missing' && !(c.impactCounts && c.impact === 'outside');
       case 'miss': return c.reason === 'wickets' && c.impact === 'inline';
@@ -186,33 +190,41 @@ const LBW = (() => {
     const inside = (mm) => rand(-(SH - mm), SH - mm);
     const lo = 0.045;                                  // a shooter, just off the ground
     const t = { shot: Math.random() < 0.7, edge: false, edgeDx: 0 };
-    const anywhere = () => { t.sx = inside(0.008); t.sy = rand(lo, SHT - 0.008); };
+    const anywhere = () => { t.sx = inside(0.008); t.sy = rand(lo, ZT - 0.008); };
     const sideSign = () => (Math.random() < 0.5 ? 1 : -1);
     switch (type) {
       case 'out':
       case 'bat': {
         if (type === 'bat' || diff === 'easy') {
-          t.sx = inside(0.06); t.sy = rand(lo, SHT - 0.07); t.ix = inside(0.06);
+          t.sx = inside(0.06); t.sy = rand(lo, ZT - 0.07); t.ix = inside(0.06);
         } else {
           anywhere(); t.ix = inside(0.02);
           const f = pick(['side', 'side', 'top', 'top', 'imp', 'pitch']);
-          if (f === 'side') { t.sx = sideSign() * (SH - m); t.sy = rand(lo, SHT - 0.03); }
-          else if (f === 'top') { t.sy = SHT - m; }
+          if (f === 'side') { t.sx = sideSign() * (SH - m); t.sy = rand(lo, ZT - 0.03); }
+          else if (f === 'top') { t.sy = ZT - m; }
           else if (f === 'imp') t.ix = sideSign() * (SH - m);
           else { delete t.ix; t.px = L * (SH + R - m); }
         }
         if (type === 'bat') {
           t.shot = true; t.edge = true;
-          const mag = diff === 'easy' ? rand(0.28, 0.42) : diff === 'hard' ? rand(0.05, 0.13) : rand(0.14, 0.28);
+          // thick edges: big deflection, loud crack, well before the pad.
+          // feathers: barely deflect, faint tick, a few centimetres before the pad.
+          t.nickK = diff === 'easy' ? rand(0.75, 1) : diff === 'hard' ? rand(0, 0.25) : rand(0.35, 0.65);
+          const mag = 0.05 + t.nickK * 0.37;
           t.edgeDx = -L * mag * (Math.random() < 0.5 ? 1 : -0.6);
+          t.edgeGap = 0.07 + t.nickK * 0.3;
         }
         break;
       }
+      case 'padbat':                                   // pad first, then bat: still out
+        t.sx = inside(0.05); t.sy = rand(lo, ZT - 0.06); t.ix = inside(0.05); t.shot = true;
+        t.lateBat = rand(0.02, 0.07); t.nickK = rand(0.3, 0.9);
+        break;
       case 'miss': {
         t.ix = inside(0.02);
         const side = pick(['off', 'leg', 'over', 'over']);
-        if (side === 'over') { t.sy = SHT + R + m; t.sx = rand(-(SH + 0.03), SH + 0.03); }
-        else { t.sx = (side === 'leg' ? L : -L) * (SH + R + m); t.sy = rand(lo, SHT + 0.12); }
+        if (side === 'over') { t.sy = ZT + R + m; t.sx = rand(-(SH + 0.03), SH + 0.03); }
+        else { t.sx = (side === 'leg' ? L : -L) * (SH + R + m); t.sy = rand(lo, ZT + 0.12); }
         break;
       }
       case 'leg':
@@ -229,7 +241,7 @@ const LBW = (() => {
         const u = rand(0.004, R - 0.004);
         anywhere(); t.ix = inside(0.03);
         if (f === 'side') t.sx = sideSign() * (SH + u);
-        else if (f === 'top') t.sy = SHT + u;
+        else if (f === 'top') t.sy = ZT + u;
         else { t.ix = sideSign() * (SH + u); t.shot = true; }
         break;
       }
@@ -272,6 +284,7 @@ const LBW = (() => {
     p.e = vy1 / -vyB;
     if (p.e < (pace ? 0.3 : 0.34) || p.e > (pace ? 0.62 : 0.64)) return null;
     p.shot = t.shot; p.edge = !!t.edge; p.edgeDx = t.edgeDx || 0;
+    p.nickK = t.nickK; p.edgeGap = t.edgeGap; p.lateBat = t.lateBat || 0;
     p.batGap = rand(0.12, 0.2);
     const s = simulate(p);
     if (s.padHit.y < 0.08 || s.padHit.y > 0.6) return null;
@@ -291,7 +304,7 @@ const LBW = (() => {
       if (!r) continue;
       const c = classify(r.s);
       if (!matches(type, c)) continue;
-      if (type !== 'bat' && type !== 'pad' && type !== 'uc') {
+      if (type !== 'bat' && type !== 'pad' && type !== 'uc' && type !== 'padbat') {
         const mg = marginOf(c), b = BANDS[diff];
         if (mg < b[0] || mg > b[1]) continue;
       }
@@ -321,14 +334,15 @@ const LBW = (() => {
 
   function explain(c) {
     const out = [];
-    if (c.reason === 'bat') return 'Inside edge! Bat hit the ball before the pad, so it can never be LBW.';
+    if (c.reason === 'bat') return 'Inside edge! Bat hit the ball before the pad, so it can never be LBW.' + (c.otherwiseOut ? ' Ball tracking shows it would have been out: the nick saved the batter.' : '');
     if (c.reason === 'pitch') return 'Pitched outside leg stump. A ball pitching outside leg can never be LBW, wherever it goes next.';
     if (c.reason === 'impact') return 'Hit the pad outside the line of ' + (c.impSide === 'off' ? 'off stump while playing a shot' : 'leg stump') + '. Not out.';
     if (c.reason === 'wickets') return c.missWhy === 'over' ? 'Bounce took it over the top of the stumps. Not out.' : ('Would have missed ' + c.missWhy + ' stump. Not out.');
     if (c.reason === 'uc') return "Umpire's Call: only clipping" + (c.wickets === 'uc' ? ' the stumps' : ' the line') + '. Too close to overturn, so either decision stands.';
     if (c.reason === 'pad') return 'Hit outside off, but the batter offered no shot, so it still counts. In line enough, hitting the stumps: OUT.';
+    if (c.lateBat) return 'Pad first, then the bat. The bat came too late to save it: pitched in line, hit in line, hitting. OUT.';
     return 'Pitched in line, hit in line, and hitting the stumps. Plumb. OUT.';
   }
 
-  return { G, R, SH, SHT, STUMP_D, POP_D, LEVELS, simulate, pos, classify, generate, generateBall, overPlan, explain, marginOf, rand, pick };
+  return { G, R, SH, SHT, ZT, STUMP_D, POP_D, LEVELS, simulate, pos, classify, generate, generateBall, overPlan, explain, marginOf, rand, pick };
 })();
