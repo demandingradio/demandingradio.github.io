@@ -23,6 +23,8 @@ const LBW = (() => {
   // 140 km/h ball arrives about 10% slower, like the real thing. Times along the pitch
   // come from solving d = v·t − ½·a·t².
   const DRAG_K = 0.0032;
+  // vertical bounce (coefficient of restitution) the pitch allows, per bowler type
+  const BOUNCE = { pace: [0.48, 0.58], spin: [0.5, 0.6] };
   const tFor = (v, a, dist) => { const disc = Math.max(0, v * v - 2 * a * dist); return (v - Math.sqrt(disc)) / a; };
 
   function simulate(p) {
@@ -254,7 +256,7 @@ const LBW = (() => {
     const pace = bowler.type === 'pace';
     const p = { R: bowler.R, L };
     p.speed = pace ? rand(33.5, 40) : rand(20.5, 24.5);
-    const Pd = pace ? rand(12.4, 17.7) : rand(14.2, 17.7);
+    const Pd = pace ? rand(12.4, 18.1) : rand(14.2, 17.7);
     p.swing = pace ? rand(-2.2, 2.2) : rand(-0.6, 0.6);
     p.retain = pace ? 0.93 : 0.9;
     p.front = !pace || Pd > 15.6 || Math.random() < 0.25;
@@ -282,7 +284,9 @@ const LBW = (() => {
     const vy0 = (R - p.R.y + 0.5 * G * T * T) / T, vyB = vy0 - G * T;
     const vy1 = (t.sy - R + 0.5 * G * tauS * tauS) / tauS;
     p.e = vy1 / -vyB;
-    if (p.e < (pace ? 0.3 : 0.34) || p.e > (pace ? 0.62 : 0.64)) return null;
+    // a good Test pitch: true, consistent bounce (no shooters, no balls that die after pitching)
+    const eB = pace ? BOUNCE.pace : BOUNCE.spin;
+    if (p.e < eB[0] || p.e > eB[1]) return null;
     p.shot = t.shot; p.edge = !!t.edge; p.edgeDx = t.edgeDx || 0;
     p.nickK = t.nickK; p.edgeGap = t.edgeGap; p.lateBat = t.lateBat || 0;
     p.batGap = rand(0.12, 0.2);
