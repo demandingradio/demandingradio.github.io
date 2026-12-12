@@ -100,7 +100,9 @@ const LBW = (() => {
     const p = s.p, L = p.L;
     const c = { bat: !!p.edge, shot: !!p.shot, lateBat: !!p.lateBat };
     const pxl = p.P.x * L;
-    c.pitch = pxl > SH + R ? 'leg' : (pxl < -(SH + R) ? 'off' : 'inline');
+    // ICC DRS protocol: pitching is judged by the CENTRE of the ball against the line of the
+    // outside edges of the stumps (no umpire's call for pitching)
+    c.pitch = pxl > SH ? 'leg' : (pxl < -SH ? 'off' : 'inline');
     const ax = Math.abs(s.imp.x);
     c.impSide = s.imp.x * L > 0 ? 'leg' : 'off';
     c.impact = ax <= SH ? 'inline' : (ax <= SH + R ? 'uc' : 'outside');
@@ -110,7 +112,7 @@ const LBW = (() => {
     // does the impact matter? outside off with no shot offered still counts
     c.impactCounts = !(c.impSide === 'off' && !c.shot);
 
-    const pitchM = (SH + R) - pxl;
+    const pitchM = SH - pxl;
     const impM = c.impactCounts ? SH - ax : 1;
     const wkM = Math.min(SH - sx, ZT - sy);
 
@@ -216,7 +218,7 @@ const LBW = (() => {
           if (f === 'side') { t.sx = sideSign() * (SH - m); t.sy = rand(lo, ZT - 0.03); }
           else if (f === 'top') { t.sy = ZT - m; }
           else if (f === 'imp') t.ix = sideSign() * (SH - m);
-          else { delete t.ix; t.px = L * (SH + R - m); }
+          else { delete t.ix; t.px = L * (SH - m); }
         }
         if (type === 'bat') {
           t.shot = true; t.edge = true;
@@ -241,7 +243,7 @@ const LBW = (() => {
         break;
       }
       case 'leg':
-        anywhere(); t.px = L * (SH + R + m);
+        anywhere(); t.px = L * (SH + m);
         break;
       case 'impact':
         anywhere(); t.shot = true; t.ix = sideSign() * (SH + R + m);
