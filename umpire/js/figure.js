@@ -1,6 +1,6 @@
 // Umpire's Call — articulated players posed by joint positions.
-// Rounded, tapered limbs with joint spheres, a shaped torso, faces, caps/helmets with grilles,
-// proper pads, gloves, spiked boots and a shaped bat.
+// Drawn in a soft cel-shaded style with ink outlines: one sculpted body (shirt into trousers),
+// tapered limbs that flow into rounded joints, mitten hands, simple faceless heads.
 'use strict';
 
 const Figure = (() => {
@@ -9,25 +9,43 @@ const Figure = (() => {
   const tmpM = new THREE.Matrix4();
 
   // ---------- shared geometry ----------
-  const limbG = new THREE.CylinderGeometry(0.8, 1, 1, 16, 1);         // top (b end) narrower
+  const limbG = new THREE.CylinderGeometry(0.8, 1, 1, 18, 1);         // top (b end) narrower
   const cylG = new THREE.CylinderGeometry(1, 1, 1, 14, 1);
   const sphG = new THREE.SphereGeometry(1, 20, 14);
   const halfG = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
   const boxG = new THREE.BoxGeometry(1, 1, 1);
   const torsoG = (() => {
-    const pts = [[0.78, 0], [0.82, 0.12], [0.9, 0.35], [1.0, 0.62], [1.03, 0.8], [0.92, 0.93], [0.55, 1.0], [0.3, 1.02]]
+    // one body from the crotch to the collar: hips, a little waist, chest, rounded shoulders
+    const pts = [[0.0, 0], [0.55, 0.01], [0.84, 0.06], [0.95, 0.16], [0.92, 0.27], [0.86, 0.38], [0.9, 0.5], [0.98, 0.66], [1.02, 0.8], [0.94, 0.91], [0.66, 0.98], [0.34, 1.0], [0.0, 1.0]]
       .map(([r, y]) => new THREE.Vector2(r, y - 0.5));
-    return new THREE.LatheGeometry(pts, 24);
+    const g = new THREE.LatheGeometry(pts, 28);
+    g.computeVertexNormals();
+    return g;
   })();
   const peakG = new THREE.CylinderGeometry(1, 1, 1, 20, 1, false, -Math.PI * 0.42, Math.PI * 0.84);
   const brimG = new THREE.CylinderGeometry(1, 1, 1, 24, 1);
   const torusG = new THREE.TorusGeometry(1, 0.06, 6, 18, Math.PI * 0.9);
 
   const mats = {};
-  const mat = (c, rough = 0.78, extra) => {
-    const k = c + '|' + rough + (extra ? JSON.stringify(extra) : '');
-    return mats[k] || (mats[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: rough, metalness: 0 }, extra || {})));
+  const mat = (c, rough, extra) => {
+    const map = extra && extra.map;
+    const k = c + '|' + (map ? map.uuid : '');
+    return mats[k] || (mats[k] = new THREE.MeshToonMaterial({ color: map ? 0xffffff : c, map: map || null, gradientMap: RAMP }));
   };
+  // shirt above the waist, trousers below, with a soft belt shadow between
+  const kitTexCache = {};
+  function kitTex(shirt, pants) {
+    const k = shirt + '|' + pants;
+    if (kitTexCache[k]) return kitTexCache[k];
+    const c = document.createElement('canvas'); c.width = 8; c.height = 128;
+    const g = c.getContext('2d');
+    const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+    g.fillStyle = hex(pants); g.fillRect(0, 0, 8, 128);
+    g.fillStyle = hex(shirt); g.fillRect(0, 0, 8, 128 - 50);
+    g.fillStyle = 'rgba(60,45,30,0.28)'; g.fillRect(0, 128 - 52, 8, 5);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return (kitTexCache[k] = t);
+  }
 
   // pads: vertical bolsters + straps
   const padTex = (() => {
@@ -53,6 +71,51 @@ const Figure = (() => {
     g.fillStyle = '#c8102e'; g.fillRect(8, 200, 48, 18);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.flipY = false; return t;  // blade +Y points to the toe
   })();
+
+  // ---------- art direction: soft cel-shading + ink outlines ----------
+  // Every player is lit with the same three-tone ramp and carries a thin warm-ink outline, so
+  // each one reads as a single drawn figure rather than a pile of shiny parts.
+  const RAMP = (() => {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 1;
+    const g = c.getContext('2d');
+    ['#565656', '#8c8c8c', '#cdcdcd', '#ffffff'].forEach((col, i) => { g.fillStyle = col; g.fillRect(i, 0, 1, 1); });
+    const t = new THREE.CanvasTexture(c);
+    t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    return t;
+  })();
+  const OUTLINE = { res: new THREE.Vector2(1280, 720) };
+  const inkMat = new THREE.ShaderMaterial({
+    uniforms: { res: { value: OUTLINE.res }, px: { value: 1.7 }, ink: { value: new THREE.Color(0x2b2019).convertSRGBToLinear() } },
+    vertexShader: `
+      uniform vec2 res; uniform float px;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normal);
+        vec4 clip = projectionMatrix * mv;
+        vec2 dir = (projectionMatrix * vec4(n, 0.0)).xy;
+        float l = length(dir); dir = l > 1e-5 ? dir / l : vec2(0.0);
+        float w = px * mix(1.0, 0.5, smoothstep(6.0, 60.0, -mv.z));
+        clip.xy += dir * w * 2.0 / res * clip.w;
+        gl_Position = clip;
+      }`,
+    fragmentShader: `uniform vec3 ink; void main() { gl_FragColor = vec4(ink, 1.0); }`,
+    side: THREE.BackSide,
+  });
+  inkMat.userData.lin = true;
+  // boxes have split normals at the corners; give their outline a rounded set so it stays closed
+  const smoothCache = new Map();
+  function smoothGeo(geo) {
+    if (!geo.parameters || geo.type !== 'BoxGeometry') return geo;
+    if (smoothCache.has(geo)) return smoothCache.get(geo);
+    const g2 = geo.clone(); const p = g2.attributes.position, n = g2.attributes.normal;
+    for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+    smoothCache.set(geo, g2); return g2;
+  }
+  function addInk(mesh) {
+    const o = new THREE.Mesh(smoothGeo(mesh.geometry), inkMat);
+    o.userData.outline = true; o.castShadow = false; o.receiveShadow = false;
+    mesh.add(o); return o;
+  }
 
   const SKINS = [0xe0b394, 0xc68e6a, 0x8d5a3c, 0xf0c8a8, 0x6b4430, 0xd9a47c, 0xb57a52];
   const HAIR = [0x1b1410, 0x3a2616, 0x5a3a20, 0x111111, 0x8a6a3a];
@@ -94,38 +157,39 @@ const Figure = (() => {
     constructor(opts = {}) {
       this.o = opts;
       this.group = new THREE.Group();
-      const shirt = mat(opts.kit || 0xf4f0e4, 0.85);
-      const pants = mat(opts.trousers || 0xebe5d2, 0.85);
+      const shirt = mat(opts.kit || 0xeee6d4, 0.85);
+      const pants = mat(opts.trousers || 0xe6dec9, 0.85);
       const skin = mat(opts.skin || LBW.pick(SKINS), 0.6);
       const hair = mat(LBW.pick(HAIR), 0.9);
       const shoe = mat(opts.shoe || 0xf8f8f8, 0.5);
       const sole = mat(0x222222, 0.6);
       const glove = mat(opts.gloveColor || 0xf6f6f6, 0.6);
-      const add = (geo, m, shadow = true) => { const x = new THREE.Mesh(geo, m); x.castShadow = shadow; x.receiveShadow = true; this.group.add(x); return x; };
+      const add = (geo, m, shadow = true, ink = true) => { const x = new THREE.Mesh(geo, m); x.castShadow = shadow; x.receiveShadow = false; this.group.add(x); if (ink) addInk(x); return x; };
       const sleeve = opts.longSleeve ? shirt : skin;
-      const padM = opts.pads ? new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.7 }) : null;
+      const padM = opts.pads ? mat(0xffffff, 0, { map: padTex }) : null;
+      const body = mat(0xffffff, 0, { map: kitTex(opts.kit || 0xeee6d4, opts.trousers || 0xe6dec9) });
       this.m = {
-        torso: add(torsoG, shirt), hips: add(sphG, pants), collar: add(cylG, shirt),
-        neck: add(cylG, skin), head: add(sphG, skin), nose: add(sphG, skin, false), earL: add(sphG, skin, false), earR: add(sphG, skin, false),
+        torso: add(torsoG, body), collar: add(cylG, shirt, true, false),
+        neck: add(cylG, skin, true, false), head: add(sphG, skin),
         lSh: add(sphG, shirt), rSh: add(sphG, shirt), lUA: add(limbG, shirt), rUA: add(limbG, shirt),
         lElb: add(sphG, sleeve), rElb: add(sphG, sleeve), lFA: add(limbG, sleeve), rFA: add(limbG, sleeve),
-        lH: add(opts.gloves ? boxG : sphG, opts.gloves ? glove : skin), rH: add(opts.gloves ? boxG : sphG, opts.gloves ? glove : skin),
-        lHip: add(sphG, pants), rHip: add(sphG, pants),
+        lH: add(sphG, opts.gloves ? glove : skin), rH: add(sphG, opts.gloves ? glove : skin),
+        lHip: add(sphG, pants, true, false), rHip: add(sphG, pants, true, false),
         lT: add(limbG, pants), rT: add(limbG, pants), lKn: add(sphG, pants), rKn: add(sphG, pants),
         lS: add(limbG, pants), rS: add(limbG, pants),
-        lF: add(sphG, shoe), rF: add(sphG, shoe), lSole: add(boxG, sole, false), rSole: add(boxG, sole, false),
+        lF: add(sphG, shoe), rF: add(sphG, shoe), lSole: add(boxG, sole, false, false), rSole: add(boxG, sole, false, false),
       };
       if (opts.pads) {
-        this.m.lPad = add(boxG, padM); this.m.rPad = add(boxG, padM);
-        this.m.lRoll = add(sphG, padM); this.m.rRoll = add(sphG, padM);
+        this.m.lPad = add(cylG, padM); this.m.rPad = add(cylG, padM);
+        this.m.lRoll = add(sphG, padM, true, false); this.m.rRoll = add(sphG, padM, true, false);
       }
       if (opts.helmet) {
         const hm = mat(opts.helmet, 0.35);
         this.m.helm = add(halfG, hm);
         this.m.peak = add(peakG, hm);
         this.m.guard = add(halfG, hm);
-        const gm = mat(0x9aa0a8, 0.3, { metalness: 0.6 });
-        this.m.grille = [add(torusG, gm, false), add(torusG, gm, false), add(cylG, gm, false)];
+        const gm = mat(0x9aa0a8);
+        this.m.grille = [add(torusG, gm, false, false), add(torusG, gm, false, false), add(cylG, gm, false, false)];
       } else if (opts.hat) {
         this.m.helm = add(halfG, mat(opts.hat, 0.9));
         this.m.brim = add(brimG, mat(opts.hat, 0.9));
@@ -136,9 +200,10 @@ const Figure = (() => {
         this.m.helm = add(halfG, hair);
       }
       if (opts.bat) {
-        this.m.handle = add(cylG, mat(0x8c1020, 0.7));
-        this.m.blade = add(boxG, [mat(0xd6bf8a, 0.7), mat(0xd6bf8a, 0.7), mat(0xd6bf8a, 0.7), mat(0xd6bf8a, 0.7), new THREE.MeshStandardMaterial({ map: batTex, roughness: 0.6 }), mat(0xcbb27a, 0.7)]);
-        this.m.spine = add(boxG, mat(0xcfb682, 0.7));
+        this.m.handle = add(cylG, mat(0x8c1020));
+        const wood = mat(0xd6bf8a);
+        this.m.blade = add(boxG, [wood, wood, wood, wood, mat(0xffffff, 0, { map: batTex }), mat(0xcbb27a)]);
+        this.m.spine = add(boxG, mat(0xcfb682), true, false);
       }
       this.j = {};
     }
@@ -153,23 +218,16 @@ const Figure = (() => {
       let side = j.rSh.clone().sub(j.lSh);
       if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
       const tFace = new THREE.Vector3().crossVectors(side, up).normalize();   // chest direction
-      const mid = j.pelvis.clone().lerp(j.neck, 0.5).add(V(0, 0.02, 0));
-      m.torso.position.copy(mid);
+      const bot = j.pelvis.clone().addScaledVector(up, -0.15), topP = j.neck.clone().addScaledVector(up, 0.035);
+      m.torso.position.copy(bot).lerp(topP, 0.5);
       orient(m.torso, up, tFace);
-      m.torso.scale.set(0.185, tLen * 1.08, 0.12);   // wide across the shoulders, shallow front-to-back
-      m.hips.position.copy(j.pelvis).add(V(0, -0.02, 0));
-      m.hips.quaternion.copy(m.torso.quaternion);
-      m.hips.scale.set(0.175, 0.12, 0.125);
+      m.torso.scale.set(0.182, bot.distanceTo(topP), 0.122);   // wide across the shoulders, shallow front-to-back
       segment(m.collar, j.neck.clone().addScaledVector(up, -0.03), j.neck.clone().addScaledVector(up, 0.03), 0.065);
       segment(m.neck, j.neck, j.head.clone().addScaledVector(up, -0.06), 0.048);
       // ---- head ----
       const look = (j.look || tFace).clone(); look.y = 0; if (look.lengthSq() < 1e-6) look.copy(tFace); look.normalize();
       m.head.position.copy(j.head); m.head.scale.set(0.092, 0.112, 0.1);
       orient(m.head, UP, look);
-      m.nose.position.copy(j.head).addScaledVector(look, 0.098).add(V(0, -0.01, 0)); m.nose.scale.set(0.017, 0.024, 0.02);
-      const ear = new THREE.Vector3().crossVectors(UP, look).normalize();
-      m.earL.position.copy(j.head).addScaledVector(ear, 0.092); m.earL.scale.set(0.012, 0.026, 0.02);
-      m.earR.position.copy(j.head).addScaledVector(ear, -0.092); m.earR.scale.set(0.012, 0.026, 0.02);
       // headwear
       if (m.helm) {
         m.helm.position.copy(j.head).add(V(0, 0.012, 0)).addScaledVector(look, -0.008);
@@ -205,7 +263,7 @@ const Figure = (() => {
       // ---- arms ----
       for (const s of ['l', 'r']) {
         const sh = j[s + 'Sh'], el = j[s + 'El'], ha = j[s + 'Ha'];
-        m[s + 'Sh'].position.copy(sh); m[s + 'Sh'].scale.setScalar(0.062);
+        m[s + 'Sh'].position.copy(sh); m[s + 'Sh'].scale.setScalar(0.06);
         segment(m[s + 'UA'], sh, el, 0.058);
         m[s + 'Elb'].position.copy(el); m[s + 'Elb'].scale.setScalar(0.046);
         segment(m[s + 'FA'], el, ha, 0.047);
@@ -213,32 +271,32 @@ const Figure = (() => {
         h.position.copy(ha);
         if (o.gloves) {
           const big = o.keeper ? 1.3 : 1;
-          segment(h, el.clone().lerp(ha, 0.88), ha.clone().addScaledVector(ha.clone().sub(el).normalize(), 0.08), 1);
-          h.scale.set(0.075 * big, 0.13 * big, 0.06 * big);
-        } else h.scale.set(0.04, 0.05, 0.035);
+          segment(h, el.clone().lerp(ha, 0.9), ha.clone().addScaledVector(ha.clone().sub(el).normalize(), 0.07), 1);
+          h.scale.set(0.05 * big, 0.075 * big, 0.04 * big);
+        } else { segment(h, el.clone().lerp(ha, 0.93), ha.clone().addScaledVector(ha.clone().sub(el).normalize(), 0.05), 1); h.scale.set(0.035, 0.055, 0.028); }
       }
       // ---- legs ----
       for (const s of ['l', 'r']) {
         const hip = j[s + 'Hip'], kn = j[s + 'Kn'], an = j[s + 'An'];
-        m[s + 'Hip'].position.copy(hip); m[s + 'Hip'].scale.setScalar(0.085);
-        segment(m[s + 'T'], hip, kn, 0.082);
+        m[s + 'Hip'].position.copy(hip); m[s + 'Hip'].scale.setScalar(0.07);
+        segment(m[s + 'T'], hip, kn, 0.077);
         m[s + 'Kn'].position.copy(kn); m[s + 'Kn'].scale.setScalar(0.062);
         segment(m[s + 'S'], kn, an, 0.062);
         const ff = (j[s + 'Foot'] || fwd).clone(); ff.y = 0; if (ff.lengthSq() < 1e-6) ff.set(0, 0, -1); ff.normalize();
         const foot = m[s + 'F'];
         foot.position.copy(an).addScaledVector(ff, 0.06); foot.position.y = Math.max(0.045, an.y - 0.02);
-        foot.scale.set(0.05, 0.045, 0.135);
+        foot.scale.set(0.052, 0.046, 0.13);
         foot.quaternion.setFromUnitVectors(V(0, 0, 1), ff);
         const so = m[s + 'Sole'];
         so.position.copy(foot.position); so.position.y = Math.max(0.008, foot.position.y - 0.035);
-        so.scale.set(0.085, 0.016, 0.27); so.quaternion.copy(foot.quaternion);
+        so.scale.set(0.08, 0.014, 0.23); so.quaternion.copy(foot.quaternion);
         if (o.pads) {
           // pad faces the way the foot points (towards the bowler for a batter's front pad)
           const along = kn.clone().sub(an); const len = along.length(); along.normalize();
           const pad = m[s + 'Pad'];
           const face = ff.clone();
           pad.position.copy(an).addScaledVector(along, len * 0.5 + 0.02).addScaledVector(face, 0.02);
-          pad.scale.set(0.155, len + 0.16, 0.1);
+          pad.scale.set(0.08, len + 0.16, 0.055);
           orient(pad, along, face);
           const roll = m[s + 'Roll'];
           roll.position.copy(kn).addScaledVector(face, 0.06).addScaledVector(along, 0.03);
@@ -290,5 +348,5 @@ const Figure = (() => {
     return { pelvis: pel, neck, head, lSh, rSh, lHip, rHip, lAn, rAn, lKn, rKn, lHa, rHa, lEl, rEl, fwd, look: o.look ? L(...o.look) : fwd };
   }
 
-  return { Rig, ik, localPose, V, mat, SKINS };
+  return { Rig, ik, localPose, V, mat, SKINS, OUTLINE, addInk, RAMP };
 })();

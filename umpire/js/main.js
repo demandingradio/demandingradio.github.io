@@ -18,7 +18,7 @@
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 0.95;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 1500);
   World.build(scene);
@@ -33,6 +33,7 @@
   function resize() {
     const W = window.innerWidth, H = window.innerHeight;
     renderer.setSize(W, H, false);
+    Figure.OUTLINE.res.set(W, H);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
   }
@@ -808,7 +809,7 @@
     poseBatter(B.tImp, B);
     r.batGhost = batter.group.clone(true);
     r.batGhost.visible = true;
-    r.batGhost.traverse((o) => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; } });
+    r.batGhost.traverse((o) => { if (o.userData.outline) o.visible = false; else if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; } });
     reviewG.add(r.batGhost);
     linearise(reviewG);
 
@@ -1205,6 +1206,7 @@
     const vshift = rv && W <= 700 && H > W ? H * 0.22 : 0;   // phones: lift the picture above the panel
     if (shift || vshift) camera.setViewOffset(W, H, shift, vshift, W, H); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
+    if (window.__cam) { camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.fov = window.__cam.fov || 30; camera.updateProjectionMatrix(); }   // debug: inspect the scene
     renderer.render(scene, camera);
   }
   function frame(now) { tick(now); requestAnimationFrame(frame); }
