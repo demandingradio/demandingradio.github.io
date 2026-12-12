@@ -569,10 +569,8 @@
     G.state = 'intro';
     G.introT = 0;
     $('bcNum').textContent = G.ballNo + 1;
-    const bw = G.B.bowler, st = bw.stock;
-    const stockTxt = !st ? '' : bw.type === 'pace' ? (bw.pace === 'fast' ? '140–155 km/h · ' : '125–139 km/h · ') + (st.swing === 'away' ? 'mostly outswing' : 'mostly inswing') + (st.swingMag > 1.4 ? ', big swing' : '')
-      : (st.turn > 1.4 ? 'big turner' : st.turn > 1.1 ? 'turns it steadily' : 'turns it a little');
-    $('bcSub').textContent = [stockTxt, ...G.B.desc.split(' · ').slice(1)].filter(Boolean).join(' · ');
+    const bw = G.B.bowler;
+    $('bcSub').textContent = G.B.desc.split(' · ').slice(1).join(' · ');
     $('bcType').textContent = bw.type === 'pace' ? (bw.pace === 'fast' ? 'FAST BOWLER' : 'FAST-MEDIUM BOWLER') : (bw.spin === 'off' ? 'OFF-SPINNER' : 'LEG-SPINNER');
     $('bcType').className = 'btype ' + bw.type;
     $('bcIcon').textContent = bw.type === 'pace' ? '⚡' : '🌀';
@@ -594,10 +592,23 @@
     if (v && G.B) shortLegHelmet.group.visible = !!G.B.shortLeg;
   }
 
+  // Speed bonus: a correct call is worth 100, plus up to 100 more for deciding quickly.
+  // Full bonus inside half a second, draining to nothing at five seconds. Wrong calls get nothing.
+  const BONUS_MAX = 100, BONUS_GRACE = 0.5, BONUS_END = 5;
+  const speedBonus = (secs) => Math.round(BONUS_MAX * Math.min(1, Math.max(0, (BONUS_END - secs) / (BONUS_END - BONUS_GRACE))));
+  function renderBonus() {
+    const b = speedBonus((performance.now() - G.decideStart) / 1000);
+    const f = b / BONUS_MAX;
+    $('spdFill').style.width = (f * 100).toFixed(1) + '%';
+    $('spdFill').style.background = f > 0.6 ? '#3ddc84' : f > 0.25 ? '#ffd400' : '#ff5a4e';
+    $('spdTxt').textContent = b > 0 ? 'SPEED BONUS +' + b : 'NO SPEED BONUS';
+  }
+
   function goDecide() {
     G.state = 'decide';
     G.decideStart = performance.now();
     show('decide', true);
+    renderBonus();
     renderTop();
   }
 
@@ -606,9 +617,10 @@
     const secs = (performance.now() - G.decideStart) / 1000;
     const c = G.B.d.c;
     const correct = c.truth === 'UC' ? true : c.truth === call;
-    const pts = correct ? 100 + Math.max(0, Math.round(50 - secs * 12)) : 0;
+    const bonus = correct ? speedBonus(secs) : 0;
+    const pts = correct ? 100 + bonus : 0;
     G.score += pts;
-    G.results[G.ballNo] = { B: G.B, diff: G.B.d.diff, call, truth: c.truth, correct, pts, secs, c, desc: G.B.desc, kph: G.B.kph, ballName: G.B.ballName };
+    G.results[G.ballNo] = { B: G.B, diff: G.B.d.diff, call, truth: c.truth, correct, pts, bonus, secs, c, desc: G.B.desc, kph: G.B.kph, ballName: G.B.ballName };
     show('decide', false);
     flashSignal(call);
     G.state = 'signal';
@@ -766,8 +778,22 @@
     for (let i = 0; i <= 30; i++) { const q = s.post(lerp(tau0, tau1, i / 30)); projPts.push(w(q.x, q.y, q.d)); }
     r.proj = tube(projPts, COL.proj, 0.6);
     r.projPts = projPts;
-
+    // On a rewatch, also draw the same ball with no swing and no seam or spin: same release,
+    // same pace and bounce, but dead straight out of the hand, so you can see how far it moved.
     const disc = (rad, col) => new THREE.Mesh(new THREE.CircleGeometry(rad, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
+    if (G.rewatch != null) {
+      const strPts = [], x0 = p.R.x;
+      for (let i = 0; i <= 40; i++) { const t = (s.T * i) / 40, q = LBW.pos(s, t); strPts.push(w(x0 + s.vx0 * t, q.y, q.d)); }
+      const pbx = x0 + s.vx0 * s.T, tauEnd = s.tStumps - s.T;
+      for (let i = 1; i <= 40; i++) { const tau = (tauEnd * i) / 40, q = s.post(tau); strPts.push(w(pbx + s.vx0 * tau, q.y, q.d)); }
+      r.straight = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(strPts), 160, LBW.R * 0.75, 8, false),
+        new THREE.MeshBasicMaterial({ color: 0xffd400, transparent: true, opacity: 0.9, depthWrite: false }));
+      reviewG.add(r.straight);
+      const sp = disc(LBW.R * 1.2, 0xffd400); sp.material.opacity = 0.85;
+      sp.rotation.x = -Math.PI / 2; sp.position.copy(w(pbx, 0.013, p.P.d)); reviewG.add(sp);
+      $('rvBall').textContent = cap(G.B.ballName) + ' · ' + G.B.kph + ' km/h · yellow line = same ball with no swing or spin';
+    }
+
     r.pm = disc(LBW.R * 1.5, c.pitch === 'leg' ? COL.bad : COL.good);
     r.pm.rotation.x = -Math.PI / 2; r.pm.position.copy(w(p.P.x, 0.014, p.P.d)); reviewG.add(r.pm);
     const impCol = !c.impactCounts ? COL.good : c.impact === 'inline' ? COL.good : c.impact === 'uc' ? COL.uc : COL.bad;
@@ -890,7 +916,7 @@
       <div class="vline">You gave <b>${R.call}</b> · The review says <b>${truthTxt}</b></div>
       <div class="vwhy">${LBW.explain(c)}</div>
       <div class="vdiff ${R.diff}">${DIFF_TXT[R.diff] || ''}</div>
-      <div class="vpts">${R.correct ? '+' + R.pts + ' pts' + (R.pts > 100 ? ' (incl. quick-decision bonus)' : '') : 'No points'}</div>`;
+      <div class="vpts">${R.correct ? '+100 correct' + (R.bonus > 0 ? ' · +' + R.bonus + ' speed bonus' : ' · no speed bonus') + ' <span class="vsecs">(' + R.secs.toFixed(1) + ' s)</span>' : 'No points · the speed bonus only counts on a correct call'}</div>`;
     show('rvNext', true);
     $('rvNext').textContent = G.rewatch != null ? 'Back to the over ▶' : G.ballNo >= 5 ? 'See the over ▶' : 'Next ball ▶';
     R.correct ? Sfx.good() : Sfx.bad();
@@ -1048,7 +1074,8 @@
     const { best, isBest } = G.summarised;
     $('smTitle').textContent = title;
     $('smBlurb').textContent = blurb;
-    $('smScore').innerHTML = `${right}/6 correct · <b>${G.score}</b> pts ${isBest ? '<em>NEW BEST</em>' : `<small>best ${best}</small>`}`;
+    const totBonus = G.results.reduce((a, x) => a + (x.bonus || 0), 0);
+    $('smScore').innerHTML = `${right}/6 correct · <b>${G.score}</b> pts <small>(+${totBonus} speed bonus)</small> ${isBest ? '<em>NEW BEST</em>' : `<small>best ${best}</small>`}`;
     $('smRows').innerHTML = G.results.map((r, i) => {
       const truth = r.truth === 'UC' ? "Umpire's call" : r.truth;
       return `<tr class="${r.correct ? 'ok' : 'no'}" data-i="${i}" title="Watch this ball and its review again"><td>${i + 1}</td><td>${r.desc.split(' · ')[0].replace('Right-arm ', '')} · ${r.ballName || ''}, ${r.kph} km/h</td><td><span class="dtag ${r.diff}">${(DIFF_TXT[r.diff] || '').split(' ')[0]}</span></td><td>${r.call}</td><td>${truth}</td><td>${r.correct ? '✔' : '✘'}</td><td class="watch">▶ Watch</td></tr>`;
@@ -1125,6 +1152,7 @@
         if (G.introT > 2.0) { $('ballCard').classList.add('fade'); }
         if (G.introT > 2.4) { show('ballCard', false); G.state = 'live'; }
       } else if (G.state === 'live' || G.state === 'decide' || G.state === 'signal' || G.state === 'rewatch') {
+        if (G.state === 'decide') renderBonus();
         const prev = G.t;
         let nt = Math.min(G.t + dt * LV().timeScale, G.B.tImp + 4);
         const tb = G.B.tRel + G.B.d.s.T;

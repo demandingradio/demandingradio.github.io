@@ -57,6 +57,10 @@
   #decide { position: fixed; left: 0; right: 0; bottom: 28px; z-index: 14; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   #decide .q { font-size: 18px; font-weight: 600; text-shadow: 0 2px 6px #000; }
   #decide .row { display: flex; gap: 16px; }
+  .spd { position: relative; width: 300px; max-width: 80vw; height: 22px; border-radius: 11px; background: rgba(8,14,26,.75); overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  #spdFill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 11px; }
+  #spdTxt { position: relative; display: block; text-align: center; line-height: 22px; font-family: "Barlow Condensed"; font-weight: 800; font-size: 15px; letter-spacing: .08em; color: #fff; text-shadow: 0 1px 3px #000; }
+  .vsecs { color: #fff; opacity: .6; font-weight: 500; }
   .dbtn { min-width: 170px; padding: 14px 22px; border-radius: 14px; border: 0; font-family: "Barlow Condensed"; font-weight: 800; font-size: 34px; color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.4); transition: transform .08s; }
   .dbtn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
   .dbtn small { display: block; font-family: Barlow; font-weight: 500; font-size: 12px; opacity: .8; }
@@ -168,6 +172,7 @@
 
 <div id="decide" hidden>
   <div class="q">Your decision, umpire.</div>
+  <div class="spd"><div id="spdFill"></div><span id="spdTxt">SPEED BONUS +100</span></div>
   <div class="row">
     <button class="dbtn" id="btnOut">☝ OUT<small>O / ↑</small></button>
     <button class="dbtn" id="btnNot">NOT OUT<small>N / ↓</small></button>
@@ -202,7 +207,7 @@
       <div><b>3. Wickets.</b> Would it have gone on to hit the stumps? Watch for bounce over the top.</div>
       <div><b>4. Bat first?</b> Listen for the tick. An inside edge onto the pad is never out.</div>
     </div>
-    <div class="keys">Decide: <kbd>O</kbd> out, <kbd>N</kbd> not out · Review: <kbd>R</kbd> replay Hawk-Eye, drag to move the camera · <kbd>V</kbd> focus/wide view · <kbd>M</kbd> mute · Fast correct calls earn bonus points. Sound on helps.</div>
+    <div class="keys">Decide: <kbd>O</kbd> out, <kbd>N</kbd> not out · Review: <kbd>R</kbd> replay Hawk-Eye, drag to move the camera · <kbd>V</kbd> focus/wide view · <kbd>M</kbd> mute · Correct calls score 100, plus a speed bonus of up to 100 that drains away over five seconds. Sound on helps.</div>
   </div>
 </div>
 
@@ -219,10 +224,10 @@
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="js/delivery.js?v=28"></script>
-<script src="js/audio.js?v=28"></script>
-<script src="js/figure.js?v=28"></script>
-<script src="js/world.js?v=28"></script>
-<script src="js/main.js?v=28"></script>
+<script src="js/delivery.js?v=31"></script>
+<script src="js/audio.js?v=31"></script>
+<script src="js/figure.js?v=31"></script>
+<script src="js/world.js?v=31"></script>
+<script src="js/main.js?v=31"></script>
 </body>
 </html>
