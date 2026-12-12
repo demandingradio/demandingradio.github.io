@@ -28,6 +28,19 @@ The game is **fully playable and live** at `mondayjeffrey.com/war-game/`. Everyt
 
 ---
 
+## Match length rework (2026-12-08)
+
+Games now run about 10-30 minutes and always end. This replaces the older notes
+above and below where they disagree (distances, AI tick rates, Violet's cap).
+
+- 30:00 war clock; most hexes wins if capitals are still standing
+- Capital walls: crowned hexes untakeable until 10:00 / 12:00 / 15:00 (Quick / Standard / Long)
+- One random AI marches on you, the other two fight each other first
+- Tuning knobs at the top of the script: `WALLS_FALL_MS`, `AI_ROOM`, `ASSAULT_*`, `AI_PERSONALITIES`
+- `war-game-manual.pdf` was NOT updated (the game doesn't link to it)
+
+---
+
 ## The three files you care about
 
 | File | What it is |
