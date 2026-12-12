@@ -580,6 +580,8 @@
     poseAll(0);
   }
 
+  const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.16, depthWrite: false });
+
   function setPlayersVisible(v) {
     [batter, keeper, shortLegHelmet, nonStriker, bowler, sqUmp, ...fielders].forEach((f) => { f.group.visible = v; });
     if (v && G.B) shortLegHelmet.group.visible = !!G.B.shortLeg;
@@ -767,9 +769,12 @@
     r.ghost.position.copy(w(s.stp.x, s.stp.y, LBW.STUMP_D - 0.04)); reviewG.add(r.ghost);
     r.box = new THREE.Mesh(new THREE.PlaneGeometry(LBW.SH * 2, LBW.ZT), new THREE.MeshBasicMaterial({ color: wkCol, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
     r.box.position.copy(w(0, LBW.ZT / 2, LBW.STUMP_D - 0.03)); reviewG.add(r.box);
-    // a pad-shaped ghost so you can see where the ball struck
-    r.padGhost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
-    r.padGhost.position.copy(w(s.padHit.x, 0.32, s.padHit.d + 0.09)); reviewG.add(r.padGhost);
+    // a see-through ghost of the batter, frozen at the moment the ball struck, for context
+    poseBatter(B.tImp, B);
+    r.batGhost = batter.group.clone(true);
+    r.batGhost.visible = true;
+    r.batGhost.traverse((o) => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; } });
+    reviewG.add(r.batGhost);
     linearise(reviewG);
 
     r.liveCount = r.live.geometry.index.count;
