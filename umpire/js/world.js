@@ -15,7 +15,8 @@ const World = (() => {
     return t;
   }
   // the ground shares the players' cel ramp, so sun and shadow fall in the same painted steps
-  const toon = (o) => new THREE.MeshToonMaterial(Object.assign({ gradientMap: Figure.RAMP }, o));
+  // (textured surfaces use the standard material: textured toon/lambert surfaces failed to draw on some graphics cards)
+  const toon = (o) => o.map ? new THREE.MeshStandardMaterial(Object.assign({ roughness: 1, metalness: 0 }, o)) : new THREE.MeshToonMaterial(Object.assign({ gradientMap: Figure.RAMP }, o));
   const noise = (ctx, w, h, n, cols, size) => {
     for (let i = 0; i < n; i++) { ctx.fillStyle = cols[(Math.random() * cols.length) | 0]; ctx.fillRect(Math.random() * w, Math.random() * h, size, size); }
   };
@@ -152,7 +153,7 @@ const World = (() => {
         g.fillText(ads[i % ads.length], i * seg + seg / 2, h / 2 + 2);
       }
     }, [-3, 1]);
-    const boards = new THREE.Mesh(new THREE.CylinderGeometry(70.5, 70.5, 1.1, 128, 1, true), new THREE.MeshLambertMaterial({ map: adTex, side: THREE.BackSide }));
+    const boards = new THREE.Mesh(new THREE.CylinderGeometry(70.5, 70.5, 1.1, 128, 1, true), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0,  map: adTex, side: THREE.BackSide }));
     boards.position.set(0, 0.55, -MID);
     scene.add(boards);
 
@@ -194,15 +195,15 @@ const World = (() => {
     const tier = (r0, r1, y0, y1, rep) => {
       const pts = [new THREE.Vector2(r0, y0), new THREE.Vector2(r1, y1)];
       const t = crowdTex.clone(); t.needsUpdate = true; t.repeat.set(rep, 1);
-      const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 96), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 96), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0,  map: t, side: THREE.DoubleSide }));
       m.position.set(0, 0, -MID); scene.add(m); return m;
     };
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(74, 74, 2.6, 96, 1, true), new THREE.MeshLambertMaterial({ color: 0x34466e, side: THREE.BackSide }));
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(74, 74, 2.6, 96, 1, true), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0,  color: 0x34466e, side: THREE.BackSide }));
     wall.position.set(0, 1.3, -MID); scene.add(wall);
     const ledge = new THREE.Mesh(new THREE.RingGeometry(72, 74, 96), new THREE.MeshStandardMaterial({ color: 0x8a8f98 }));
     ledge.rotation.x = -Math.PI / 2; ledge.position.set(0, 0.02, -MID); scene.add(ledge);
     tier(74, 96, 2.6, 15, 14);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(96.5, 96.5, 2.2, 96, 1, true), new THREE.MeshLambertMaterial({ color: 0xe0b85a, side: THREE.BackSide }));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(96.5, 96.5, 2.2, 96, 1, true), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0,  color: 0xe0b85a, side: THREE.BackSide }));
     band.position.set(0, 16, -MID); scene.add(band);
     const conc = new THREE.Mesh(new THREE.RingGeometry(96, 99, 96), new THREE.MeshStandardMaterial({ color: 0x555b66, side: THREE.DoubleSide }));
     conc.rotation.x = -Math.PI / 2; conc.position.set(0, 17.1, -MID); scene.add(conc);
