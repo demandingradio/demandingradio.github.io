@@ -81,6 +81,7 @@
       min-width: 250px;
     }
     .hud .title { font-weight: bold; margin-bottom: 4px; }
+    .hud .clock-line { font-weight: bold; color: #8d2424; margin-bottom: 3px; font-variant-numeric: tabular-nums; }
     .hud table { border-collapse: collapse; width: 100%; }
     .hud th { font-weight: normal; opacity: 0.75; text-align: right; padding: 0 4px 2px; }
     .hud th.left { text-align: left; }
@@ -162,7 +163,9 @@
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.25s;
-      white-space: nowrap;
+      width: max-content;
+      max-width: 92%;
+      text-align: center;
     }
     .toast.show { opacity: 1; }
 
@@ -488,15 +491,15 @@
         <div class="start-modes">
           <button class="start-btn-mode" data-mode="long">
             <div class="mode-name">LONG</div>
-            <div class="mode-desc">Distant starts. A slow campaign across the realm.</div>
+            <div class="mode-desc">Distant capitals. Walls fall at 15:00. About 18–30 minutes.</div>
           </button>
           <button class="start-btn-mode" data-mode="standard">
             <div class="mode-name">STANDARD</div>
-            <div class="mode-desc">Half the distance. Borders meet sooner.</div>
+            <div class="mode-desc">Middling distance. Walls fall at 12:00. About 15–25 minutes.</div>
           </button>
           <button class="start-btn-mode" data-mode="quick">
             <div class="mode-name">QUICK</div>
-            <div class="mode-desc">Very close starts. Total war from the first march.</div>
+            <div class="mode-desc">Close capitals. Walls fall at 10:00. About 10–20 minutes.</div>
           </button>
         </div>
         <div class="start-extras">
@@ -520,12 +523,14 @@
 
           <h3>THE FOUR WARLORDS</h3>
           <div class="faction"><div class="swatch" style="background:#4d8fd6;"></div><div><b>YOU &middot; The Player.</b> Strategy is yours. You begin with a seven-hex capital and a small standing army. From this small kingdom you must do what your enemies cannot — choose.</div></div>
-          <div class="faction"><div class="swatch" style="background:#d24a4a;"></div><div><b>CRIMSON &middot; The Expansionist.</b> Sprawls in every direction. Acts every 1.8 seconds, up to three moves at once, and will throw a stack at any target it can plausibly win. Crimson is everywhere — and thinnest where you need to look.</div></div>
-          <div class="faction"><div class="swatch" style="background:#4ab85e;"></div><div><b>VERDANT &middot; The Balanced.</b> Methodical and patient. Acts once every 3.5 seconds. Prefers stable borders and quietly accumulates strength. Outpaces nothing but outlasts almost everything.</div></div>
-          <div class="faction"><div class="swatch" style="background:#a05cc8;"></div><div><b>VIOLET &middot; The Strategist.</b> Tactical, fast, and frightening. Acts every 1.4 seconds — but only attacks when victory is certain. Stops at fourteen hexes and turtles behind mountains and shorelines. Do not let her finish her wall.</div></div>
+          <div class="faction"><div class="swatch" style="background:#d24a4a;"></div><div><b>CRIMSON &middot; The Expansionist.</b> Sprawls in every direction. Acts every 2.6 seconds, up to two moves at once, and will throw a stack at any target it can plausibly win. Crimson is everywhere — and thinnest where you need to look.</div></div>
+          <div class="faction"><div class="swatch" style="background:#4ab85e;"></div><div><b>VERDANT &middot; The Balanced.</b> Methodical and patient. Acts once every 3.2 seconds. Prefers stable borders and quietly accumulates strength. Outpaces nothing but outlasts almost everything. Once the walls fall, one warlord (a different one each war) comes for you while the other two settle a feud of their own.</div></div>
+          <div class="faction"><div class="swatch" style="background:#a05cc8;"></div><div><b>VIOLET &middot; The Strategist.</b> Tactical, fast, and frightening. Acts every 2.4 seconds — but only attacks when victory is certain. Holds at fourteen hexes behind mountains and shorelines until she musters for war. Do not let her finish her wall.</div></div>
 
           <h3>VICTORY &amp; DEFEAT</h3>
           <p>Capture the crowned hex at the centre of an enemy capital to eliminate that faction. Lose yours, and you fall.</p>
+          <p><b>Capital walls.</b> For the opening of the war the crowned hexes cannot be taken: until 10:00 in Quick, 12:00 in Standard and 15:00 in Long. Use that time to claim land and mass an army. Your rivals start massing theirs 90 seconds before the walls come down.</p>
+          <p><b>The war clock.</b> The war ends at 30:00. If more than one capital still stands, whoever holds the most hexes wins.</p>
 
           <h2>HOW TO PLAY</h2>
           <h3>CONTROLS</h3>
@@ -570,7 +575,7 @@
           <p>A held hex levels up roughly every 30 seconds. Level 10 produces five times what a Level 1 hex does. Captured hexes reset to Level 1 and lose any improvement.</p>
 
           <h3>CAPITALS &amp; GOLD</h3>
-          <p>A capital is a seven-hex cluster with a crowned centre. Capital hexes earn +1 production and defend at +50%. Roughly one in twenty-eight passable hexes is a gold mine — owning one earns gold per tick that can be spent on improvements.</p>
+          <p>A capital is a seven-hex cluster with a crowned centre. Capital hexes earn +1 production and defend at +50%. You start with 15 gold and your crown earns a little more all the time. Roughly one in twenty-eight passable hexes is a gold mine — owning one earns gold per tick that can be spent on improvements.</p>
 
           <h3>UPKEEP &amp; FOG</h3>
           <p>Armies above an average of 25 troops per hex begin to drain. Each 10 troops of excess costs 1 troop per tick. With Fog of War on, only your vision is yours to plan in — towers extend sight, and capitals see two hexes in every direction.</p>
@@ -633,6 +638,23 @@
     const CAPITAL_DEFENDER_MULT = 1.5; // +50% defender bonus on capital hexes
     const CAPITAL_PROD_BONUS = 1;      // +1 flat production per tick on capital hexes
 
+    // War clock. Capital walls keep the crowned hex untakeable until they fall,
+    // and the war is settled on territory when the clock runs out.
+    const WAR_LIMIT_MS = 30 * 60000;
+    const WALLS_FALL_MS = { quick: 10 * 60000, standard: 12 * 60000, long: 15 * 60000 };
+    const MUSTER_LEAD_MS = 90000;      // AI starts massing this long before walls fall
+    const AI_ROOM = { quick: 0.3, standard: 0.7, long: 1 }; // scales AI territory caps
+    const ASSAULT_DELAY_MS = 90000;    // breathing room after the walls fall
+    const ASSAULT_COOLDOWN_MS = 60000; // gap between one warlord's assaults
+    // Largest AI assault column at first, and how much it grows per minute.
+    // Smaller maps mean smaller economies, so smaller columns.
+    const ASSAULT_BASE = { quick: 110, standard: 170, long: 240 };
+    const ASSAULT_PER_MIN = { quick: 45, standard: 75, long: 110 };
+    const lastAssault = [0, 0, 0, 0];
+    const CAPITAL_GOLD_RATE = 0.25;    // gold per tick from your own capital
+    const START_GOLD = 15;
+    const MAX_FRAME_MS = 250;          // a hidden tab must not fast-forward the war
+
     // Pause
     const PAUSE_DURATION_MS = 30000;
     const PAUSE_COOLDOWN_MS = 300000; // 5 minutes
@@ -642,8 +664,8 @@
     const AI_PERSONALITIES = {
       // Crimson — relentless expansion, sprawls everywhere
       1: {
-        tickMs: 1800,
-        maxMovesPerTick: 3,
+        tickMs: 2600,
+        maxMovesPerTick: 2,
         sendStyle: 'most',       // send troops - 2
         threshold: -1,            // will attack at slight expected loss
         neutralBonus: 5.0,
@@ -651,11 +673,14 @@
         terrainMountainsValue: -2,
         terrainPlainsValue: 0.5,
         valueWaterBorder: 0,
-        targetCap: Infinity
+        targetCap: 90,            // neutral land claimed before the war
+        warCap: 150,              // and once mustering
+        feeds: 2,                 // rear garrisons forwarded per tick
+        assaultMargin: 1.1        // strength needed before storming a capital
       },
       // Verdant — balanced but slow, steady worker
       2: {
-        tickMs: 3500,
+        tickMs: 3200,
         maxMovesPerTick: 1,
         sendStyle: 'most',
         threshold: 0,
@@ -664,12 +689,15 @@
         terrainMountainsValue: -1,
         terrainPlainsValue: 0,
         valueWaterBorder: 0.5,
-        targetCap: Infinity
+        targetCap: 60,
+        warCap: 110,
+        feeds: 2,
+        assaultMargin: 1.35
       },
       // Violet — fast tempo, picks strategic ground, stops at a small but
       // heavily-defended empire
       3: {
-        tickMs: 1400,
+        tickMs: 2400,
         maxMovesPerTick: 1,
         sendStyle: 'most',
         threshold: 5,             // only attacks with overwhelming force
@@ -678,7 +706,10 @@
         terrainMountainsValue: 3, // values chokepoints
         terrainPlainsValue: 1.5,  // values production
         valueWaterBorder: 1.5,    // values natural defensive borders
-        targetCap: 14             // stops expanding into neutrals after this
+        targetCap: 14,            // holds here until she musters for war
+        warCap: 80,
+        feeds: 2,
+        assaultMargin: 1.5
       }
     };
 
@@ -927,6 +958,30 @@
       return visibleHexes.has(k) || seenHexes.has(k);
     }
 
+    // ===== Capitals =====
+    function wallsFallAt() { return WALLS_FALL_MS[currentGameMode]; }
+    function wallsUp() { return gameTime < wallsFallAt(); }
+    // Id of the faction whose crowned home hex this is (and still holds), else -1.
+    function crownOwnerAt(q, r) {
+      for (let fid = 0; fid < capitalCenters.length; fid++) {
+        const c = capitalCenters[fid];
+        if (c.q === q && c.r === r) {
+          const t = territories.get(hexKey(q, r));
+          return (t && t.owner === fid) ? fid : -1;
+        }
+      }
+      return -1;
+    }
+    function isWalledAgainst(q, r, attacker) {
+      if (!wallsUp()) return false;
+      const crown = crownOwnerAt(q, r);
+      return crown !== -1 && crown !== attacker;
+    }
+    function formatTime(ms) {
+      const s = Math.max(0, Math.ceil(ms / 1000));
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+
     // ===== Pathfinding =====
     // Dijkstra by march TIME, not hop count. Edge cost is the same
     // stepDurationFor() that the runtime uses for actual march steps, so the
@@ -938,11 +993,12 @@
     // With the 30-hex search cap the open set tops out at a few hundred
     // entries, so the O(N²) scan is well under a millisecond — and pathing
     // only runs once per dispatched march, never per frame.
-    function findPath(from, to) {
+    function findPath(from, to, owner = 0) {
       if (from.q === to.q && from.r === to.r) return [];
       const destT = ensureTerritory(to.q, to.r);
       if (!isPassable(destT.terrain)) return null;
-      if (!isHexSeen(to.q, to.r)) return null;
+      if (owner === 0 && !isHexSeen(to.q, to.r)) return null;
+      if (isWalledAgainst(to.q, to.r, owner)) return null;
       const maxRadius = MAX_PATH_LEN + 2;
 
       const fromKey = hexKey(from.q, from.r);
@@ -978,7 +1034,13 @@
           if (hexDistBetween(nb, from) > maxRadius) continue;
           const nbT = ensureTerritory(nb.q, nb.r);
           if (!isPassable(nbT.terrain)) continue;
-          if (!isHexSeen(nb.q, nb.r)) continue;
+          if (owner === 0 && !isHexSeen(nb.q, nb.r)) continue;
+          if (isWalledAgainst(nb.q, nb.r, owner)) continue;
+          // AI columns only cross another crown when it is their destination
+          if (owner !== 0 && (nb.q !== to.q || nb.r !== to.r)) {
+            const crown = crownOwnerAt(nb.q, nb.r);
+            if (crown !== -1 && crown !== owner) continue;
+          }
           const tentative = cur.cost + stepDurationFor(cur, nb);
           const existing = dist.get(nbK);
           if (existing === undefined || tentative < existing) {
@@ -1020,35 +1082,46 @@
       return m;
     }
 
+    function removeMarch(m) {
+      m.dead = true;
+      const i = marches.indexOf(m);
+      if (i !== -1) marches.splice(i, 1);
+    }
+
     function onHexCaptured(target, newOwner) {
       const fallenOwner = target.owner;
-      const isCenter = target.isCapital && target.capitalCenter &&
-                       target.capitalCenter.q === target.q && target.capitalCenter.r === target.r;
+      // Only a faction's OWN home crown ends it. A conquered capital that
+      // changes hands again is just another hex.
+      const home = fallenOwner !== NEUTRAL ? capitalCenters[fallenOwner] : null;
+      const crownFell = !!home && home.q === target.q && home.r === target.r;
       target.owner = newOwner;
       target.level = 1;
       target.heldTicks = 0;
       target.improvement = null;
       target.rallyTarget = null;
-      if (isCenter && fallenOwner !== NEUTRAL) {
-        // Capital fell — that faction collapses. All their hexes go neutral
-        // (anarchy), their marches dissolve.
-        territories.forEach(t => {
-          if (t.owner === fallenOwner) {
-            t.owner = NEUTRAL;
-            t.level = 1;
-            t.heldTicks = 0;
-            t.improvement = null;
-            t.rallyTarget = null;
-            t.isCapital = false;
-            t.capitalCenter = null;
-            // Leave a small holdout garrison so it's not a free grab
-            t.troops = Math.max(t.troops, 2);
-          }
-        });
-        for (let i = marches.length - 1; i >= 0; i--) {
-          if (marches[i].owner === fallenOwner) marches.splice(i, 1);
+      if (!crownFell) return;
+      // Capital fell: that faction collapses. All their hexes go neutral
+      // (anarchy), their marches dissolve, and the cluster loses its status.
+      territories.forEach(t => {
+        if (t.capitalCenter && t.capitalCenter.q === home.q && t.capitalCenter.r === home.r) {
+          t.isCapital = false;
+          t.capitalCenter = null;
         }
-      }
+        if (t.owner === fallenOwner) {
+          t.owner = NEUTRAL;
+          t.level = 1;
+          t.heldTicks = 0;
+          t.improvement = null;
+          t.rallyTarget = null;
+          // Leave a small holdout garrison so it's not a free grab
+          t.troops = Math.min(Math.max(t.troops, 2), 12);
+        }
+      });
+      marches.filter(m => m.owner === fallenOwner).forEach(removeMarch);
+      if (fallenOwner === 0) return;
+      const who = newOwner === 0 ? 'You took ' + FACTIONS[fallenOwner].name + "'s capital!"
+        : FACTIONS[newOwner].name + ' has destroyed ' + FACTIONS[fallenOwner].name;
+      showToast(who, 4000);
     }
 
     function resolveCombat(attackerTroops, target) {
@@ -1062,8 +1135,9 @@
     }
 
     function processMarches(now) {
-      for (let i = marches.length - 1; i >= 0; i--) {
-        const m = marches[i];
+      // Walk a snapshot: a falling capital removes other marches mid-loop.
+      for (const m of marches.slice()) {
+        if (m.dead) continue;
         // Process as many completed steps as time allows
         let removed = false;
         while (!removed && now - m.stepStartTime >= m.stepDuration) {
@@ -1074,7 +1148,7 @@
           if (target.owner === m.owner) {
             if (isFinal) {
               target.troops += m.troops;
-              marches.splice(i, 1);
+              removeMarch(m);
               removed = true;
               break;
             }
@@ -1085,7 +1159,7 @@
               onHexCaptured(target, m.owner);
               if (isFinal) {
                 target.troops = r.survivors;
-                marches.splice(i, 1);
+                removeMarch(m);
                 removed = true;
                 break;
               }
@@ -1093,13 +1167,13 @@
               target.troops = 1;
               m.troops = Math.max(0, r.survivors - 1);
               if (m.troops <= 0) {
-                marches.splice(i, 1);
+                removeMarch(m);
                 removed = true;
                 break;
               }
             } else {
               target.troops = r.survivors;
-              marches.splice(i, 1);
+              removeMarch(m);
               removed = true;
               break;
             }
@@ -1108,7 +1182,7 @@
           // Advance to next step
           m.step++;
           if (m.step >= m.path.length) {
-            marches.splice(i, 1);
+            removeMarch(m);
             removed = true;
             break;
           }
@@ -1134,6 +1208,18 @@
             t.troops = neutralGarrisonAt(q, r, T_PLAINS);
           }
         }
+      }
+    }
+
+    // Random lakes and oceans can wall a capital off completely, which would
+    // make the war unwinnable. Guarantee a two-wide land route between all.
+    function carveRoute(a, b) {
+      const n = hexDistBetween(a, b);
+      for (let i = 0; i <= n; i++) {
+        const k = n ? i / n : 0;
+        const h = roundHex(a.q + (b.q - a.q) * k + 1e-6, a.r + (b.r - a.r) * k + 1e-6);
+        forceLandAround(h, 0);
+        forceLandAround({ q: h.q + 1, r: h.r }, 0);
       }
     }
 
@@ -1163,13 +1249,13 @@
     }
 
     // Game-version → distance multiplier applied to the AI start coordinates.
-    // Long = current (distant) world, Standard = half, Quick = quarter.
-    const GAME_MODE_DISTANCE = { long: 1, standard: 0.5, quick: 0.25 };
+    // Capitals sit 24 (long), 16 (standard) or 10 (quick) hexes from yours.
+    const GAME_MODE_DISTANCE = { long: 0.6, standard: 0.4, quick: 0.25 };
     let currentGameMode = 'long';
 
-    function initGame(mode) {
-      if (typeof mode === 'string' && GAME_MODE_DISTANCE[mode]) {
-        currentGameMode = mode;
+    function initGame(gameMode) {
+      if (typeof gameMode === 'string' && GAME_MODE_DISTANCE[gameMode]) {
+        currentGameMode = gameMode;
       }
       const factor = GAME_MODE_DISTANCE[currentGameMode];
       const scale = (n) => Math.round(n * factor);
@@ -1188,7 +1274,9 @@
       roads.clear();
       seenHexes.clear();
       visibleHexes = new Set();
-      for (let i = 0; i < gold.length; i++) gold[i] = 0;
+      for (let i = 0; i < gold.length; i++) gold[i] = START_GOLD;
+      warnings.clear();
+      lastAssault.fill(0);
       worldSeed = (Math.random() * 1e9) | 0;
       tickCount = 0;
       selected = null;
@@ -1205,17 +1293,22 @@
       isPaused = false;
       lastPauseEnd = -Infinity;
       zoom = 0.7;
-      statusText = 'Select one of your territories. Scroll to zoom.';
 
       // Ensure all capital areas have passable land + breathing room
       forceLandAround({ q: 0, r: 0 }, 3);
       aiStarts.forEach(c => forceLandAround(c, 3));
 
+      pickRivals();
+      factionAnchors.forEach((a, i) => {
+        factionAnchors.slice(i + 1).forEach(b => carveRoute(a, b));
+      });
+
       // Set up each faction's 7-hex capital cluster
       setupCapital({ q: 0, r: 0 }, 0);
       aiStarts.forEach((center, idx) => setupCapital(center, idx + 1));
 
-      updateBuildButton();
+      setMode('move');
+      statusText = 'Select one of your hexes, then a target. Capital walls fall at ' + formatTime(wallsFallAt()) + '.';
       updatePauseButton();
       centerOnHome();
       hideGameOver();
@@ -1599,6 +1692,7 @@
           prodPerTick[t.owner] += mtnAvg;
         }
         if (t.resource === 'gold') goldRate[t.owner] += GOLD_MINE_RATE;
+        if (crownOwnerAt(t.q, t.r) === t.owner) goldRate[t.owner] += CAPITAL_GOLD_RATE;
       });
       marches.forEach(m => { troops[m.owner] += m.troops; });
 
@@ -1615,7 +1709,10 @@
       const tickPerSec = 1000 / TROOP_TICK_MS;
       const hud = document.getElementById('hud');
       const playerGoldRateStr = (goldRate[0] * tickPerSec).toFixed(1);
+      const clock = formatTime(WAR_LIMIT_MS - gameTime) + ' left · ' +
+        (wallsUp() ? 'walls fall in ' + formatTime(wallsFallAt() - gameTime) : 'walls are down');
       let html =
+        '<div class="clock-line">' + clock + '</div>' +
         '<div class="title">You · Gold: ' + Math.floor(gold[0]) +
         ' <span class="flavor">(+' + playerGoldRateStr + '/s)</span></div>' +
         '<table><thead><tr>' +
@@ -1647,12 +1744,12 @@
       return counts;
     }
 
-    function showToast(msg) {
+    function showToast(msg, ms = 1500) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 1500);
+      toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 
     // ===== AI =====
@@ -1671,6 +1768,89 @@
       return n;
     }
 
+    function aiTouchesOutside(t, fid) {
+      return neighbors(t.q, t.r).some(({ q, r }) => {
+        const n = ensureTerritory(q, r);
+        return n.owner !== fid && isPassable(n.terrain);
+      });
+    }
+
+    // One random warlord marches on you; the other two settle their own feud
+    // first. Once a rival is dead, a faction turns on the nearest capital.
+    const aiRival = [0, 0, 0, 0];
+    function pickRivals() {
+      const ids = [1, 2, 3];
+      const nemesis = ids.splice((Math.random() * 3) | 0, 1)[0];
+      aiRival[nemesis] = 0;
+      aiRival[ids[0]] = ids[1];
+      aiRival[ids[1]] = ids[0];
+    }
+
+    function aiPickTarget(fid) {
+      const home = capitalCenters[fid];
+      const rival = capitalCenters[aiRival[fid]];
+      if (crownOwnerAt(rival.q, rival.r) === aiRival[fid]) return rival;
+      let best = null, bestScore = Infinity;
+      capitalCenters.forEach((c, other) => {
+        if (other === fid || crownOwnerAt(c.q, c.r) !== other) return;
+        const score = hexDistBetween(home, c);
+        if (score < bestScore) { best = c; bestScore = score; }
+      });
+      return best;
+    }
+
+    function aiSend(fid, src, dest, troops, now) {
+      if (hexDistBetween(src, dest) > MAX_PATH_LEN) return false;
+      const path = findPath(src, dest, fid);
+      if (!path || path.length === 0) return false;
+      src.troops -= troops;
+      makeMarch(fid, troops, src, path, now);
+      return true;
+    }
+
+    // Forward rear garrisons to the front, and once the war musters, pile them
+    // onto one staging hex and storm the target capital when strong enough.
+    function aiStrategy(now, fid, p, owned) {
+      const front = owned.filter(t => aiTouchesOutside(t, fid));
+      if (!front.length) return null;
+      const target = now >= wallsFallAt() - MUSTER_LEAD_MS ? aiPickTarget(fid) : null;
+      let staging = null;
+      if (target) {
+        staging = front.reduce((a, b) => hexDistBetween(b, target) < hexDistBetween(a, target) ? b : a);
+        const ready = now >= wallsFallAt() + ASSAULT_DELAY_MS &&
+          now - lastAssault[fid] >= ASSAULT_COOLDOWN_MS;
+        if (ready && staging.troops > 20) {
+          const path = findPath(staging, target, fid);
+          if (path && path.length) {
+            let need = 0;
+            path.forEach(h => {
+              const t = ensureTerritory(h.q, h.r);
+              if (t.owner !== fid) need += t.troops * defenderMultiplier(t);
+            });
+            // Armies they can field against a capital grow as the war drags on
+            const minutesIn = (now - wallsFallAt()) / 60000;
+            const send = Math.min(staging.troops - 2, Math.round(ASSAULT_BASE[currentGameMode] + ASSAULT_PER_MIN[currentGameMode] * minutesIn));
+            if (send > need * p.assaultMargin) {
+              staging.troops -= send;
+              makeMarch(fid, send, staging, path, now);
+              lastAssault[fid] = now;
+              if (target.q === 0 && target.r === 0) showToast(FACTIONS[fid].name + ' is marching on your capital!', 4000);
+            }
+          }
+        }
+      }
+      const isFront = new Set(front);
+      const donors = owned
+        .filter(t => t !== staging && t.troops >= 12 && (target || !isFront.has(t)))
+        .sort((a, b) => b.troops - a.troops)
+        .slice(0, p.feeds);
+      donors.forEach(src => {
+        const dest = staging || front.reduce((a, b) => b.troops < a.troops ? b : a);
+        if (dest !== src) aiSend(fid, src, dest, Math.floor(src.troops * 0.75), now);
+      });
+      return staging;
+    }
+
     function aiTickFaction(now, fid) {
       const p = AI_PERSONALITIES[fid];
       if (!p) return;
@@ -1678,21 +1858,33 @@
       territories.forEach(t => { if (t.owner === fid) owned.push(t); });
       if (owned.length === 0) return;
 
-      const atCap = owned.length >= p.targetCap;
+      const staging = aiStrategy(now, fid, p, owned);
+      // Smaller maps leave less room, so warlords claim less of it
+      const room = AI_ROOM[currentGameMode];
+      const atCap = owned.length >= (now < wallsFallAt() - MUSTER_LEAD_MS
+        ? Math.max(14, p.targetCap * room) : p.warCap * room);
 
       const moves = [];
       owned.forEach(t => {
-        if (t.troops < 4) return;
+        if (t.troops < 4 || t === staging) return;
         neighbors(t.q, t.r).forEach(({ q, r }) => {
           const target = ensureTerritory(q, r);
           if (target.owner === fid) return;
           if (!isPassable(target.terrain)) return;
-          // If at territory cap, only attack the player (defensive war / domination)
-          if (atCap && target.owner !== 0) return;
+          // Crowns only fall to a mustered assault column, never a border raid
+          const crown = crownOwnerAt(q, r);
+          if (crown !== -1 && crown !== fid) return;
+          // Before the muster, borders with you are only raided at long odds
+          const peace = now < wallsFallAt() - MUSTER_LEAD_MS;
+          if (peace && target.owner === 0 && aiSendSize(p, t.troops) < target.troops * defenderMultiplier(target) * 2.5) return;
+          // At the territory cap, stop claiming neutral land but keep fighting
+          if (atCap && target.owner === NEUTRAL) return;
 
           const send = aiSendSize(p, t.troops);
-          const defStrength = target.troops * (target.terrain === T_MOUNTAINS ? 1.35 : 1.0);
+          const defStrength = target.troops * defenderMultiplier(target);
           let score = send - defStrength;
+          // Never throw a stack away on a hopeless fight
+          if (send < defStrength * 0.9) return;
           if (target.owner === NEUTRAL) score += p.neutralBonus;
           if (target.owner === 0) score += p.playerBonus;
           if (target.terrain === T_MOUNTAINS) score += p.terrainMountainsValue;
@@ -1768,6 +1960,7 @@
         if (t.resource === 'gold') {
           gold[t.owner] += GOLD_MINE_RATE;
         }
+        if (crownOwnerAt(t.q, t.r) === t.owner) gold[t.owner] += CAPITAL_GOLD_RATE;
         ownedByFaction[t.owner].push(t);
       });
 
@@ -1794,17 +1987,12 @@
         if (excess <= 0) return;
         let drain = Math.floor(excess / 10) * UPKEEP_DRAIN_PER_10_EXCESS;
         if (drain <= 0) return;
-        // Remove troops one at a time from richest hexes
-        const sorted = owned.slice().sort((a, b) => b.troops - a.troops);
-        let idx = 0;
-        while (drain > 0 && idx < sorted.length * 4) {
-          const t = sorted[idx % sorted.length];
-          if (t.troops > 1) {
-            t.troops--;
-            drain--;
-          }
-          idx++;
-        }
+        // Spread the loss across garrisons in proportion to their size
+        const garrisoned = owned.reduce((n, t) => n + t.troops, 0);
+        const share = Math.min(1, drain / Math.max(1, garrisoned));
+        owned.forEach(t => {
+          t.troops -= Math.min(Math.max(0, t.troops - 1), Math.round(t.troops * share));
+        });
       });
     }
 
@@ -1830,7 +2018,7 @@
         // as the manual click path.
         if (fogEnabled && !isHexSeen(src.rallyTarget.q, src.rallyTarget.r)) return;
         if (hexDistBetween(src, src.rallyTarget) > MAX_PATH_LEN) return;
-        const path = findPath(src, src.rallyTarget);
+        const path = findPath(src, src.rallyTarget, 0);
         if (!path || path.length === 0) return;
         const send = Math.max(1, Math.floor(src.troops / 2));
         src.troops -= send;
@@ -1844,9 +2032,26 @@
       // Don't evaluate win/loss before a game has actually been initialised
       // (the start-screen state has zero territories for everyone).
       if (!gameStarted) return;
-      if (counts[0] === 0) showGameOver('Defeat', 'Your capital has fallen.');
+      const played = ' War length: ' + formatTime(gameTime) + '.';
+      if (counts[0] === 0) showGameOver('Defeat', 'Your capital has fallen.' + played);
       else if (counts[1] === 0 && counts[2] === 0 && counts[3] === 0)
-        showGameOver('Victory!', 'All rival capitals captured.');
+        showGameOver('Victory!', 'All rival capitals captured.' + played);
+      else if (gameTime >= WAR_LIMIT_MS) {
+        const rival = [1, 2, 3].reduce((a, b) => counts[b] > counts[a] ? b : a);
+        const tally = 'You hold ' + counts[0] + ' hexes; ' + FACTIONS[rival].name + ' holds ' + counts[rival] + '.';
+        if (counts[0] > counts[rival]) showGameOver('Victory!', 'Time is up and yours is the greatest empire. ' + tally);
+        else showGameOver('Defeat', 'Time is up. ' + tally);
+      } else {
+        if (!wallsUp()) warnOnce('walls', 'The capital walls have fallen! Crowned hexes can now be taken.');
+        if (gameTime >= WAR_LIMIT_MS - 5 * 60000) warnOnce('five', 'Five minutes left: most territory wins.');
+      }
+    }
+
+    const warnings = new Set();
+    function warnOnce(key, msg) {
+      if (warnings.has(key)) return;
+      warnings.add(key);
+      showToast(msg, 5000);
     }
 
     function showGameOver(title, text) {
@@ -2196,7 +2401,7 @@
         const imp = IMPROVEMENTS[improvementKey];
         if (t.owner !== 0) { showToast('Can only build on your own hexes'); return; }
         if (t.improvement) { showToast('Already has ' + IMPROVEMENTS[t.improvement].label); return; }
-        if (gold[0] < imp.cost) { showToast('Need ' + imp.cost + ' gold (have ' + gold[0] + ')'); return; }
+        if (gold[0] < imp.cost) { showToast('Need ' + imp.cost + ' gold (have ' + Math.floor(gold[0]) + ')'); return; }
         gold[0] -= imp.cost;
         t.improvement = improvementKey;
         showToast(imp.label + ' built');
@@ -2206,6 +2411,11 @@
       // Move mode
       if (!isPassable(t.terrain)) {
         showToast(t.terrain === T_OCEANS ? 'Ocean — impassable' : 'Lake — impassable');
+        return;
+      }
+
+      if (isWalledAgainst(q, r, 0)) {
+        showToast('Capital walls stand for another ' + formatTime(wallsFallAt() - gameTime), 2500);
         return;
       }
 
@@ -2286,21 +2496,24 @@
     // ===== Main loop =====
     function loop(realTime) {
       if (!lastRealTime) lastRealTime = realTime;
-      const delta = realTime - lastRealTime;
+      const delta = Math.min(MAX_FRAME_MS, realTime - lastRealTime);
       lastRealTime = realTime;
 
       // Auto-end pause after PAUSE_DURATION_MS
       if (isPaused && realTime - pauseStartedAt >= PAUSE_DURATION_MS) {
         endPause(realTime);
       }
-      if (!isPaused) gameTime += delta;
+      // Nothing moves behind the start menu or the guide, or after the end
+      const frozen = isPaused || gameOver || !gameStarted ||
+        document.getElementById('manual-overlay').classList.contains('show');
+      if (!frozen) gameTime += delta;
 
       if (!lastTroopTick) lastTroopTick = gameTime;
       for (let fid = 1; fid < FACTIONS.length; fid++) {
         if (!lastFactionTick[fid]) lastFactionTick[fid] = gameTime;
       }
 
-      if (!gameOver && !isPaused) {
+      if (!frozen) {
         processMarches(gameTime);
         if (gameTime - lastTroopTick >= TROOP_TICK_MS) {
           troopTick();
