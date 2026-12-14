@@ -53,37 +53,23 @@
 <script>
 (function () {
   var SITES = [
-    ['boats', '⛵', 'Boats', 'Games', 'Sail an open sea, chart new islands, fish, hunt whales and fight your way through what you find ashore.'],
     ['Jimbog', '🐱', 'Jimbog', 'Games', 'A first-person deathmatch between armed cats in a factory, against bots or your friends.'],
     ['cave-ball', '🔮', 'Cave Ball', 'Games', 'Roll a ball through a 3D cave and try not to come to grief.'],
     ['cosmic-giraffe', '🦒', 'Cosmic Giraffe', 'Games', 'Swing through space using a giraffe’s very long tongue as a rope.'],
-    ['cosmic', '🚀', 'Cosmic Ascent', 'Games', 'The original rope-swinging climb through space.'],
     ['drive', '🚗', 'Adelaide Driver', 'Games', 'Tear around a top-down map of real Adelaide streets.'],
     ['war-game', '⚔️', 'War Game', 'Games', 'A hex-map war where rival warlords race to take each other’s capitals. Matches last 10–30 minutes.'],
     ['worldbuild', '🏰', 'Diorama', 'Games', 'Paint zones onto a 3D landscape and watch a medieval world grow itself.'],
-    ['snake', '🐍', 'Snakey 4D', 'Games', 'Snake, except the board is a four-dimensional hypercube.'],
     ['wfm-au', '📞', 'WFM Tycoon', 'Games', 'Run the rosters of an insurance call centre and survive the surges.'],
     ['dnd', '🐉', 'D&D for One', 'Games', 'Solo Dungeons & Dragons with an AI Dungeon Master (bring your own API key).'],
-    ['testingboats', '🧪', 'Boats Testing Grounds', 'Games', 'A sandbox for trying out Boats combat and settings.'],
     ['cricboy', '🏏', 'Cricboy', 'Sport', 'Live a whole cricket career on your phone, from teenage debut to retirement.'],
-    ['cricket-manager', '🧢', 'Cricket Manager', 'Sport', 'Pick the squad and steer a national side through Tests, one-dayers and T20s.'],
     ['cricket-llm', '🥅', 'Cricket Nets', 'Sport', 'Bat or bowl in the nets, or play out a full match.'],
     ['umpire', '☝️', "Umpire's Call", 'Sport', 'Stand behind the stumps and give six LBW decisions, then see the ball tracking.'],
     ['cricket-sim', '📊', 'Cricket Sim', 'Sport', 'Generate a cricketer’s entire career inside a very convincing spreadsheet.'],
-    ['footy', '🏉', 'Footy', 'Sport', 'Top-down Australian rules football with you and an AI teammate.'],
     ['poonomics', '💸', 'Poonomics', 'Tools', 'Pull the levers of the Australian economy and see what breaks.'],
     ['firsthome', '🏡', 'First Home', 'Tools', 'Simulate every home in Prospect, SA and watch rates, wages and migration push prices around.'],
     ['tv-ratings', '📺', 'TV Ratings', 'Tools', 'Search a TV show and see every episode’s rating as a heatmap.'],
     ['password-test', '🔐', 'Password Test', 'Tools', 'Watch how quickly a made-up password gets cracked, and why.'],
-    ['cortex', '🧠', 'Cortex', 'Tools', 'A brain-training gym of memory, focus and knowledge exercises.'],
-    ['calculator', '🧮', 'Calculator', 'Tools', 'A Windows 95 style calculator with scientific, programmer and conversion modes.'],
-    ['to-do', '📝', 'Notepad', 'Tools', 'A to-do list notepad with its own login, saved on your device.'],
-    ['notes', '🗒️', 'Notes', 'Tools', 'A simple notepad with highlighters that remembers what you wrote.'],
-    ['media-player', '🎵', 'Media Player', 'Other', 'An old-school media player loaded with a few songs.'],
-    ['boatswiki', '📚', 'Boats Wiki', 'Other', 'The encyclopedia for everything in the Boats game.'],
-    ['flom', '🐲', 'Dragon Ball Z Shrine', 'Other', 'A loving tribute to Dragon Ball Z, exactly as the internet looked in 2002.'],
-    ['happy', '🌅', 'What Makes a Good Life?', 'Other', 'One long, quiet scroll through what people across history agree a good life is.'],
-    ['', '🖥️', 'The Desktop', 'Other', 'The Windows 95 home screen where it all starts.']
+    ['flom', '🐲', 'Dragon Ball Z Shrine', 'Other', 'A loving tribute to Dragon Ball Z, exactly as the internet looked in 2002.']
   ];
   var KINDS = ['All', 'Games', 'Sport', 'Tools', 'Other'];
   var kind = 'All';
