@@ -8,7 +8,7 @@ import { saveGame, loadGame, clearSave, applyPending } from './save.js';
 import { fmtPop, esc, ptFeat } from './util.js';
 
 const SPEEDS = [0, 1, 3, 10, 36]; // sim months per real second (4 = a decade every ~3 s)
-const app = { speed: 0, lastSpeed: 1, city: null, globe: true, terrain3d: false, satellite: localStorage.getItem('boomtown_view') !== 'map' };
+const app = { speed: 0, lastSpeed: 1, city: null, globe: true, terrain3d: false, satellite: localStorage.getItem('boomtown_view') !== 'map', pure: localStorage.getItem('boomtown_pure') === '1' };
 window.boomtown = app; // handy for poking at from the console
 
 async function boot() {
@@ -31,6 +31,8 @@ async function boot() {
   app.render = new Renderer(map, world);
   app.render.init();
   app.render.setSatellite(app.satellite);
+  app.render.setPure(app.pure);
+  document.querySelector('#layers [data-ovl="pure"]')?.classList.toggle('on', app.pure && app.satellite);
   app.ui = new UI(app);
   app.tools = new Tools(app);
   app.coastKm = (lon, lat) => coastDist(lon, lat).d;
@@ -116,7 +118,13 @@ app.removeCity = c => {
   if (!w.cities.length) clearSave();
 };
 
-app.setSatellite = on => { app.satellite = on; try { localStorage.setItem('boomtown_view', on ? 'sat' : 'map'); } catch { /* private mode */ } app.render.setSatellite(on); };
+app.setPure = on => {
+  app.pure = on; try { localStorage.setItem('boomtown_pure', on ? '1' : '0'); } catch { /* private mode */ }
+  if (on && !app.satellite) { app.setSatellite(true); document.querySelector('#layers [data-ovl="sat"]')?.classList.add('on'); }
+  app.render.setPure(on);
+  document.querySelector('#layers [data-ovl="pure"]')?.classList.toggle('on', on);
+};
+app.setSatellite = on => { app.satellite = on; try { localStorage.setItem('boomtown_view', on ? 'sat' : 'map'); } catch { /* private mode */ } app.render.setSatellite(on); if (!on && app.pure) app.setPure(false); };
 app.newGame = () => { clearSave(); location.reload(); };
 app.setGlobe = on => { app.globe = on; try { app.map.setProjection({ type: on ? 'globe' : 'mercator' }); } catch { /* old browsers */ } };
 app.setTerrain = on => { app.terrain3d = on; app.map.setTerrain(on ? { source: 'dem', exaggeration: 1.4 } : null); if (on && app.map.getPitch() < 30) app.map.easeTo({ pitch: 55 }); };
@@ -132,6 +140,7 @@ function wireKeys() {
     else if (k === 'w') map.panBy([0, -pan]); else if (k === 's') map.panBy([0, pan]);
     else if (k === 'a') map.panBy([-pan, 0]); else if (k === 'd') map.panBy([pan, 0]);
     else if (k === 'n') app.ui.toggleOverlay('night');
+    else if (k === 'p') app.ui.toggleOverlay('pure');
     else if (k === 'm') { app.setSatellite(!app.satellite); document.querySelector('#layers [data-ovl="sat"]')?.classList.toggle('on', app.satellite); }
   });
   // right-drag pans while zoning (left-drag is the paintbrush)
@@ -151,7 +160,7 @@ function intro(restored) {
     <p>Every city on Earth is where it is for a reason: a harbour, a river, rainfall, a pass through the mountains, gold. Look at the world from orbit and you start to wonder why there, and not here. This is the real planet, with real rainfall, heat, terrain, rivers and coastline, and its real cities with their populations.</p>
     <p><b>Pick any spot on Earth. Found a city. Watch it spread across the satellite map, pulling people from the cities around it. Everything is free: you're the god here, not the accountant.</b></p>
     <div class="btns">${restored && c ? `<button class="primary" id="iGo">Continue: ${esc(c.name)} (${fmtPop(c.pop)}, ${app.world.year})</button>` : `<button class="primary" id="iGo">Start surveying</button>`}</div>
-    <p class="small">Click anywhere to survey · Space pauses · 1–4 set the speed · N night view · M satellite/map</p></div>`;
+    <p class="small">Click anywhere to survey · Space pauses · 1–4 set the speed · N night view · M satellite/map · P pure satellite</p></div>`;
   m.classList.add('open');
   document.getElementById('iGo').onclick = () => { m.classList.remove('open'); if (restored && c) app.setSpeed(1); };
 }

@@ -450,10 +450,11 @@ export class UI {
   toggleOverlay(k) {
     const r = this.app.render;
     if (k === 'night') { r.setNight(!r.night); $('#layers [data-ovl="night"]').classList.toggle('on', r.night); return; }
+    if (k === 'pure') { this.app.setPure(!this.app.pure); return; }
     if (k === 'sat') { this.app.setSatellite(!this.app.satellite); $('#layers [data-ovl="sat"]').classList.toggle('on', this.app.satellite); return; }
     const next = r.overlay === k ? null : k;
     r.setOverlay(next);
-    document.querySelectorAll('#layers [data-ovl]').forEach(b => { if (b.dataset.ovl !== 'night' && b.dataset.ovl !== 'sat') b.classList.toggle('on', b.dataset.ovl === next); });
+    document.querySelectorAll('#layers [data-ovl]').forEach(b => { if (b.dataset.ovl !== 'night' && b.dataset.ovl !== 'sat' && b.dataset.ovl !== 'pure') b.classList.toggle('on', b.dataset.ovl === next); });
     const L = OVERLAY_LEGEND[next];
     const lg = $('#legend');
     if (!L) { lg.style.display = next === 'resources' ? 'block' : 'none'; lg.innerHTML = next === 'resources' ? '<b>Resources</b><div><span class="dot" style="background:#8a5a2b"></span>mineral province <span class="dot" style="background:#e0a000"></span>attraction</div><div><span class="ln"></span>permanent river <span class="ln dash"></span>intermittent</div>' : ''; return; }

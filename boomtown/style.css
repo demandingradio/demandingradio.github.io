@@ -199,7 +199,7 @@ table.league a { color: inherit; }
 .asset { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2px solid #333; display: grid; place-items: center; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
 .asset.building { border-style: dashed; border-color: var(--acc); opacity: .8; }
 .asset.closed { filter: grayscale(1); opacity: .5; }
-#map.far .asset { display: none; }
+#map.far .asset, #map.pure .asset { display: none; }
 
 .maplibregl-ctrl-bottom-right { bottom: 0; right: 0; }
 body .maplibregl-ctrl-attrib { font-size: 10.5px; }
