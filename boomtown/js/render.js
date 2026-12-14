@@ -8,6 +8,7 @@ import { CATALOG } from './catalog.js';
 import { fmtPop, haversine, hash2, ptFeat as pt, lineFeat as line } from './util.js';
 import { buildStreets, placeBuildings, streetFeatures } from './streets.js';
 import { paintPhoto } from './photo.js';
+import { paintGeo, depositRows, version as paintVersion } from './paintres.js';
 
 // map lines and markers that 'Pure satellite' hides (the city's streets and roads are painted into its photo instead)
 const PURE_HIDE = ['bt-streets', 'bt-streets-case', 'bt-art', 'bt-art-case', 'bt-roads', 'bt-roads-case', 'bt-rail', 'bt-rail-hatch', 'bt-metro', 'bt-stations', 'bt-bldg', 'bt-bldg-flat', 'bt-links'];
@@ -61,6 +62,9 @@ export class Renderer {
     // resources overlay: rivers + minerals + tourism
     m.addSource('bt-rivers', { type: 'geojson', data: riversGeo() });
     m.addLayer({ id: 'bt-rivers', type: 'line', source: 'bt-rivers', layout: { visibility: 'none' }, paint: { 'line-color': ['case', ['get', 'p'], '#2f7fe0', '#86b3e8'], 'line-width': ['case', ['get', 'p'], 2, 1.2], 'line-dasharray': ['case', ['get', 'p'], ['literal', [1, 0]], ['literal', [2, 2]]] } });
+    // painted resources sit under the markers; shown with the Resources overlay or while painting
+    m.addSource('bt-paint', { type: 'geojson', data: paintGeo() });
+    m.addLayer({ id: 'bt-paint', type: 'fill', source: 'bt-paint', layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.75, 10, 0.5], 'fill-antialias': false } });
     m.addSource('bt-res', { type: 'geojson', data: resourcesGeo() });
     m.addLayer({ id: 'bt-res', type: 'circle', source: 'bt-res', layout: { visibility: 'none' }, paint: { 'circle-radius': ['+', 4, ['*', 2, ['get', 'size']]], 'circle-color': ['case', ['==', ['get', 'k'], 'mine'], '#8a5a2b', '#e0a000'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
     m.addLayer({ id: 'bt-res-lbl', type: 'symbol', source: 'bt-res', minzoom: 4.5, layout: { visibility: 'none', 'text-field': ['concat', ['case', ['==', ['get', 'k'], 'mine'], '⛏ ', '★ '], ['get', 'name']], 'text-font': FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': ['case', ['==', ['get', 'k'], 'mine'], '#6b4220', '#8a6200'], 'text-halo-color': '#fff', 'text-halo-width': 1.4 } });
@@ -338,12 +342,28 @@ export class Renderer {
     m.getSource('bt-bldg')?.setData({ type: 'FeatureCollection', features: feats });
   }
 
+  // ---------------- painted resources
+  // visible with the Resources overlay or while the resource brush is out
+  showPaint() {
+    const on = this.overlay === 'resources' || this.painting;
+    this.map.setLayoutProperty('bt-paint', 'visibility', on ? 'visible' : 'none');
+    this.map.setLayoutProperty('bt-res', 'visibility', on ? 'visible' : 'none');
+    this.map.setLayoutProperty('bt-res-lbl', 'visibility', on ? 'visible' : 'none');
+  }
+  refreshPaint(force = false) {
+    if (!force && this._paintV === paintVersion) return;
+    this._paintV = paintVersion;
+    this.map.getSource('bt-paint')?.setData(paintGeo());
+    this.map.getSource('bt-res')?.setData(resourcesGeo());
+  }
+
   // ---------------- national overlays
   setOverlay(kind) {
     this.overlay = kind;
     const m = this.map;
     const isRes = kind === 'resources';
     for (const id of ['bt-rivers', 'bt-res', 'bt-res-lbl']) m.setLayoutProperty(id, 'visibility', isRes ? 'visible' : 'none');
+    this.showPaint();
     if (!kind || isRes) { m.setLayoutProperty('bt-ovl', 'visibility', 'none'); return; }
     m.getSource('bt-ovl').updateImage({ url: overlayImage(kind, this.world) });
     m.setLayoutProperty('bt-ovl', 'visibility', 'visible');
@@ -472,7 +492,7 @@ function riversGeo() {
 }
 function resourcesGeo() {
   return { type: 'FeatureCollection', features: [
-    ...MINERALS.map(m => pt(m[1], m[2], { k: 'mine', name: `${m[0]}`, size: m[4] })),
+    ...MINERALS.concat(depositRows()).map(m => pt(m[1], m[2], { k: 'mine', name: `${m[0]}`, size: m[4] })),
     ...DRAWS.map(d => pt(d[1], d[2], { k: 'draw', name: d[0], size: d[3] })),
   ] };
 }

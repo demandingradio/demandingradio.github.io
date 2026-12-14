@@ -6,6 +6,7 @@ import { Tools } from './tools.js';
 import { UI } from './ui.js';
 import { saveGame, loadGame, clearSave, applyPending } from './save.js';
 import { fmtPop, esc, ptFeat } from './util.js';
+import { setNamer } from './paintres.js';
 
 const SPEEDS = [0, 1, 3, 10, 36]; // sim months per real second (4 = a decade every ~3 s)
 const app = { speed: 0, lastSpeed: 1, city: null, globe: true, terrain3d: false, satellite: localStorage.getItem('boomtown_view') !== 'map', pure: localStorage.getItem('boomtown_pure') === '1' };
@@ -26,6 +27,8 @@ async function boot() {
 
   const world = new World();
   app.world = world;
+  // painted deposits are named after the nearest town; set before the save loads so names match the mines
+  setNamer((lon, lat) => { const h = world.net?.nearestPlace(lon, lat); return h && h.d < 400 ? h.place.name : null; });
   world.tileTemplate = map.getSource('openmaptiles')?.tiles?.[0] || null;
   const restored = loadGame(world);
   app.render = new Renderer(map, world);

@@ -211,11 +211,11 @@ export const CATALOG = {
   // ---------------- ECONOMY (basic "export" jobs that a city lives on)
   mine: {
     group: 'economy', name: 'Mine', icon: '⛏️', place: 'site', maxKm: 450, years: 3, max: 6,
-    desc: 'Open a mine on a real mineral province (⛏ markers). Close mines employ locals; far ones fly workers in.',
+    desc: 'Open a mine on a mineral province (⛏ markers): a real one, or one you painted with 🎨 Resources. Close mines employ locals; far ones fly workers in.',
     cost: (c, s) => 120 + 1.0 * kmFrom(c, s.lon, s.lat), opex: 0, royalty: 0.04,
     evaluate(c, s) {
       const m = nearbyMinerals(s.lon, s.lat, 25)[0];
-      if (!m) return { error: 'Place it on a mineral province (⛏ markers on the Resources overlay).' };
+      if (!m) return { error: 'Place it on a mineral province (⛏ markers on the Resources overlay), or paint one with 🎨 Resources.' };
       if (c.projects.some(p => p.type === 'mine' && p.status !== 'closed' && p.data.deposit === m.name)) return { error: 'You already mine that deposit.' };
       const km = kmFrom(c, s.lon, s.lat);
       const local = km < 60 ? 0.85 : km < 200 ? 0.55 : 0.3;

@@ -2,6 +2,7 @@
 import { b64, unb64 } from './util.js';
 import { City } from './sim.js';
 import { F, N } from './city.js';
+import { toSave as paintSave, fromSave as paintLoad } from './paintres.js';
 
 const KEY = 'boomtown_save_v1';
 
@@ -26,7 +27,7 @@ const CITY_KEYS = ['id', 'name', 'founded', 'adopted', 'pop', 'pop0', 'treasury'
 export function saveGame(world) {
   try {
     const data = {
-      v: 1, t: world.t, settings: world.settings, rest: world.rest, restBase: world.restBase, earth: world.earth, nation: world.nation,
+      v: 1, t: world.t, paint: paintSave(), settings: world.settings, rest: world.rest, restBase: world.restBase, earth: world.earth, nation: world.nation,
       news: world.news.slice(0, 40),
       places: world.places.map(p => [p.id, Math.round(p.pop), Math.round(p.base), Math.round(p.lost), p.adoptedBy || 0]),
       cities: world.cities.map(c => {
@@ -56,6 +57,7 @@ export function loadGame(world) {
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return false; }
   if (!data || data.v !== 1) return false;
+  paintLoad(data.paint);
   world.t = data.t; world.settings = { ...world.settings, ...data.settings };
   world.rest = data.rest; world.restBase = data.restBase; if (data.earth) world.earth = data.earth; if (data.nation) world.nation = data.nation; world.news = data.news || [];
   const byId = new Map(world.places.map(p => [p.id, p]));

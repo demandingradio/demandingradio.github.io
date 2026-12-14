@@ -8,6 +8,8 @@ import { Network, LINK_SPEED } from './network.js';
 import { Grid, Z, F, N, RES_CAP, COM_CAP } from './city.js';
 import { CATALOG, projOpex, federalShare, baseJobs } from './catalog.js';
 import { climateAt, coastDist, climateComfort, waterUseFactor, agriIndex, nearbyDraws, countryAt } from './geo.js';
+import { fertileBonus, version as paintVer } from './paintres.js';
+const paintVersion = () => paintVer;
 import { clamp, haversine, fmtPop, ordinal, hash2 } from './util.js';
 import { scanRealUrban } from './realurban.js';
 import { autoPlan } from './plan.js';
@@ -200,6 +202,11 @@ export function stormName(lon, lat) {
 }
 
 export class City {
+  // farming hinterland: climate plus any fertile land painted within 60 km
+  get agri() {
+    if (this._agriV !== paintVersion()) { this._agriV = paintVersion(); this._agri = this.agriBase + fertileBonus(this.lon, this.lat); }
+    return this._agri;
+  }
   constructor(world, name, lon, lat, place) {
     this.id = 'c' + Date.now().toString(36) + (cityIds++);
     this.name = name; this.lon = lon; this.lat = lat;
@@ -228,7 +235,7 @@ export class City {
     this.rng = hash2(Math.round(lon * 1000), Math.round(lat * 1000));
     this.cl = climateAt(lon, lat) || { rain: 500, tmax: 30, tmin: 5, coastKm: 100, elev: 100, srad: 18000, seas: 50, tmean: 18, riverKm: 100 };
     this.elev = this.cl.elev;
-    this.agri = agriIndex(this.cl);
+    this.agriBase = agriIndex(this.cl);   // the climate's own farming potential; painted farmland adds to it (get agri)
     this.comfort = climateComfort(this.cl);
     this.waterPP = WATER_PP * waterUseFactor(this.cl);
     this.coastKm = coastDist(lon, lat).d;

@@ -37,7 +37,8 @@ Same code means the same digest. If a change moves the digest, the game now play
 - Before the refactor: `4df07e59`
 - After the refactor and the bug fixes: `4df07e59` (identical)
 - `?nogas` variant (refinery on diesel only): `548b7247`
-- **After the ethos pass (current baseline):** normal `ddba934a`, `?nogas` `95d1641b`, `?plan` `6aa674f1`.
+- **Current baseline (after the resource brush, which only added an empty `"paint":{}` to the save): `20bfdd94`.**
+- **After the ethos pass:** normal `ddba934a`, `?nogas` `95d1641b`, `?plan` `6aa674f1`.
   The normal run plays with the budget on and the auto-planner off, as before. Final populations barely moved
   (Testville 55,822 vs 55,831, Alice 50,235 both times), so Australian play is unchanged. `?plan` skips the scripted
   builds and lets the auto-planner do water and power.
@@ -163,3 +164,21 @@ A **📷 Pure satellite** button (key P) next to 🛰 Satellite. It paints your 
 
 It's off by default and remembered per browser (`boomtown_pure`). Painting takes about 0.3–0.6 s for a 200k city, so it
 repaints at most every 2 s while the city grows. The replay digest is unchanged (`ddba934a`).
+
+## Resource paintbrush (2026-12-15)
+
+A **🎨 Resources** tool on the left rail, like the resource brush in Cities: Skylines. It works anywhere on Earth,
+even before you have a city (`js/paintres.js`).
+- **What you can paint:** oil, natural gas, iron ore, gold, coal, lithium or fertile farmland. There's also an eraser,
+  and brushes of 2, 6, 15 and 40 km.
+- **Deposits:** each connected patch of a mineral becomes a deposit, named after the nearest town (e.g. "Oil field near
+  Marzuq"). It's small, large or giant depending on its size. Deposits join the real mineral list, so the ⛏ Mine,
+  the processing plant, the survey ("Mining country: …") and the Resources overlay all treat them like real ones.
+- **Farmland:** painted farmland within 60 km adds to a city's farming index, up to +1.5, which is about +3,900 farm
+  jobs. It also lifts the agri-processing hub.
+- **Saving:** paint is stored in the save as a compact per-type key list.
+- **On the map:** painted areas show with the Resources overlay or while the brush is out. The panel lists your deposits
+  (click to fly there), shows whether each is mined, and has a "remove all" button.
+
+Replay digest: the game plays the same. The digest moved only because the save now has an (empty) `"paint":{}` entry;
+take out those 11 characters and it's `ddba934a` exactly. **New baseline: `20bfdd94`.** The other variants move for the same reason.
