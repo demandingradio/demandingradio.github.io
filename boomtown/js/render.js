@@ -1,12 +1,16 @@
 // Map rendering: world overlays, real + player city labels, and the player cities themselves
 // (zone canvas, generated streets, procedural 3D buildings, roads, project markers).
-import { GRID, forEachCell, suitability, ALL_MINERALS as MINERALS, ALL_DRAWS as DRAWS } from './geo.js';
+import { GRID, forEachCell, climateAt, suitability, ALL_MINERALS as MINERALS, ALL_DRAWS as DRAWS } from './geo.js';
 import { RIVERS } from '../data/rivers.js';
 import { DEM_URL } from './terrain.js';
 import { N, Z, F } from './city.js';
 import { CATALOG } from './catalog.js';
 import { fmtPop, haversine, hash2, ptFeat as pt, lineFeat as line } from './util.js';
 import { buildStreets, placeBuildings, streetFeatures } from './streets.js';
+import { paintPhoto } from './photo.js';
+
+// map lines and markers that 'Pure satellite' hides (the city's streets and roads are painted into its photo instead)
+const PURE_HIDE = ['bt-streets', 'bt-streets-case', 'bt-art', 'bt-art-case', 'bt-roads', 'bt-roads-case', 'bt-rail', 'bt-rail-hatch', 'bt-metro', 'bt-stations', 'bt-bldg', 'bt-bldg-flat', 'bt-links'];
 
 const FONT = ['Noto Sans Regular'], FONT_B = ['Noto Sans Bold'];
 const SAT_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg';
@@ -31,6 +35,7 @@ export class Renderer {
     this.overlay = null;
     this.showZones = false;
     this.satellite = true;
+    this.pure = false;        // 'Pure satellite': cities painted as photo, no map lines
     this.nightOrig = new Map();
     this.satHidden = [];
   }
@@ -137,12 +142,56 @@ export class Renderer {
   }
   removeCity(id) {
     const v = this.cityViews.get(id);
-    if (v) { this.map.removeLayer(v.src); this.map.removeSource(v.src); this.cityViews.delete(id); }
+    if (v) { this.map.removeLayer(v.src); this.map.removeSource(v.src); this.dropPhoto(v); this.cityViews.delete(id); }
+  }
+
+  // ---------------- 'Pure satellite'
+  pureOn() { return this.pure && this.satellite && !this.night && !this.showZones; }
+  setPure(on) { this.pure = on; this.applyPure(); }
+  applyPure() {
+    const on = this.pureOn(), m = this.map;
+    this._pureState = on;
+    const keepHidden = new Set(this.replay?.hide || []);
+    for (const id of PURE_HIDE) if (m.getLayer(id) && !(keepHidden.has(id) && !on)) m.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible');
+    m.getContainer().classList.toggle('pure', on);
+    for (const c of this.world.cities) this.drawZones(c, true);
+  }
+  dropPhoto(v) {
+    if (!v.psrc) return;
+    if (this.map.getLayer(v.psrc)) this.map.removeLayer(v.psrc);
+    if (this.map.getSource(v.psrc)) this.map.removeSource(v.psrc);
+    v.psrc = null; v.pcanvas = null; v.pkey = null;
+  }
+  // the city painted as satellite imagery (slow-ish, so at most every 2 s unless forced)
+  drawPhoto(c, force) {
+    const g = c.grid, v = this.view(c), m = this.map, now = performance.now();
+    if (!force && (v.pver === g.version || now < (v.pnext || 0))) return;
+    v.pver = g.version; v.pnext = now + 2000;
+    const inReplay = this.replay?.c === c;
+    const res = paintPhoto(g, this.netFor(c), c.roads, { ry: inReplay ? this.replay.y - 1900 : 0, maxP: inReplay ? 12 : 24, canvas: v.pcanvas, rain: (v.rain ??= climateAt(c.lon, c.lat)?.rain ?? 700) });
+    if (!res) { if (v.psrc) m.setLayoutProperty(v.psrc, 'visibility', 'none'); return; }
+    if (!v.psrc || v.pkey !== res.key) {
+      this.dropPhoto(v);
+      v.psrc = 'bt-photo-' + c.id;
+      m.addSource(v.psrc, { type: 'canvas', canvas: res.canvas, coordinates: res.quad, animate: false });
+      m.addLayer({ id: v.psrc, type: 'raster', source: v.psrc, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, this.belowWater);
+    }
+    v.pcanvas = res.canvas; v.pkey = res.key;
+    m.setLayoutProperty(v.psrc, 'visibility', 'visible');
+    const src = m.getSource(v.psrc);
+    if (src) { src.play(); requestAnimationFrame(() => requestAnimationFrame(() => src.pause())); }
   }
 
   drawZones(c, force = false) {
     const g = c.grid, v = this.view(c);
-    if (!g.ready || (!force && v.ver === g.version)) return;
+    if (!g.ready) return;
+    if (this.pureOn()) {
+      if (v.mode !== 'pure') { this.map.setLayoutProperty(v.src, 'visibility', 'none'); v.mode = 'pure'; }
+      this.drawPhoto(c, force);
+      return;
+    }
+    if (v.mode !== 'map') { this.map.setLayoutProperty(v.src, 'visibility', 'visible'); if (v.psrc) this.map.setLayoutProperty(v.psrc, 'visibility', 'none'); v.mode = 'map'; force = true; }
+    if (!force && v.ver === g.version) return;
     v.ver = g.version;
     const d = v.colImg.data, oc = v.occImg.data, zoneView = this.showZones, night = this.night, sat = this.satellite;
     const ry = this.replay?.c === c ? this.replay.y - 1900 : 0;   // time-lapse: only cells built by this year
@@ -394,7 +443,7 @@ export class Renderer {
     cancelAnimationFrame(r.raf);
     this.replay = null;
     for (const id of r.hide) this.map.setLayoutProperty(id, 'visibility', 'visible');
-    this.drawZones(r.c, true);
+    this.applyPure();
   }
 
   // everything that depends on the set of cities (after one is added or removed)
@@ -405,6 +454,7 @@ export class Renderer {
   tick(now, force = false) {
     if (!this._next) this._next = { zones: 0, streets: 0, bldg: 0, places: 0, proj: 0 };
     const n = this._next;
+    if (this.pureOn() !== this._pureState) this.applyPure();
     if (force || now > n.zones) { for (const c of this.world.cities) this.drawZones(c); n.zones = now + 250; }
     const sig = this.world.cities.map(c => c.grid.version).join(',');
     if ((force || now > n.streets) && sig !== this._streetSig) { this._streetSig = sig; this.drawStreets(); n.streets = now + 1500; }

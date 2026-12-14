@@ -147,3 +147,19 @@ Checked against the five goals. Where the game fell short, it was changed.
   show "no highway within 250 km" in a sparse country even where real roads exist. Lakes aren't used as water sources.
 - Mines and attractions outside Australia were written from general knowledge, so positions are approximate.
 - The imagery is CC BY-NC-SA, so the site must stay non-commercial and keep the credit (it's in the map credits and the menu).
+
+## Pure satellite view (2026-12-15)
+
+A **📷 Pure satellite** button (key P) next to 🛰 Satellite. It paints your cities into the photo itself
+(`js/photo.js`) instead of drawing map lines over a soft blob:
+- About 10 m per pixel, the same detail as the Sentinel-2 imagery.
+- Houses line the generated streets, with backyards, trees, the odd pool and sheds behind them. Shopping strips get big
+  roofs and car parks, industry gets big pale roofs, and CBD towers cast shadows.
+- Edges and parks are wobbled, so nothing comes out as 250 m squares.
+- Dry towns get brown yards and fewer trees, and the real ground shows through, so an outback town picks up its red dirt.
+- Streets, roads, rail, 3D buildings, project lines and markers are hidden. Labels stay.
+- It also works in the time-lapse, at half detail.
+- Night view and the zone-colour view switch back to the normal drawing automatically.
+
+It's off by default and remembered per browser (`boomtown_pure`). Painting takes about 0.3–0.6 s for a 200k city, so it
+repaints at most every 2 s while the city grows. The replay digest is unchanged (`ddba934a`).
