@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Boomtown - Monday Jeffrey</title>
+  <meta name="description" content="Found a city anywhere on Earth, on the real satellite map, and watch it grow.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+</head>
+<body>
+  <div id="map"></div>
+
+  <header id="top">
+    <a class="brand" href="/" title="Back to the desktop">BOOM<span>TOWN</span></a>
+    <select id="cityPick" style="display:none"></select>
+    <div class="stat big" id="hudPop"></div>
+    <div class="stat" id="hudGrowth"></div>
+    <div class="stat" id="hudRank"></div>
+    <div class="stat" id="hudMoney"></div>
+    <div class="spacer"></div>
+    <div id="speed">
+      <span id="hudDate"></span>
+      <button data-speed="0" title="Pause (Space)">❚❚</button>
+      <button data-speed="1" title="Normal (1)">▶</button>
+      <button data-speed="2" title="Fast (2)">▶▶</button>
+      <button data-speed="3" title="Fast (3)">▶▶▶</button>
+      <button data-speed="4" title="Time-lapse: a decade every few seconds (4)">⏩</button>
+    </div>
+    <button id="btnMenu" title="Menu">☰</button>
+  </header>
+
+  <nav id="rail">
+    <button data-tool="inspect" title="Inspect & survey"><span>🔍</span>Inspect</button>
+    <button data-tool="zone" title="Paint zones"><span>🏘️</span>Zones</button>
+    <button data-tool="transport" title="Roads, rail, airport, port"><span>🛣️</span>Transport</button>
+    <button data-tool="water" title="Water supply"><span>💧</span>Water</button>
+    <button data-tool="power" title="Electricity"><span>⚡</span>Power</button>
+    <button data-tool="services" title="Hospitals, universities, culture"><span>🏥</span>Services</button>
+    <button data-tool="economy" title="Industry & jobs"><span>🏭</span>Economy</button>
+    <hr>
+    <button data-tool="city" title="City overview"><span>📊</span>City</button>
+    <button data-tool="aus" title="League tables: your country and the world"><span>🏆</span>Rankings</button>
+  </nav>
+
+  <aside id="panel">
+    <div class="phead"><h3 id="panelTitle"></h3><button id="panelClose" title="Close">✕</button></div>
+    <div id="hint"></div>
+    <div id="panelBody"></div>
+  </aside>
+
+  <div id="limits" title="What limits your city's growth: click for details"></div>
+  <div id="replayYear"></div>
+  <div id="layers">
+    <button data-ovl="sat" class="on" title="Satellite / street map (M)">🛰 Satellite</button>
+    <button data-ovl="rain">🌧 Rain</button>
+    <button data-ovl="heat">🌡 Heat</button>
+    <button data-ovl="sun">☀ Sun</button>
+    <button data-ovl="suit">🧭 Potential</button>
+    <button data-ovl="resources">⛏ Resources</button>
+    <button data-ovl="night">🌙 Night</button>
+  </div>
+  <div id="legend"></div>
+  <div id="toasts"></div>
+  <div id="tip"></div>
+  <div id="modal"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

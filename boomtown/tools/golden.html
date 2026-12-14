@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><base href="../"><title>Boomtown golden run</title>
+<style>body{font:13px system-ui;margin:20px}pre{white-space:pre-wrap;font-size:11px}</style></head>
+<body>
+<h3>Boomtown golden run</h3>
+<p>A fixed-seed, offline 60-year run (fake flat terrain, no map tiles). Same code → same digest.
+Run it before and after a change: if the digest moves, the game plays differently.</p>
+<div id="out">running…</div>
+<pre id="detail"></pre>
+<script type="module">
+// Seed Math.random before any game module loads.
+let seed = 12345;
+Math.random = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+let clock = 1.7e12; Date.now = () => (clock += 1000);
+
+const { loadGrid } = await import('./js/geo.js');
+const { World, City } = await import('./js/sim.js');
+const { N, CELL, F } = await import('./js/city.js');
+const { buildStreets, placeBuildings } = await import('./js/streets.js');
+const { naturalSize } = await import('./js/site.js');
+const save = await import('./js/save.js');
+const { hash2 } = await import('./js/util.js');
+await loadGrid();
+
+// flat-ish land with gentle hills; optional sea to the south
+function fakeTerrain(g, seaRows = 0) {
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = j * N + i;
+    g.elev[k] = 60 + 40 * Math.sin(i / 23) * Math.cos(j / 31) + 15 * hash2(i, j, 4);
+    if (seaRows && j >= N - seaRows) { g.elev[k] = 0; g.flags[k] |= F.WATER; }
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = j * N + i; let s = 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= N || b >= N) continue;
+      const q = b * N + a;
+      if (!(g.flags[q] & F.WATER)) s = Math.max(s, Math.abs(g.elev[q] - g.elev[k]) / CELL);
+    }
+    g.slope[k] = s;
+  }
+  g.classify(); g.ready = true; g.version++;
+}
+// a fake "real town" footprint for adopted places
+function fakeReal(c) {
+  const g = c.grid, urban = new Uint8Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const d = Math.hypot(i - N / 2, j - N / 2);
+    if (d < 11) urban[j * N + i] = d < 2.5 ? 2 : (i > N / 2 + 6 && j < N / 2) ? 3 : 1;
+    if (Math.hypot(i - N / 2 - 40, j - N / 2 + 20) < 5) urban[j * N + i] = 1; // a neighbouring town
+  }
+  c.real = { urban };
+  g.blockReal = true;
+  for (let k = 0; k < N * N; k++) if (urban[k]) g.flags[k] |= F.REAL;
+  g.classify();
+}
+
+const NOGAS = location.search.includes('nogas');
+const PLAN = location.search.includes('plan');   // ?plan: let the auto-planner run instead of the script below
+const world = new World();
+world.tileTemplate = null;
+world.settings.challenge = true;   // the budget is on, as the game always played before god mode
+const a = world.foundCity('Testville', 121.5, -33.2);
+fakeTerrain(a.grid, 30); a.grid.blockReal = true; a.seed(world);
+const alice = world.places.find(p => p.id === 'alice');
+const b = world.adoptPlace(alice, 'Alice');
+fakeTerrain(b.grid); fakeReal(b); b.seed(world);
+a.autoPlan = b.autoPlan = PLAN;
+
+const log = [];
+const snap = () => world.cities.map(c => [c.name, c.pop, c.treasury, c.stats.target, c.stats.limiter, c.stats.q, c.grid.stats.house, c.grid.stats.com, c.grid.stats.ind]);
+const plan = {
+  0: () => {
+    a.startProject(world, 'genset', null, {});
+    a.startProject(world, 'bore', { lon: 121.6, lat: -33.1 }, { gl: 6, stock: 0 });
+    b.startProject(world, 'solar', { lon: 133.9, lat: -23.6 }, { mw: 110 });
+    b.startProject(world, 'agency', null, {});
+  },
+  12: () => a.addRoad(world, 'highway', [[121.5, -33.2], [121.89, -33.86]], 80, 400),
+  24: () => { a.startProject(world, 'mine', { lon: 121.4, lat: -32.9 }, { jobs: 1800, deposit: 'Test', commodity: 'gold', life: 35 }); a.startProject(world, 'dam', { lon: 121.7, lat: -33.0 }, { gl: 20 }); },
+  60: () => { b.startProject(world, 'airport', { lon: 133.9, lat: -23.8 }, {}); b.startProject(world, 'uni', { lon: 133.85, lat: -23.7 }, {}); },
+  // ?nogas: the refinery arrives with only diesel power (the case that used to empty the town)
+  100: () => NOGAS || a.startProject(world, 'gas', { lon: 121.55, lat: -33.15 }, { mw: 450 }),
+  120: () => { a.startProject(world, 'refinery', null, {}); b.startProject(world, 'hospital', { lon: 133.88, lat: -23.69 }, {}); b.addRoad(world, 'avenue', [[133.87, -23.70], [133.95, -23.75]], 9, 27); },
+  240: () => { a.startProject(world, 'desal', { lon: 121.5, lat: -33.5 }, { gl: 50 }); b.startProject(world, 'gas', { lon: 133.9, lat: -23.65 }, { mw: 450 }); },
+};
+for (let m = 0; m < 720; m++) {
+  if (!PLAN) plan[m]?.();
+  world.stepMonth();
+  if (m % 12 === 11) log.push([world.year, ...snap()]);
+}
+
+// save round-trip (own key backed up and restored so a real save is never touched)
+const KEY = 'boomtown_save_v1', backup = localStorage.getItem(KEY);
+save.saveGame(world);
+const blob = localStorage.getItem(KEY);
+const w2 = new World();
+save.loadGame(w2);
+for (const c of w2.cities) { fakeTerrain(c.grid, c.name === 'Testville' ? 30 : 0); if (c.adopted) fakeReal(c); else c.grid.blockReal = true; save.applyPending(c, w2); }
+if (backup == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, backup);
+const rt = w2.cities.map(c => [c.name, c.pop, c.stats.target, c.grid.stats.house]);
+
+// streets and buildings
+const art = world.cities.map(c => {
+  const net = buildStreets(c.grid, new Map());
+  let pts = 0; for (const l of net.lines) pts += l.pts.length;
+  const v = [-3000, -3000, 3000, 3000];
+  const bl = placeBuildings(c.grid, net, v, 24000);
+  let h = 0; for (const f of bl) h = (h * 31 + f.properties.h) | 0;
+  return [c.name, net.lines.length, pts, bl.length, h];
+});
+const probe = new City(world, 'probe', 145.0, -35.0, null);
+const nat = naturalSize(probe, world);
+
+let lv = 0;
+for (const c of world.cities) for (let k = 0; k < N * N; k += 7) lv = (lv * 31 + Math.round(c.grid.lv[k] * 1e6) + c.grid.zone[k] * 7 + c.grid.level[k]) | 0;
+
+const result = { log, rt, art, nat, lv, places: world.places.slice(0, 12).map(p => [p.id, p.pop]), news: world.news.length, saveLen: blob.length };
+const text = JSON.stringify(result);
+let hsh = 2166136261; for (let i = 0; i < text.length; i++) { hsh ^= text.charCodeAt(i); hsh = Math.imul(hsh, 16777619); }
+window.golden = { digest: (hsh >>> 0).toString(16), result };
+document.getElementById('out').innerHTML = `<b>digest ${(hsh >>> 0).toString(16)}</b> · final pops ${world.cities.map(c => c.name + ' ' + Math.round(c.pop)).join(', ')}`;
+document.getElementById('detail').textContent = JSON.stringify(result, null, 1);
+</script>
+</body>
+</html>
