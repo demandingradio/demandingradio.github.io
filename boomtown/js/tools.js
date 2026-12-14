@@ -1,6 +1,7 @@
 // Map input: inspect, zone painting, drawing transport lines, and placing projects.
 import { CATALOG, canBuild, projCost, federalShare } from './catalog.js';
 import { N, Z, F } from './city.js';
+import { paintDisc, RES_TYPES, ERASE } from './paintres.js';
 import { clamp, haversine, fmtMoney, fmtKm, esc, ptFeat, lineFeat, polyFeat } from './util.js';
 
 export const ZONE_TYPES = [
@@ -18,6 +19,7 @@ export class Tools {
     this.zone = Z.RES; this.brush = 1;
     this.lineType = null; this.pts = [];
     this.siteType = null;
+    this.res = RES_TYPES[0].id; this.resKm = 6;   // resource brush
     this.tip = document.getElementById('tip');
     const m = app.map;
     m.on('click', e => this.click(e));
@@ -39,6 +41,8 @@ export class Tools {
     this.lineType = opt.lineType || null;
     this.siteType = opt.siteType || null;
     if (opt.zone != null) this.zone = opt.zone;
+    if (opt.res != null) this.res = opt.res;
+    this.app.render.painting = mode === 'res'; this.app.render.showPaint();
     m.getCanvas().style.cursor = mode === 'inspect' ? '' : 'crosshair';
     if (mode === 'line') m.doubleClickZoom.disable(); else m.doubleClickZoom.enable();
     this.app.render.preview([]);
@@ -71,6 +75,13 @@ export class Tools {
   }
 
   down(e) {
+    if (this.mode === 'res' && e.originalEvent.button === 0) {
+      e.preventDefault();
+      this.app.map.dragPan.disable();
+      this.painting = true; this.lastRes = null;
+      this.resAt(e.lngLat.lng, e.lngLat.lat);
+      return;
+    }
     if (this.mode === 'zone' && e.originalEvent.button === 0) {
       if (!this.city?.grid.ready) return;
       e.preventDefault();
@@ -85,13 +96,17 @@ export class Tools {
     if (!this.painting) return;
     this.painting = false;
     this.app.map.dragPan.enable();
+    if (this.mode === 'res') { this.app.ui.refresh(); return; }
     const c = this.city;
     if (c && this.painted) { c.grid.tally(); c.grid.computeLandValue(c); this.app.ui.refresh(); this.painted = 0; }
   }
 
   move(e) {
     const { lng, lat } = e.lngLat;
-    if (this.mode === 'zone') {
+    if (this.mode === 'res') {
+      if (this.painting) this.resAt(lng, lat);
+      this.resPreview(lng, lat);
+    } else if (this.mode === 'zone') {
       if (this.painting) this.paintAt(lng, lat);
       this.brushPreview(lng, lat);
     } else if (this.mode === 'line') this.linePreview(lng, lat, e.point);
@@ -99,6 +114,25 @@ export class Tools {
       const now = performance.now();
       if (now - (this._lastEval || 0) > 70) { this._lastEval = now; this.sitePreview(lng, lat, e.point); }
     }
+  }
+
+  // ---------------- resource brush (anywhere on Earth, no city needed)
+  resAt(lon, lat) {
+    const pts = [[lon, lat]], L = this.lastRes;
+    if (L) { // fill in fast strokes
+      const km = haversine(L[0], L[1], lon, lat), n = Math.ceil(km / (this.resKm * 0.5));
+      for (let s = 1; s < n; s++) pts.unshift([L[0] + (lon - L[0]) * s / n, L[1] + (lat - L[1]) * s / n]);
+    }
+    this.lastRes = [lon, lat];
+    let n = 0;
+    for (const [a, b] of pts) n += paintDisc(a, b, this.resKm, this.res);
+    if (n) this.app.render.refreshPaint();
+  }
+  resPreview(lon, lat) {
+    const ring = [], ry = this.resKm / 111, rx = ry / Math.max(0.15, Math.cos(lat * Math.PI / 180));
+    for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; ring.push([lon + Math.cos(a) * rx, lat + Math.sin(a) * ry]); }
+    const t = RES_TYPES.find(x => x.id === this.res);
+    this.app.render.preview([polyFeat(ring, { c: this.res === ERASE ? '#cc3333' : t.col })]);
   }
 
   // ---------------- zoning

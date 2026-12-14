@@ -1,6 +1,7 @@
 // All the DOM: top bar, tool rail, side panel views, capacity widget, toasts, dialogs.
 import { CATALOG, GROUPS, canBuild, projCost, projCount } from './catalog.js';
 import { ZONE_TYPES } from './tools.js';
+import { RES_TYPES, ERASE, deposits, fertileCells, clearAll as clearPaint } from './paintres.js';
 import { Z, F, RES_CAP, COM_CAP, IND_CAP } from './city.js';
 import { OVERLAY_LEGEND } from './render.js';
 import { survey, grade } from './site.js';
@@ -107,11 +108,13 @@ export class UI {
     if (v === 'city') this.showCity(true);
     else if (v.startsWith('build:')) this.showBuild(v.slice(6), true);
     else if (v === 'zone') this.showZone(true);
+    else if (v === 'paint') this.showPaint(true);
     else if (v === 'aus') this.showAus(true);
   }
   railClick(tool) {
     const app = this.app;
     if (tool === 'aus') return this.showAus();
+    if (tool === 'paint') { app.tools.set('res'); return this.showPaint(); }   // works before you have a city
     if (!app.city) { this.toast('Found a city first: click anywhere on the map to survey a site.', 'warn'); return this.showWelcome(); }
     if (tool === 'city') { app.tools.set('inspect'); return this.showCity(); }
     if (tool === 'inspect') { app.tools.set('inspect'); return this.showCity(); }
@@ -123,6 +126,7 @@ export class UI {
   onTool(mode) {
     $('#hint').style.display = mode === 'inspect' ? 'none' : 'block';
     $('#hint').innerHTML = mode === 'zone' ? 'Left-drag to paint zones · right-drag or WASD to pan · Esc to finish'
+      : mode === 'res' ? 'Left-drag to paint resources anywhere on Earth · right-drag or WASD to pan · Esc to finish'
       : mode === 'line' ? 'Click to add points · double-click / Enter to build · Backspace undo · Esc cancel'
         : mode === 'site' ? 'Move over the map to check a site · click to build · Esc cancel' : '';
   }
@@ -374,6 +378,23 @@ export class UI {
   }
 
   // ---------------- zoning
+  // god mode: paint resources anywhere, then build mines and plants on them
+  showPaint(live = false) {
+    const app = this.app, t = app.tools, c = app.city;
+    const deps = deposits();
+    const mined = new Set(app.world.cities.flatMap(x => x.projects.filter(p => p.type === 'mine' && p.status !== 'closed').map(p => p.data.deposit)));
+    const fert = c ? fertileCells(c.lon, c.lat) : 0;
+    const pick = (id, name, col, icon) => `<button data-act="res" data-v="${id}" class="${t.res === id && t.mode === 'res' ? 'on' : ''}" style="--zc:${col}"><i></i>${icon} ${name}</button>`;
+    this.open('paint', `
+      <div class="zonebtns">${RES_TYPES.map(r => pick(r.id, r.name, r.col, r.icon)).join('')}${pick(ERASE, 'Eraser', '#cc3333', '🧽')}</div>
+      <h4>Brush</h4>
+      <div class="seg">${[[2, '2 km'], [6, '6 km'], [15, '15 km'], [40, '40 km']].map(([r, n]) => `<button data-act="reskm" data-v="${r}" class="${t.resKm === r ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <p class="sub">You're the god here: paint a resource wherever you like, real or not. Each painted patch of a mineral becomes a deposit (bigger patch = bigger deposit). Build a ⛏ Mine on it from Economy, then a processing plant. Painted farmland feeds the farming jobs of any city within 60 km.</p>
+      <h4>Your deposits</h4>
+      ${deps.length ? `<table class="kv">${deps.map(d => `<tr><td><a data-act="flyto" data-v="${d.lon},${d.lat}">${esc(d.name.replace(' ✦', ''))}</a> <small>${d.sizeName}</small></td><td>${mined.has(d.name) ? '⛏ mined' : '<small>untapped</small>'}</td></tr>`).join('')}</table>` : '<p class="sub">None yet.</p>'}
+      ${c ? `<p class="sub">🌾 ${esc(c.name)}: ${fert ? `${fmtInt(fert * 4.6)} km² of painted farmland nearby (+${fmtInt(2600 * Math.min(1.5, fert / 250))} farm jobs)` : 'no painted farmland within 60 km'}.</p>` : ''}
+      <div class="btns"><button data-act="clearpaint">Remove all painted resources</button></div>`, '🎨 Resources');
+  }
   showZone(live = false) {
     const app = this.app, c = app.city, t = app.tools, g = c.grid, s = c.stats;
     const st = g.stats || g.tally();
@@ -474,6 +495,10 @@ const ACTIONS = {
     if (b.dataset.survey) setTimeout(() => app.surveyAt(lo, la), 1900);
   },
   zone(v, b, app) { app.tools.set('zone', { zone: +v }); this.showZone(true); },
+  res(v, b, app) { app.tools.set('res', { res: +v }); this.showPaint(true); },
+  reskm(v, b, app) { app.tools.resKm = +v; this.showPaint(true); },
+  flyto(v, b, app) { const [lo, la] = v.split(',').map(Number); app.map.flyTo({ center: [lo, la], zoom: Math.max(app.map.getZoom(), 9) }); },
+  clearpaint(v, b, app) { if (!confirm('Remove every resource you have painted? Mines already built keep running.')) return; clearPaint(); app.render.refreshPaint(true); this.showPaint(true); },
   brush(v, b, app) { app.tools.brush = +v; this.showZone(true); },
   autozone(v, b, app) { app.city.autoZone = !app.city.autoZone; this.showZone(true); },
   zoneview(v, b, app) { app.render.showZones = !app.render.showZones; app.render.drawZones(app.city, true); this.showZone(true); },

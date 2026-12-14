@@ -4,6 +4,7 @@ import { COAST } from '../data/coast.js';
 import { RIVERS } from '../data/rivers.js';
 import { BORDERS } from '../data/borders.js';
 import { MINERALS, DRAWS } from '../data/resources.js';
+import { depositRows } from './paintres.js';
 import { MINERALS_WORLD, DRAWS_WORLD } from '../data/resources_world.js';
 import { clamp, haversine, pointSegKm } from './util.js';
 
@@ -138,8 +139,9 @@ export function nearestRiver(lon, lat, { perennialOnly = false, cutoffKm = 600 }
 
 const ALL_MINERALS = MINERALS.concat(MINERALS_WORLD), ALL_DRAWS = DRAWS.concat(DRAWS_WORLD);
 export { ALL_MINERALS, ALL_DRAWS };
+// real deposits plus any the player has painted (js/paintres.js)
 export function nearbyMinerals(lon, lat, km = 300) {
-  return ALL_MINERALS.map(m => ({ name: m[0], lon: m[1], lat: m[2], commodity: m[3], size: m[4], d: haversine(lon, lat, m[1], m[2]) }))
+  return ALL_MINERALS.concat(depositRows()).map(m => ({ name: m[0], lon: m[1], lat: m[2], commodity: m[3], size: m[4], d: haversine(lon, lat, m[1], m[2]) }))
     .filter(m => m.d <= km).sort((a, b) => a.d - b.d);
 }
 export function nearbyDraws(lon, lat, km = 500) {
