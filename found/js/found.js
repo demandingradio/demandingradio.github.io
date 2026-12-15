@@ -35,7 +35,7 @@
   }
   document.documentElement.style.setProperty('--grain', 'url(' + grainURL() + ')');
   let toastT = 0;
-  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); }
+  function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 1800); }
 
   /* ---------- sound: a pencil, a marker, a page ---------- */
   let ac = null, noise = null;
@@ -314,6 +314,8 @@
     const lines = poemLines(page.id, keep);
     if (!lines.length) s.innerHTML = '<span class="hint">tap the words you want to keep</span>';
     else {
+      // the first time a poem gets a second line, say why
+      if (lines.length > 1 && !save.toldBreaks) { save.toldBreaks = true; store(); toast('a new line starts where you skip words, or after a full stop', 4200); }
       // two lines at most: if it's long, show the newest end of it
       let t = lines.join(' / ');
       const max = Math.floor(s.clientWidth / 7.4) * 2;
