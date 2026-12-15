@@ -105,7 +105,9 @@
       let rx = b.vx, ry = b.vy + cruise;
       [rx, ry] = limit(rx, ry, M);
       b.vx = rx; b.vy = ry - cruise;
-      if (b.vy > -cruise * 0.35) b.vy = -cruise * 0.35;
+      // held, they can turn and drop back down the screen, as a murmuration wheels
+      const floor = flock.held ? -1.2 : 0.35; // negative: held, they may wheel round and fly back
+      if (b.vy > -cruise * floor) b.vy = -cruise * floor;
       b.x += b.vx * dt; b.y += b.vy * dt;
       b.flap += dt * b.flapRate * (1 + Math.min(1, Math.hypot(fx, fy) / 400));
       b.calm += dt;

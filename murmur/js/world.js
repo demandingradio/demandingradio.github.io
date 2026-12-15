@@ -30,7 +30,7 @@
         { at: 160, tip: 'Hold your thumb down. They come to you.' },
         { at: 520, strays: 2, x: 0.28 },
         { at: 900, strays: 3, x: 0.74 },
-        { at: 1250, tip: 'Let go, and they spread out.' },
+        { at: 1250, tip: 'Let go, and they sing. Lost birds hear the song and come.' },
         { at: 1500, strays: 2, x: 0.5 },
         { at: 1850, strays: 3, x: 0.18 },
         { at: 2250, strays: 2, x: 0.82 },
@@ -41,7 +41,7 @@
       tint: [255, 120, 80, 0.2], birdCol: '#1e191c', music: { root: 57, mode: 'maj' },
       events: [
         { at: 250, strays: 3, x: 0.7 },
-        { at: 600, tip: 'A hawk takes the bird that’s alone. Keep them close.' },
+        { at: 600, tip: 'A hawk takes the bird that’s alone. Hold them close, and they hush.' },
         { at: 750, hawk: -1 },
         { at: 1150, strays: 2, x: 0.25 },
         { at: 1550, hawk: 1 },
@@ -54,7 +54,7 @@
       name: 'The Coast', when: 'twilight', biome: 'coast',
       tint: [110, 95, 170, 0.26], birdCol: '#1b1820', music: { root: 59, mode: 'min' },
       events: [
-        { at: 200, tip: 'Sea stacks. Find the gaps.' },
+        { at: 200, tip: 'Sea stacks. Drop back low to see them coming.' },
         { at: 420, rocks: 'gap', gap: 0.62, w: 110 },
         { at: 800, strays: 2, x: 0.35 },
         { at: 1000, rocks: 'gap', gap: 0.3, w: 100 },

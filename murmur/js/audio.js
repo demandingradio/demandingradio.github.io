@@ -75,6 +75,11 @@
     bed.wind = loop(500, 0.6);
     bed.sea = loop(300, 0.5, 'lowpass');
     bed.rain = loop(5000, 0.4, 'highpass');
+    // the murmur itself: a tight flock's wings, a soft rushing that breathes
+    bed.wings = loop(1100, 0.9);
+    const lfo = ac.createOscillator(); lfo.frequency.value = 0.35;
+    const lg = ac.createGain(); lg.gain.value = 350;
+    lfo.connect(lg); lg.connect(bed.wings.f.frequency); lfo.start();
   }
   function glide(param, v, t) { if (!ac) return; param.cancelScheduledValues(ac.currentTime); param.setTargetAtTime(v, ac.currentTime, t || 0.6); }
 
@@ -82,6 +87,8 @@
   let key = { root: 62, mode: 'maj' }, chordIdx = 0, tick = 0, nextT = 0, running = false;
   let singersFn = null;      // () => [{x 0..1, y 0..1, id}]
   let level = 0;             // 0..1 how full the flock is
+  let song = 0;              // 0 = held close (a hush), 1 = let go (they sing)
+  let onSing = null;         // (id, delaySeconds) so the picture can show who sang
   const BEAT = 60 / 92 / 2;  // eighth notes at 92 bpm
 
   function setChord(i) {
@@ -124,23 +131,43 @@
       if (tick % 32 === 0) { setChord(chordIdx++); }
       const birds = singersFn ? singersFn() : [];
       const n = birds.length;
-      if (n) {
-        // fuller flocks sing more often and in more voices
-        const voices = Math.min(4, 1 + Math.floor(n / 14));
-        const p = 0.32 + Math.min(0.5, n / 80);
-        const strong = tick % 4 === 0;
+      const strong = tick % 4 === 0;
+      const sc = PENT[key.mode];
+      const sing = (bd, midi, gain, at) => {
+        whistle(at, midi, gain, bd.x * 2 - 1);
+        if (onSing) onSing(bd.id, at - ac.currentTime);
+      };
+      if (n && song < 0.5) {
+        // held close: a hush. One soft voice now and then, near the flock's middle.
+        if (strong && Math.random() < 0.7) {
+          const bd = birds[(tick * 7) % n];
+          const st = Math.max(0, Math.min(9, Math.floor(bd.x * 10)));
+          sing(bd, key.root + 12 + sc[st % 5] + 12 * Math.floor(st / 5), 0.03, t + Math.random() * 0.01);
+        }
+      } else if (n) {
+        // let go: the flock sings. More of them, louder, each in its own place.
+        const voices = Math.min(5, 1 + Math.floor(n / 9));
+        const p = 0.45 + Math.min(0.45, n / 60);
         if (strong || Math.random() < p) {
           const used = new Set();
           for (let v = 0; v < voices; v++) {
-            if (!strong && v > 0 && Math.random() < 0.5) continue;
-            const b = birds[(tick * 7 + v * 13) % n];
-            const sc = PENT[key.mode];
-            // across the screen = up the scale, two octaves
-            const step = Math.max(0, Math.min(9, Math.floor(b.x * 10)));
-            if (used.has(step)) continue;
-            used.add(step);
-            const midi = key.root + 12 + sc[step % 5] + 12 * Math.floor(step / 5);
-            whistle(t + Math.random() * 0.015, midi, (strong ? 0.085 : 0.06) * (0.6 + 0.4 * (1 - b.y)), b.x * 2 - 1);
+            if (!strong && v > 0 && Math.random() < 0.4) continue;
+            const bd = birds[(tick * 7 + v * 13) % n];
+            // across the screen = up the scale; the ones out front sing an octave up
+            let st = Math.floor(bd.x * 10) + (bd.id % 3) - 1;
+            if (bd.y < 0.4) st += 5;
+            st = Math.max(0, Math.min(14, st));
+            if (used.has(st)) continue;
+            used.add(st);
+            const midi = key.root + 12 + sc[st % 5] + 12 * Math.floor(st / 5);
+            const gain = (strong ? 0.1 : 0.075) * (0.7 + 0.3 * (1 - bd.y));
+            const at = t + Math.random() * 0.015;
+            sing(bd, midi, gain, at);
+            // sometimes a little two-note phrase
+            if (Math.random() < 0.22) {
+              const st2 = Math.min(14, st + 1 + (bd.id % 2));
+              whistle(at + BEAT, key.root + 12 + sc[st2 % 5] + 12 * Math.floor(st2 / 5), gain * 0.8, bd.x * 2 - 1);
+            }
           }
         }
       }
@@ -182,6 +209,7 @@
     unlock() { const a = init(); if (a && a.state === 'suspended') a.resume(); },
     start, stop,
     setSingers(fn) { singersFn = fn; },
+    setOnSing(fn) { onSing = fn; },
     setKey(k) {
       key = k; chordIdx = 0;
       if (ac) setChord(0);
@@ -190,8 +218,10 @@
     mix(o) {
       if (!ac) return;
       level = o.level;
-      bed.pad.g.gain.setTargetAtTime(0.02 + 0.05 * level, ac.currentTime, 1.2);
-      bed.pad.f.frequency.setTargetAtTime(500 + 1400 * level, ac.currentTime, 1.5);
+      song = o.song || 0;
+      bed.wings.g.gain.setTargetAtTime((1 - song) * (0.015 + 0.06 * level), ac.currentTime, 0.35);
+      bed.pad.g.gain.setTargetAtTime(0.02 + 0.05 * level * (0.6 + 0.4 * song), ac.currentTime, 1.2);
+      bed.pad.f.frequency.setTargetAtTime(450 + 700 * level + 900 * song * level, ac.currentTime, 1.0);
       bed.wind.g.gain.setTargetAtTime(0.012 + o.wind * 0.12, ac.currentTime, 0.4);
       bed.wind.f.frequency.setTargetAtTime(380 + o.wind * 600, ac.currentTime, 0.6);
       bed.sea.g.gain.setTargetAtTime(o.sea * 0.09, ac.currentTime, 1.2);
@@ -203,6 +233,13 @@
       const sc = PENT[key.mode];
       whistle(t, key.root + 24 + sc[2], 0.07, x * 2 - 1);
       whistle(t + 0.08, key.root + 24 + sc[4], 0.06, x * 2 - 1);
+    },
+    // a resting bird hears the song and answers
+    heard(x) {
+      if (!ac || muted) return;
+      const t = ac.currentTime, sc = PENT[key.mode];
+      whistle(t, key.root + 24 + sc[4], 0.05, x * 2 - 1);
+      whistle(t + 0.12, key.root + 24 + sc[3], 0.045, x * 2 - 1);
     },
     lost(x) {
       if (!ac || muted) return;
