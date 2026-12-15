@@ -34,6 +34,8 @@
   let flock, world, strays, hawks, strikes, feathers, flashes, lostLog;
   let tipIdx, spawnIdx, legNow, legStats, tStorm, finaleT, wind, peak;
   let lastT = 0, timeScale = 1;
+  let song = 0, rings = [], ringT = 0;   // song: 0 held close, 1 let go and singing
+  const CALL = 175;                      // how far the song carries to a resting bird
   const chunks = new Map();
 
   function newFlight(seed) {
@@ -51,6 +53,7 @@
     tipIdx = 0; spawnIdx = 0; legNow = -1; tStorm = 1.5; finaleT = 0; wind = 0; peak = START_BIRDS;
     legStats = LEGS.map(() => ({ lost: 0, joined: 0 }));
     lostLog = 0;
+    song = 0; rings = []; ringT = 0;
   }
 
   // distance of the flock's "line" on screen
@@ -79,6 +82,8 @@
     // don't outrun the screen
     const top = camY + 70;
     if (b.y < top) fy += (top - b.y) * 14;
+    const bot = camY + VH - 26;
+    if (b.y > bot) fy -= (b.y - bot) * 16;
     // rocks: they flinch from what's close
     for (const r of world.rocks) {
       const dy = b.y - r.y;
@@ -126,7 +131,7 @@
 
   function joinStray(s) {
     s.joined = true;
-    const b = F.makeBird(s.x, s.y, 0, -CRUISE * 0.6);
+    const b = F.makeBird(s.x, s.y, s.vx || 0, s.vy || -CRUISE * 0.6);
     b.calm = 0;
     flock.birds.push(b);
     legStats[Math.max(0, legNow)].joined++;
@@ -219,8 +224,17 @@
       const [x, y] = toWorld(pointer.x, pointer.y);
       flock.held = true;
       flock.tx = Math.max(10, Math.min(W - 10, x));
-      flock.ty = Math.max(camY + 80, y - 70);
+      flock.ty = Math.min(camY + VH - 46, Math.max(camY + 80, y - 70));
     } else flock.held = false;
+
+    // let go and they sing; hold them and they hush. The finale is all song.
+    if (phase === 'finale') song = Math.min(1, song + dt);
+    else song = flock.held ? Math.max(0, song - dt * 2.5) : Math.min(1, song + dt * 1.2);
+    ringT -= dt;
+    if (song > 0.45 && ringT <= 0 && flock.live) { ringT = 1.25; rings.push({ x: flock.cx, y: flock.cy, t: 0 }); }
+    for (const rg of rings) { rg.t += dt; rg.y -= flock.cruise * dt; }
+    rings = rings.filter((rg) => rg.t < 1.6);
+    for (const b of flock.birds) if (b.singIn != null) { b.singIn -= dt; if (b.singIn <= 0) { b.glow = 1; b.singIn = null; } } else if (b.glow) b.glow = Math.max(0, b.glow - dt * 2.2);
 
     // tips
     while (tipIdx < world.tips.length && world.tips[tipIdx].d <= D + 60) { showTip(world.tips[tipIdx].text); tipIdx++; }
@@ -270,15 +284,31 @@
       for (const L of world.lights) if (L.on && Math.hypot(b.x - L.x, b.y - L.y) < 15) lose(b, 'lured');
     }
 
-    // strays waiting on the ground lift and join when the flock passes close
+    // strays rest on the ground. They join if the flock passes right over them,
+    // or, if the flock is singing, they hear it from far off and fly in.
     for (const s of strays) {
       if (s.joined) continue;
       s.ph += dt;
-      if (s.y < camY - 40 || s.y > camY + VH + 40) continue;
+      if (s.coming) {
+        s.t += dt;
+        const dx = flock.cx - s.x, dy = flock.cy - s.y, d = Math.hypot(dx, dy) || 0.01;
+        const sp = 150 + s.t * 40;
+        s.vx += ((dx / d) * sp - s.vx) * Math.min(1, dt * 3);
+        s.vy += ((dy / d) * sp - flock.cruise - s.vy) * Math.min(1, dt * 3);
+        s.x += s.vx * dt; s.y += s.vy * dt; s.flap += dt * 14;
+      } else {
+        if (s.y < camY - 40 || s.y > camY + VH + 40) continue;
+        if (song > 0.5 && flock.live && Math.hypot(s.x - flock.cx, s.y - flock.cy) < CALL) {
+          s.coming = true; s.t = 0; s.vx = 0; s.vy = -flock.cruise * 0.3; s.flap = 0;
+          S.heard(Math.max(0, Math.min(1, s.x / W)));
+          continue;
+        }
+      }
       for (const b of flock.birds) {
         if (!b.alive) continue;
         if (Math.abs(b.y - s.y) < 36 && Math.abs(b.x - s.x) < 36 && Math.hypot(b.x - s.x, b.y - s.y) < 34) { joinStray(s); break; }
       }
+      if (s.coming && !s.joined && s.t > 5) joinStray(s);
     }
 
     // lightning
@@ -318,6 +348,7 @@
       wind: Math.min(1, Math.abs(wind) / 180) + (leg.biome === 'mountains' ? 0.15 : 0.03),
       sea: leg.biome === 'sea' ? 1 : leg.biome === 'coast' ? 0.6 : leg.biome === 'estuary' ? 0.25 : 0,
       rain: storm ? 1 : 0,
+      song,
     });
 
     if (phase === 'fly') {
@@ -441,9 +472,28 @@
     }
   }
 
+  function drawRings(night) {
+    // the song spreading out from the flock: how far it carries
+    for (const rg of rings) {
+      const k = rg.t / 1.6;
+      const a = (1 - k) * 0.32 * Math.min(1, song * 1.6 + 0.2);
+      g.strokeStyle = night ? `rgba(210,225,255,${a})` : `rgba(255,244,215,${a})`;
+      g.lineWidth = Math.max(1, 1.6 * scale);
+      g.beginPath(); g.arc(sx(rg.x), sy(rg.y), (30 + k * (CALL - 30)) * scale, 0, 7); g.stroke();
+    }
+  }
+
   function drawStrays(night) {
     for (const s of strays) {
       if (s.joined) continue;
+      if (s.coming) {
+        const x = sx(s.x), y = sy(s.y);
+        g.fillStyle = night ? 'rgba(220,230,255,0.25)' : 'rgba(255,240,200,0.3)';
+        g.beginPath(); g.arc(x, y, 9 * scale, 0, 7); g.fill();
+        g.fillStyle = night ? '#cfd4e6' : '#2a2124';
+        g.beginPath(); birdPath(x, y, Math.atan2(s.vy, s.vx), 10 * scale, s.flap); g.fill();
+        continue;
+      }
       const y = sy(s.y);
       if (y < -30 || y > SH + 30) continue;
       const x = sx(s.x);
@@ -466,6 +516,12 @@
       birdPath(sx(b.x), sy(b.y), Math.atan2(b.vy, b.vx), 10 * scale, b.flap);
     }
     g.fill();
+    // the ones singing right now light up
+    for (const b of flock.birds) {
+      if (!b.alive || !b.glow) continue;
+      g.fillStyle = `rgba(255,246,215,${0.55 * b.glow})`;
+      g.beginPath(); g.arc(sx(b.x), sy(b.y), (4 + (1 - b.glow) * 9) * scale, 0, 7); g.fill();
+    }
     // new arrivals glow for a moment
     for (const b of flock.birds) {
       if (!b.alive || b.calm > 1.2) continue;
@@ -667,6 +723,7 @@
     drawStrikes();
     drawShadows();
     drawRocks();
+    drawRings(night);
     drawStrays(night);
     drawTint(D);
     drawLights();
@@ -739,6 +796,7 @@
     panel(null);
     $('hud').classList.remove('hidden');
     S.setSingers(singers);
+    S.setOnSing((id, delay) => { const b = flock.birds.find((o) => o.id === id); if (b) b.singIn = Math.max(0, delay); });
     S.setKey(LEGS[0].music);
     S.start();
     legNow = -1;
@@ -808,6 +866,6 @@
   for (let i = 0; i < 40; i++) { const b = F.makeBird(W / 2 + (Math.random() - 0.5) * 120, camY + VH * (0.3 + Math.random() * 0.3), 0, -CRUISE * 0.35); b.calm = 99; flock.birds.push(b); }
   for (const b of flock.birds) b.y = camY + VH * (0.3 + Math.random() * 0.25);
   bestLine();
-  window.__murmur = { set timeScale(v) { timeScale = v; }, stats() { return { live: flock.birds.filter((b) => b.alive).length, legStats, D: Math.round(flyD()), phase }; }, jump(d) { const ny = -(d + VH * 0.62); const dy = ny - camY; camY = ny; for (const b of flock.birds) b.y += dy; while (tipIdx < world.tips.length && world.tips[tipIdx].d < d) tipIdx++; while (spawnIdx < world.spawns.length && world.spawns[spawnIdx].d < d) spawnIdx++; for (const s of strays) if (-s.y < d) s.joined = true; }, get strikes() { return strikes; }, get hawks() { return hawks; }, get flock() { return flock; }, get world() { return world; }, get camY() { return camY; }, set camY(v) { camY = v; }, fly, get phase() { return phase; }, flyD };
+  window.__murmur = { set timeScale(v) { timeScale = v; }, stats() { return { live: flock.birds.filter((b) => b.alive).length, legStats, D: Math.round(flyD()), phase }; }, jump(d) { const ny = -(d + VH * 0.62); const dy = ny - camY; camY = ny; for (const b of flock.birds) b.y += dy; while (tipIdx < world.tips.length && world.tips[tipIdx].d < d) tipIdx++; while (spawnIdx < world.spawns.length && world.spawns[spawnIdx].d < d) spawnIdx++; for (const s of strays) if (-s.y < d) s.joined = true; }, get strikes() { return strikes; }, get song() { return song; }, sim(n) { for (let i = 0; i < n && (phase === 'fly' || phase === 'finale'); i++) update(1 / 60); return phase; }, setPointer(p) { pointer = p; }, get VH() { return VH; }, get scale() { return scale; }, get strays() { return strays; }, get hawks() { return hawks; }, get flock() { return flock; }, get world() { return world; }, get camY() { return camY; }, set camY(v) { camY = v; }, fly, get phase() { return phase; }, flyD };
   requestAnimationFrame((t) => { lastT = t; frame(t); });
 })();
