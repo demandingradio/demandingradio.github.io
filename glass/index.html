@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glass - Monday Jeffrey</title>
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <header id="bar">
+    <button id="toPlates" class="ghost">← plates</button>
+    <div id="head"><div id="num"></div><h1 id="title"></h1><p id="note"></p></div>
+    <div id="tools"><button id="reset" class="ghost">clear</button><button id="mute" class="ghost">sound on</button></div>
+  </header>
+  <div id="help">drag glass from the tray<br>scroll to turn it, shift for fine<br>right-click to put it back</div>
+
+  <div id="done"><p id="doneText"></p><button id="next">next plate</button><button id="stay" class="ghost">stay</button></div>
+
+  <main id="menu">
+    <div class="intro">
+      <h1>Glass</h1>
+      <p class="sub">a light table</p>
+      <p>A beam of white light, and a tray of mirrors, prisms and lenses. The light does what real light does: it bends going into glass, splits into its colours, and gets trapped inside when the angle is steep enough. Each plate asks for light somewhere.</p>
+    </div>
+    <div id="grid"></div>
+    <p class="foot"><a href="/">← mondayjeffrey.com</a></p>
+  </main>
+
+  <div id="small">Glass is made for a computer: a mouse, a scroll wheel and a big screen.<br><button id="anyway" class="ghost">open it anyway</button></div>
+
+  <script src="js/optics.js?v=1"></script>
+  <script src="js/plates.js?v=1"></script>
+  <script src="js/sound.js?v=1"></script>
+  <script src="js/bench.js?v=1"></script>
+  <script src="js/main.js?v=1"></script>
+</body>
+</html>
