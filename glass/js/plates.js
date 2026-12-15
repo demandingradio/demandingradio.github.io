@@ -8,6 +8,7 @@
   window.PLATES = [
     {
       id: 'first', name: 'First light',
+      hint: { text: 'Put the mirror on the beam, right under the circle, then turn it until the light goes straight up.', pieces: [{kind: 'mirror', x: 1000, y: 520, a: -0.7854}] },
       note: 'A lamp, and somewhere for its light to go. Drag the mirror onto the table and turn it with the scroll wheel.',
       after: 'Light leaves a mirror at the angle it arrived.',
       sources: [{ x: 90, y: 520, a: 0, w: 10 }],
@@ -16,6 +17,7 @@
     },
     {
       id: 'around', name: 'Around',
+      hint: { text: 'Down, along underneath the wall, then up. Three mirrors at the corners, all at 45°.', pieces: [{kind: 'mirror', x: 400, y: 170, a: 0.7854},{kind: 'mirror', x: 400, y: 600, a: 0.7854},{kind: 'mirror', x: 1120, y: 600, a: -0.7854}] },
       note: 'Light only goes in straight lines. That has never stopped anyone.',
       after: 'Two mirrors, and the wall might as well not be there.',
       sources: [{ x: 90, y: 170, a: 0, w: 10 }],
@@ -25,15 +27,16 @@
     },
     {
       id: 'half', name: 'Half',
+      hint: { text: 'The half mirror goes on the beam, right under the top circle, at 45°.', pieces: [{kind: 'splitter', x: 640, y: 380, a: -0.7854}] },
       note: 'A half-silvered mirror keeps half of what reaches it and lets the rest through.',
       after: 'One beam, two places at once.',
       sources: [{ x: 90, y: 380, a: 0, w: 10 }],
-      walls: [{ x: 300, y: 120, w: 36, h: 160 }],
       targets: [{ x: 1150, y: 380, r: 18, want: 'any', need: 0.4 }, { x: 640, y: 90, r: 18, want: 'any', need: 0.4 }],
       tray: { splitter: 1 },
     },
     {
       id: 'bend', name: 'Slant',
+      hint: { text: 'Lay the block across the beam at a slant. The steeper the slant, the further the beam moves down.', pieces: [{kind: 'block', x: 650, y: 330, a: 2.4435}] },
       note: 'Glass slows light down. Arrive at a slant and the slowing turns you.',
       after: 'It leaves parallel to how it went in, only moved over.',
       sources: [{ x: 90, y: 330, a: 0, w: 12 }],
@@ -43,6 +46,7 @@
     },
     {
       id: 'inside', name: 'Inside',
+      hint: { text: 'Send the light back the way it came. Turn the right prism\u2019s long face toward the lamp, and slide it up or down to move the returning beam.', pieces: [{kind: 'corner', x: 806.5, y: 254.8, a: 2.5264}] },
       note: 'Inside glass, light that meets the surface too steeply cannot get out. It turns back, losing nothing.',
       after: 'No silver at all. Only the glass refusing to let go.',
       sources: [{ x: 90, y: 200, a: 0, w: 10 }],
@@ -52,6 +56,7 @@
     },
     {
       id: 'rainbow', name: 'White, undone',
+      hint: { text: 'Put the prism on the beam and turn it slowly. At one angle the light escapes the glass and fans downward into colours.', pieces: [{kind: 'prism', x: 313.6, y: 194.1, a: 0.557}] },
       note: 'White light is every colour at once. Glass bends each of them by a slightly different amount.',
       after: 'Newton did this in a dark room in 1666, with a hole in the shutter.',
       sources: [{ x: 90, y: 150, a: 0, w: 8 }],
@@ -60,6 +65,7 @@
     },
     {
       id: 'gather', name: 'Gather',
+      hint: { text: 'A lens brings light to a point about 210 beyond it. Measure back from the circle, and stand the lens upright.', pieces: [{kind: 'lens', x: 950, y: 360, a: 0}] },
       note: 'A lens is glass curved so that every part of a wide beam bends toward the same place.',
       after: 'All of it, in one small bright point.',
       sources: [{ x: 90, y: 360, a: 0, w: 80 }],
@@ -69,6 +75,7 @@
     },
     {
       id: 'only', name: 'Only red',
+      hint: { text: 'The further the colours travel, the further apart they get. Put the prism high on the right and let the colours fall onto the red circle.', pieces: [{kind: 'prism', x: 970.8, y: 154.9, a: 0.5605}] },
       note: 'A colour on its own is harder to find than white.',
       after: 'Everything else went somewhere else.',
       sources: [{ x: 90, y: 140, a: 0, w: 8 }],
@@ -77,6 +84,7 @@
     },
     {
       id: 'newton', name: 'Done again',
+      hint: { text: 'Catch the colours in your prism, turned the other way up from the clamped one. (Newton also did it with a lens and a mirror.)', pieces: [{kind: 'prism', x: 269.7, y: 313.2, a: 5.6968}] },
       note: 'Someone has split this beam already. Put it back together.',
       after: 'Newton’s next experiment: the colours were in the light all along, not added by the glass.',
       sources: [{ x: 90, y: 200, a: 0, w: 8 }],
@@ -86,15 +94,17 @@
     },
     {
       id: 'fan', name: 'Fan',
+      hint: { text: 'Stand the hollow lens upright, quite close to the lamp, so the beam has room to spread before the wall.', pieces: [{kind: 'spread', x: 280, y: 360, a: 0}] },
       note: 'A lens can scatter light as easily as gather it.',
       after: 'A lens curved inward pushes every ray away from the middle. Spread light is thinner light.',
       sources: [{ x: 90, y: 360, a: 0, w: 60 }],
-      walls: [{ x: 1000, y: 0, w: 26, h: 200 }, { x: 1000, y: 240, w: 26, h: 100 }, { x: 1000, y: 380, w: 26, h: 100 }, { x: 1000, y: 520, w: 26, h: 200 }],
-      targets: [{ x: 1150, y: 220, r: 15, want: 'any', need: 0.05 }, { x: 1150, y: 360, r: 15, want: 'any', need: 0.05 }, { x: 1150, y: 500, r: 15, want: 'any', need: 0.05 }],
+      walls: [{ x: 1000, y: 0, w: 26, h: 240 }, { x: 1000, y: 280, w: 26, h: 60 }, { x: 1000, y: 380, w: 26, h: 60 }, { x: 1000, y: 480, w: 26, h: 240 }],
+      targets: [{ x: 1150, y: 260, r: 15, want: 'any', need: 0.05 }, { x: 1150, y: 360, r: 15, want: 'any', need: 0.05 }, { x: 1150, y: 460, r: 15, want: 'any', need: 0.05 }],
       tray: { spread: 1 },
     },
     {
       id: 'sort', name: 'Sorting',
+      hint: { text: 'Let the prism throw its colours down, then fold them to the right with a mirror, so the fan meets the end of the wall: blue above it, red below.', pieces: [{kind: 'prism', x: 300, y: 140, a: 2.5566},{kind: 'mirror', x: 393.3845, y: 360, a: 0.586}] },
       note: 'Red one way, blue the other.',
       after: 'A prism is a sorting machine for colours.',
       sources: [{ x: 90, y: 140, a: 0, w: 8 }],
@@ -104,6 +114,7 @@
     },
     {
       id: 'window', name: 'Window',
+      hint: { text: 'Split the beam first, right by the lamp. Send one half down and along the bottom, still white. Give the other half to the prism, and fold its colours across with a mirror.', pieces: [{kind: 'splitter', x: 190, y: 140, a: 0.785},{kind: 'mirror', x: 190, y: 640, a: 0.785},{kind: 'prism', x: 300, y: 140, a: 2.5566},{kind: 'mirror', x: 393.3845, y: 360, a: 0.586}] },
       note: 'Everything at once. Take your time.',
       after: 'That’s every plate. The bench is yours.',
       sources: [{ x: 90, y: 140, a: 0, w: 8 }],

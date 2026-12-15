@@ -19,7 +19,7 @@
 
   /* ---------- state ---------- */
   let plate = null, pieces = [], tray = {}, sources = [], light = null, results = [], dirty = true;
-  let opening = false, hover = null, drag = null, mouse = { x: -1, y: -1, tx: -1, ty: -1 }, solvedAt = 0, wasOk = [], t0 = performance.now();
+  let hintLevel = 0, opening = false, hover = null, drag = null, mouse = { x: -1, y: -1, tx: -1, ty: -1 }, solvedAt = 0, wasOk = [], t0 = performance.now();
   const free = () => plate && plate.free;
 
   /* ---------- sizes ---------- */
@@ -169,9 +169,14 @@
   }
   function drawWall(c, w) {
     c.save();
-    c.fillStyle = '#0e0f10'; c.fillRect(w.x, w.y, w.w, w.h);
-    c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 1; c.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
-    c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(w.x + 3, w.y + w.h, w.w, 4);
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(w.x + 4, w.y + 5, w.w, w.h);
+    c.fillStyle = '#2a2622'; c.fillRect(w.x, w.y, w.w, w.h);
+    // hatched like a section drawing: solid, and light stops here
+    c.save(); c.beginPath(); c.rect(w.x, w.y, w.w, w.h); c.clip();
+    c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 2;
+    for (let k = -w.h; k < w.w + w.h; k += 9) { c.beginPath(); c.moveTo(w.x + k, w.y); c.lineTo(w.x + k - w.h, w.y + w.h); c.stroke(); }
+    c.restore();
+    c.strokeStyle = 'rgba(255,240,220,0.14)'; c.lineWidth = 1; c.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
     c.restore();
   }
   function drawLamp(c, s, hot) {
@@ -276,6 +281,21 @@
     for (const pc of pieces) if (pc !== drag?.pc) drawPieceEdges(g, pc, pc === hover);
     plate.targets.forEach((t, i) => drawTarget(g, t, results[i], now, i));
     sources.forEach((src) => drawLamp(g, src, free() && hover === src));
+    if (hintLevel >= 2 && plate.hint) {
+      const show = hintLevel >= 3 ? plate.hint.pieces : plate.hint.pieces.slice(0, 1);
+      // a pencilled outline where a piece could go, pulsing gently, with its name beside it
+      g.save(); const pulse = 0.7 + 0.25 * Math.sin(now / 380);
+      for (const q of show) {
+        const pts = shapeOf(q);
+        g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+        g.fillStyle = 'rgba(255,215,140,0.10)'; g.fill();
+        g.setLineDash([6, 4]); g.lineWidth = 2.2; g.strokeStyle = 'rgba(255,215,140,' + pulse + ')'; g.stroke(); g.setLineDash([]);
+        const top = Math.min(...pts.map((p) => p[1]));
+        g.font = 'italic 12px Georgia, serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,220,160,0.85)';
+        g.fillText(O.KINDS[q.kind].name + ' here', q.x, top - 10);
+      }
+      g.restore();
+    }
     g.restore();
     // the piece in hand, drawn over everything, even off the table
     if (drag && drag.pc) {
@@ -304,29 +324,47 @@
 
   /* ---------- the tray ---------- */
   const ORDER = ['mirror', 'splitter', 'block', 'prism', 'corner', 'lens', 'spread'];
+  const DOES = {
+    mirror: 'reflects all of the light, leaving at the same angle it arrived',
+    splitter: 'reflects half of the light and lets the other half straight through',
+    block: 'bends light going in and bends it back coming out: the beam leaves shifted sideways',
+    prism: 'bends each colour by a different amount, so white light fans out into a spectrum',
+    corner: 'light inside that meets the long face too steeply can\u2019t get out, and turns back',
+    lens: 'bends every part of a beam toward one point, about 210 away',
+    spread: 'bends every part of a beam away from the middle, so it spreads',
+  };
   let slots = [];
   function drawTray(now) {
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     const kinds = ORDER.filter((k) => tray[k] !== undefined);
-    const sw = Math.min(112, (W - 470) / Math.max(1, kinds.length)), y0 = H - TRAY + 10, x0 = W / 2 - (kinds.length * sw) / 2;
+    const sw = Math.min(112, (W - 470) / Math.max(1, kinds.length)), y0 = H - TRAY + 20, x0 = W / 2 - (kinds.length * sw) / 2;
     slots = [];
     kinds.forEach((k, i) => {
       const x = x0 + i * sw, n = tray[k], cx = x + sw / 2, cy = y0 + 44;
-      const over = mouse.x > x && mouse.x < x + sw && mouse.y > y0 && mouse.y < y0 + TRAY - 18;
-      slots.push({ k, x, y: y0, w: sw, h: TRAY - 18 });
+      const over = mouse.x > x && mouse.x < x + sw && mouse.y > y0 && mouse.y < y0 + 90;
+      slots.push({ k, x, y: y0, w: sw, h: 90 });
       g.save();
       g.fillStyle = over && n ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)';
-      g.beginPath(); g.roundRect(x + 6, y0, sw - 12, 96, 8); g.fill();
-      g.translate(cx, cy); g.scale(0.5, 0.5);
+      g.beginPath(); g.roundRect(x + 6, y0, sw - 12, 88, 8); g.fill();
+      g.translate(cx, cy - 4); g.scale(0.5, 0.5);
       const pc = { kind: k, x: 0, y: 0, a: k === 'mirror' || k === 'splitter' ? -Math.PI / 4 : k === 'lens' || k === 'spread' ? 0 : 0 };
       g.globalAlpha = n ? 1 : 0.25;
       drawPieceBody(g, pc); drawPieceEdges(g, pc, over && n);
       g.restore();
       g.save();
       g.font = '12px Georgia, serif'; g.textAlign = 'center'; g.fillStyle = n ? 'rgba(230,220,200,0.75)' : 'rgba(230,220,200,0.3)';
-      g.fillText(O.KINDS[k].name + (n === Infinity ? '' : '  ×' + n), cx, y0 + 86);
+      g.fillText(O.KINDS[k].name + (n === Infinity ? '' : '  ×' + n), cx, y0 + 78);
       g.restore();
     });
+    // the piece you're pointing at, in words
+    const sl = slotAt(mouse.x, mouse.y);
+    const k = drag && drag.pc ? drag.pc.kind : sl ? sl.k : hover && !hover.isLamp ? hover.kind : null;
+    if (k) {
+      g.save(); g.textAlign = 'center'; g.font = 'italic 13px Georgia, serif';
+      g.fillStyle = 'rgba(240,230,210,0.8)';
+      g.fillText(O.KINDS[k].name + ': ' + DOES[k], W / 2, H - TRAY + 8);
+      g.restore();
+    }
   }
 
   /* ---------- touching things ---------- */
@@ -423,13 +461,19 @@
     if (!drag && blocked(pc)) { pc.a = old; return; }
     Sound.tick(); dirty = true; keepWork();
   }
+  let lastWheel = 0, spin = 0;
   cv.addEventListener('wheel', (e) => {
     if (!plate) return;
     e.preventDefault(); setMouse(e);
     const pc = (drag && drag.pc) || (drag && drag.lampSrc) || pieceAt(mouse.tx, mouse.ty) || lampAt(mouse.tx, mouse.ty);
     if (!pc || pc.fixed) return;
     const dlt = e.deltaY || e.deltaX, fine = e.shiftKey || e.altKey;
-    const step = (Math.sign(dlt) * (fine ? 0.25 : 2) * Math.PI) / 180;
+    // a notch is 5°; spinning the wheel quickly turns faster; shift (or alt) is half a degree
+    const now = performance.now();
+    spin = now - lastWheel < 90 ? Math.min(spin + 1, 8) : 0; lastWheel = now;
+    const mag = Math.min(3, Math.max(0.25, Math.abs(dlt) / (e.deltaMode === 1 ? 3 : 100)));
+    const deg = fine ? 0.5 * Math.min(1, mag) : 5 * mag * (1 + spin * 0.25);
+    const step = (Math.sign(dlt) * deg * Math.PI) / 180;
     if (pc.isLamp) { pc.a += step; dirty = true; Sound.tick(); return; }
     turn(pc, step);
   }, { passive: false });
@@ -438,8 +482,8 @@
     const pc = (drag && drag.pc) || (hover && !hover.fixed && !hover.isLamp ? hover : null);
     if (!pc) return;
     const fine = e.shiftKey;
-    if (e.key === 'q' || e.key === 'Q' || e.key === '[') turn(pc, -((fine ? 0.25 : 2) * Math.PI) / 180);
-    else if (e.key === 'e' || e.key === 'E' || e.key === ']') turn(pc, ((fine ? 0.25 : 2) * Math.PI) / 180);
+    if (e.key === 'q' || e.key === 'Q' || e.key === '[') turn(pc, -((fine ? 0.5 : 5) * Math.PI) / 180);
+    else if (e.key === 'e' || e.key === 'E' || e.key === ']') turn(pc, ((fine ? 0.5 : 5) * Math.PI) / 180);
     else if ((e.key === 'Delete' || e.key === 'Backspace') && !drag) putBack(pc);
   });
 
@@ -460,6 +504,9 @@
       for (const q of w.pieces) if (tray[q.kind] > 0) { pieces.push(Object.assign({}, q)); tray[q.kind]--; }
       if (w.lamps && free()) w.lamps.forEach((l, i) => sources[i] && Object.assign(sources[i], l));
     }
+    hintLevel = 0; $('hint').textContent = 'hint'; $('hint').style.display = p.hint ? '' : 'none';
+    $('skip').style.display = !p.free && PLATES[PLATES.indexOf(p) + 1] && !PLATES[PLATES.indexOf(p) + 1].free ? '' : 'none';
+    $('note').classList.remove('hinted');
     $('title').textContent = p.name; $('note').textContent = p.note || '';
     $('num').textContent = p.free ? '' : 'plate ' + (PLATES.indexOf(p) + 1) + ' of ' + (PLATES.length - 1);
     dirty = true;
@@ -483,6 +530,16 @@
 
   window.Bench = {
     open, resize, draw, get plate() { return plate; }, close() { plate = null; },
+    hint() {
+      if (!plate || !plate.hint) return;
+      hintLevel = Math.min(3, hintLevel + 1);
+      if (hintLevel === 1) { $('note').textContent = plate.hint.text; $('note').classList.add('hinted'); }
+      const many = plate.hint.pieces.length > 1;
+      $('hint').textContent = hintLevel === 1 ? 'show me where' : hintLevel === 2 && many ? 'show me all of it' : 'hint';
+      if (hintLevel === 3 || (hintLevel === 2 && !many)) { hintLevel = 3; $('hint').textContent = 'hide hint'; $('hint').dataset.done = '1'; }
+      return hintLevel;
+    },
+    unhint() { hintLevel = 0; $('hint').textContent = 'hint'; $('note').classList.remove('hinted'); if (plate) $('note').textContent = plate.note || ''; },
     reset() { if (!plate) return; delete save.work[plate.id]; store(); open(plate, true); },
     save, store,
     toScreen(x, y) { return [OX + x * SC, OY + y * SC]; },

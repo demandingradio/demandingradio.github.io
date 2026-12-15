@@ -60,6 +60,8 @@
 
   $('toPlates').addEventListener('click', menu);
   $('reset').addEventListener('click', () => Bench.reset());
+  $('hint').addEventListener('click', () => { if ($('hint').dataset.done) { delete $('hint').dataset.done; Bench.unhint(); } else Bench.hint(); });
+  $('skip').addEventListener('click', () => { const i = PLATES.indexOf(Bench.plate), n = PLATES[i + 1]; if (n && !n.free) go(n); });
   const muteLabel = () => { $('mute').textContent = Bench.save.mute ? 'sound off' : 'sound on'; };
   $('mute').addEventListener('click', () => { Bench.save.mute = !Bench.save.mute; Sound.muted = Bench.save.mute; Bench.store(); muteLabel(); });
   muteLabel();
