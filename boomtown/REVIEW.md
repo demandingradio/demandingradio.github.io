@@ -182,3 +182,31 @@ even before you have a city (`js/paintres.js`).
 
 Replay digest: the game plays the same. The digest moved only because the save now has an (empty) `"paint":{}` entry;
 take out those 11 characters and it's `ddba934a` exactly. **New baseline: `20bfdd94`.** The other variants move for the same reason.
+
+## Pure satellite, realism pass (2026-12-15)
+
+The Pure satellite view now borrows real imagery:
+- **Real suburb patches** (`js/donor.js`). For each city the game picks the nearest big real city (150k+, nudged towards
+  bigger ones, within 2,500 km). It fetches 12 Sentinel-2 tiles from that city's suburbs, cuts them into 200 m patches and
+  keeps only the ones that look like housing. The test is fine detail of 16 or more and colour of 0.48 or less, calibrated
+  on Adelaide's suburbs against Seville's farm belt. Patches are stitched into your suburbs with random turns and flips and
+  feathered overlaps, a simplified version of Efros & Freeman's "image quilting" (SIGGRAPH 2001), done directly in memory
+  (about 60 ms). Business districts get a little of the same texture. The tiles allow cross-origin reads, so this works on
+  the live site.
+- **Local colours:** roof colours come from the borrowed city, so a Spanish town gets terracotta and Adelaide gets grey
+  and red tin.
+- **Streets** are dark, tree-shaded lines, as they look from orbit.
+- **Buildings:** real footprints from `streets.js`. With real patches, houses come from the photo and only taller
+  buildings, shops and sheds are drawn. Anything 9 m or taller casts a shadow away from the sun (mid-morning, from the
+  equator's side).
+- **Parks** are a mix of bright watered ovals and bush with dry grass.
+- **Industry** gets big pale sheds on dark asphalt yards.
+- **New estates** (zoned, not built yet) show graded earth, fresh tracks and house slabs.
+- **A rural fringe** of scattered houses fades the edge out.
+- **Hill shading** comes from the terrain.
+- **Softness** is matched to the imagery.
+- **Zoomed out**, a pre-smoothed copy is shown, so there's no sparkle.
+- **Fallback:** with no big city in reach, or before the tiles arrive, the procedural look draws houses along the streets.
+- **Speed:** a repaint takes about 0.7 s for a 214k city, at most every 2 s while it grows.
+
+Replay digest unchanged (`20bfdd94`).

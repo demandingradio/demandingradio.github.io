@@ -3,11 +3,12 @@
 import { GRID, forEachCell, climateAt, suitability, ALL_MINERALS as MINERALS, ALL_DRAWS as DRAWS } from './geo.js';
 import { RIVERS } from '../data/rivers.js';
 import { DEM_URL } from './terrain.js';
-import { N, Z, F } from './city.js';
+import { N, Z, F, CELL } from './city.js';
 import { CATALOG } from './catalog.js';
 import { fmtPop, haversine, hash2, ptFeat as pt, lineFeat as line } from './util.js';
 import { buildStreets, placeBuildings, streetFeatures } from './streets.js';
-import { paintPhoto } from './photo.js';
+import { paintPhoto, downsample } from './photo.js';
+import { pickDonor, loadDonor } from './donor.js';
 import { paintGeo, depositRows, version as paintVersion } from './paintres.js';
 
 // map lines and markers that 'Pure satellite' hides (the city's streets and roads are painted into its photo instead)
@@ -56,6 +57,7 @@ export class Renderer {
     const below = m.getLayer('waterway_tunnel') ? 'waterway_tunnel' : undefined;
     m.addLayer({ id: 'bt-hill', type: 'hillshade', source: 'dem', minzoom: 5, paint: { 'hillshade-exaggeration': 0.32, 'hillshade-shadow-color': '#5a4a3a', 'hillshade-highlight-color': '#fffaf0', 'hillshade-accent-color': '#6b5a48' } }, below);
     this.belowWater = below;
+    m.on('zoomend', () => this.onZoom());
     // world overlay image (Web Mercator rows between ±OVL_LAT)
     m.addSource('bt-ovl', { type: 'image', url: blankPNG(), coordinates: [[-180, OVL_LAT], [180, OVL_LAT], [180, -OVL_LAT], [-180, -OVL_LAT]] });
     m.addLayer({ id: 'bt-ovl', type: 'raster', source: 'bt-ovl', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.62, 'raster-resampling': 'linear' } }, below);
@@ -164,26 +166,53 @@ export class Renderer {
     if (!v.psrc) return;
     if (this.map.getLayer(v.psrc)) this.map.removeLayer(v.psrc);
     if (this.map.getSource(v.psrc)) this.map.removeSource(v.psrc);
-    v.psrc = null; v.pcanvas = null; v.pkey = null;
+    v.psrc = null; v.pcanvas = null; v.pkey = null; v.ptier = null;
   }
   // the city painted as satellite imagery (slow-ish, so at most every 2 s unless forced)
   drawPhoto(c, force) {
     const g = c.grid, v = this.view(c), m = this.map, now = performance.now();
     if (!force && (v.pver === g.version || now < (v.pnext || 0))) return;
     v.pver = g.version; v.pnext = now + 2000;
+    this.wantDonor(c, v);
     const inReplay = this.replay?.c === c;
-    const res = paintPhoto(g, this.netFor(c), c.roads, { ry: inReplay ? this.replay.y - 1900 : 0, maxP: inReplay ? 12 : 24, canvas: v.pcanvas, rain: (v.rain ??= climateAt(c.lon, c.lat)?.rain ?? 700) });
+    // every building's footprint over the whole city (cached per grid version)
+    if (v.bver !== g.version) {
+      const sp = g.span(0);
+      v.bldgs = sp ? placeBuildings(g, this.netFor(c), [(sp[0] - N / 2) * CELL, (N / 2 - sp[3] - 1) * CELL, (sp[2] + 1 - N / 2) * CELL, (N / 2 - sp[1]) * CELL], 250000) : [];
+      v.bver = g.version;
+    }
+    const res = paintPhoto(g, this.netFor(c), c.roads, { ry: inReplay ? this.replay.y - 1900 : 0, maxP: inReplay ? 12 : 24, canvas: v.pmaster, rain: (v.rain ??= climateAt(c.lon, c.lat)?.rain ?? 700), donor: v.donor || null, buildings: v.bldgs });
     if (!res) { if (v.psrc) m.setLayoutProperty(v.psrc, 'visibility', 'none'); return; }
-    if (!v.psrc || v.pkey !== res.key) {
+    v.pmaster = res.canvas; v.pquad = res.quad; v.pbase = res.key;
+    this.showPhoto(c, v, true);
+  }
+  // zoomed out, show a smoothed smaller copy: a full-detail canvas squeezed onto a few screen pixels sparkles
+  photoTier() { const z = this.map.getZoom(); return z < 10 ? 8 : z < 11 ? 4 : z < 12.2 ? 2 : 1; }
+  showPhoto(c, v, fresh) {
+    const m = this.map, tier = this.photoTier();
+    if (!v.pmaster) return;
+    if (!fresh && v.ptier === tier) return;
+    const disp = tier === 1 ? v.pmaster : downsample(v.pmaster, tier);
+    const key = v.pbase + '|' + tier;
+    if (!v.psrc || v.pkey !== key || v.pcanvas !== disp) {
       this.dropPhoto(v);
       v.psrc = 'bt-photo-' + c.id;
-      m.addSource(v.psrc, { type: 'canvas', canvas: res.canvas, coordinates: res.quad, animate: false });
+      m.addSource(v.psrc, { type: 'canvas', canvas: disp, coordinates: v.pquad, animate: false });
       m.addLayer({ id: v.psrc, type: 'raster', source: v.psrc, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, this.belowWater);
     }
-    v.pcanvas = res.canvas; v.pkey = res.key;
+    v.pcanvas = disp; v.pkey = key; v.ptier = tier;
     m.setLayoutProperty(v.psrc, 'visibility', 'visible');
     const src = m.getSource(v.psrc);
     if (src) { src.play(); requestAnimationFrame(() => requestAnimationFrame(() => src.pause())); }
+  }
+  onZoom() { if (!this.pureOn()) return; for (const c of this.world.cities) { const v = this.cityViews.get(c.id); if (v?.pmaster && v.mode === 'pure') this.showPhoto(c, v, false); } }
+  // borrow the look of the nearest big real city (fetched once, in the background)
+  wantDonor(c, v) {
+    if (v.donorAsked) return;
+    v.donorAsked = true;
+    const place = pickDonor(this.world.places, c.lon, c.lat, p => !!p.adoptedBy);
+    if (!place) return;
+    loadDonor(place).then(d => { if (!d) return; v.donor = d; v.donorName = d.name; if (this.cityViews.get(c.id) === v && this.pureOn()) this.drawPhoto(c, true); });
   }
 
   drawZones(c, force = false) {
