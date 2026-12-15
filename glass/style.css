@@ -8,6 +8,7 @@ button { font: inherit; cursor: pointer; }
 #head { flex: 1; text-align: center; min-width: 0; }
 #head h1 { margin: 0; font-weight: normal; font-size: 21px; letter-spacing: 0.04em; color: #f1e7d6; }
 #head p { margin: 3px 0 0; font-style: italic; font-size: 14px; color: rgba(230,220,203,0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#head p.hinted { color: rgba(255,225,160,0.9); white-space: normal; }
 #num { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(230,220,203,0.38); margin-bottom: 2px; }
 #tools { display: flex; gap: 8px; }
 .ghost { background: transparent; border: 1px solid rgba(230,220,203,0.18); color: rgba(230,220,203,0.75); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
