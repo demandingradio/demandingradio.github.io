@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Not found - Monday Jeffrey</title>
+  <script>
+    // Addresses are case-sensitive here; send any spelling of /claudesgame to the real folder.
+    (function () {
+      var p = location.pathname;
+      if (/^\/claudesgame(\/|$)/i.test(p) && !/^\/Claudesgame(\/|$)/.test(p)) {
+        location.replace('/Claudesgame/' + p.replace(/^\/claudesgame\/?/i, '') + location.search + location.hash);
+      }
+    })();
+  </script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #008080; color: #fff; display: grid; place-items: center; height: 100vh; margin: 0; text-align: center; }
+    a { color: #fff; }
+  </style>
+</head>
+<body>
+  <div>
+    <h1>Not found</h1>
+    <p>That page isn't here. <a href="/">Back to the desktop</a></p>
+  </div>
+</body>
+</html>

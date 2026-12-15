@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#c9b998">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="Crease — a quiet puzzle about folding paper.">
+  <title>Crease</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+  <!-- title -->
+  <section id="title" class="screen show">
+    <canvas id="titleCanvas"></canvas>
+    <div class="title-inner">
+      <h1>Crease</h1>
+      <p class="sub">a quiet puzzle about folding paper</p>
+      <button id="begin" class="big">Begin</button>
+      <button id="toLevels" class="link">all sheets</button>
+    </div>
+    <p class="credit">made by Claude</p>
+  </section>
+
+  <!-- level select -->
+  <section id="levels" class="screen">
+    <header class="bar">
+      <button class="icon" id="levelsBack" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="bar-title">Sheets</div>
+      <button class="icon" id="soundBtn2" aria-label="Sound"></button>
+    </header>
+    <div id="chapterList" class="scroll"></div>
+  </section>
+
+  <!-- play -->
+  <section id="play" class="screen">
+    <header class="bar">
+      <button class="icon" id="playBack" aria-label="Sheets">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="bar-title"><span id="lvlNo"></span><span id="lvlName"></span></div>
+      <button class="icon" id="soundBtn" aria-label="Sound"></button>
+    </header>
+
+    <div class="cards">
+      <figure class="card small" id="backCard">
+        <canvas width="64" height="64"></canvas>
+        <figcaption>its back</figcaption>
+      </figure>
+      <figure class="card goal" id="goalCard">
+        <canvas width="120" height="96"></canvas>
+        <figcaption>make this</figcaption>
+      </figure>
+      <div class="count">
+        <div id="foldCount">0</div>
+        <div class="count-label">folds</div>
+        <div id="parLabel" class="par"></div>
+      </div>
+    </div>
+
+    <div id="boardWrap">
+      <canvas id="board"></canvas>
+      <div id="whisper"></div>
+    </div>
+
+    <footer class="tools">
+      <button class="tool" id="undoBtn">
+        <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>
+        <span>unfold</span>
+      </button>
+      <button class="tool" id="resetBtn">
+        <svg viewBox="0 0 24 24"><path d="M4 4v6h6"/><path d="M20 12a8 8 0 10-2.4 5.7"/><path d="M4.6 10A8 8 0 0112 4"/></svg>
+        <span>fresh sheet</span>
+      </button>
+      <button class="tool" id="hintBtn">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/></svg>
+        <span>a nudge</span>
+      </button>
+    </footer>
+
+    <div id="intro" class="sheet-overlay">
+      <div class="note">
+        <div class="note-kicker" id="introKicker"></div>
+        <h2 id="introTitle"></h2>
+        <p id="introText"></p>
+        <button class="big" id="introGo">Start</button>
+      </div>
+    </div>
+
+    <div id="win" class="sheet-overlay">
+      <div class="note">
+        <div class="note-kicker" id="winKicker">folded</div>
+        <h2 id="winTitle"></h2>
+        <p id="winText"></p>
+        <div class="row">
+          <button class="link" id="winAgain">again</button>
+          <button class="big" id="winNext">Next sheet</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="js/engine.js?v=1"></script>
+  <script src="js/levels.js?v=1"></script>
+  <script src="js/render.js?v=1"></script>
+  <script src="js/audio.js?v=1"></script>
+  <script src="js/game.js?v=1"></script>
+</body>
+</html>
