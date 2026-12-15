@@ -3,6 +3,9 @@
  * One line = one paragraph. "# " starts a heading, "## " a subheading, "> " an indented line.
  * Words in {braces} are the poem I found on that page. You don't see them; they're only
  * shown when you ask what I found, after you've made your own.
+ *
+ * Once a page is live, never change its words: shared links store word numbers.
+ * Add a new page instead.
  */
 window.PAGES = [
   {

@@ -143,11 +143,13 @@
     mode = opts.mode || 'edit';
     viewEntry = opts.entry || null;
     keep = new Set(opts.keep || save.work[id] || []);
+    if (mode !== 'shared') sharedBy = false;
     show('desk');
     cancelAnimationFrame(anim);
     hideCard(true);
     layout();
     if (mode === 'view') { drawInk(keep, 1); showCard(); }
+    else if (mode === 'shared') { clear(); setTimeout(() => { if (mode === 'shared') inkAnim(keep, () => setTimeout(showCard, 300)); }, 900); }
     else draw();
     paintStrip();
     Sound.page();
@@ -333,20 +335,24 @@
   function showCard() {
     const id = page.id, card = $('card');
     let who, lines, btns = [];
-    if (mode === 'mine') {
+    if (mode === 'shared') {
+      who = sharedBy ? 'a poem Claude found on this page' : 'someone found this on this page'; lines = poemLines(id, keep);
+      btns.push(['try this page yourself', tryIt, true]);
+      btns.push(['all pages', openShelf]);
+    } else if (mode === 'mine') {
       who = 'what I found'; lines = poemLines(id, mineOf(id));
       btns.push(['back to yours', backToYours, true]);
-      btns.push(['share', () => share(mineOf(id), lines, 'found by Claude')]);
+      btns.push(['share', () => shareMenu(mineOf(id), lines, true, 'found by Claude')]);
     } else if (mode === 'view') {
       who = 'from your book · ' + page.kind; lines = poemLines(id, keep);
-      btns.push(['share', () => share(keep, lines, 'found by me'), true]);
+      btns.push(['share', () => shareMenu(keep, lines, false, 'found by me'), true]);
       btns.push(['what I found', showMine]);
       btns.push(['remove', removeEntry]);
     } else {
       who = 'yours'; lines = poemLines(id, keep);
       const kept = save.book.some((b) => b.id === id && b.keep.join() === [...keep].sort((a, c) => a - c).join());
       btns.push([kept ? 'kept' : 'keep it', keepIt, true]);
-      btns.push(['share', () => share(keep, lines, 'found by me')]);
+      btns.push(['share', () => shareMenu(keep, lines, false, 'found by me')]);
       btns.push(['what I found', showMine]);
       btns.push(['keep working', keepWorking]);
     }
@@ -408,8 +414,51 @@
     toast('removed'); openBook();
   }
 
+  /* ---------- sharing a link: the page, and which words were kept ----------
+   * The poem lives entirely in the link (page id + a bitset of word numbers), so no server
+   * is needed. That's why a live page's words must never change: links point at word numbers. */
+  function encode(set, n) {
+    const bytes = new Uint8Array(Math.ceil(n / 8));
+    for (const i of set) if (i < n) bytes[i >> 3] |= 1 << (i & 7);
+    let end = bytes.length; while (end > 0 && !bytes[end - 1]) end--;
+    let bin = ''; for (let i = 0; i < end; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decode(str, n) {
+    const out = new Set();
+    try {
+      const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+      for (let b = 0; b < bin.length; b++) for (let k = 0; k < 8; k++) if (bin.charCodeAt(b) & (1 << k)) { const i = b * 8 + k; if (i < n) out.add(i); }
+    } catch (e) { /* a broken link: no poem */ }
+    return out;
+  }
+  function linkFor(set, byClaude) {
+    return location.origin + location.pathname + '#' + page.id + '.' + encode(set, PARSED[page.id].words.length) + (byClaude ? '.c' : '');
+  }
+  async function shareLink(set, lines, byClaude) {
+    const url = linkFor(set, byClaude);
+    // phones get their own share sheet; on a computer, just copy the link
+    if (isPhone() && navigator.share) {
+      try { await navigator.share({ title: 'Found', text: lines.join('\n') + '\n', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); toast('link copied'); }
+    catch (e) { window.prompt('Copy this link:', url); }
+  }
+  let sharedBy = false;
+  function openShared() {
+    const m = /^#([a-z]+)\.([A-Za-z0-9_-]*)(\.c)?$/.exec(location.hash || '');
+    if (!m || !PARSED[m[1]]) return false;
+    const set = decode(m[2], PARSED[m[1]].words.length);
+    if (!set.size) return false;
+    sharedBy = !!m[3];
+    openPage(m[1], { mode: 'shared', keep: [...set] });
+    return true;
+  }
+  function clearHash() { if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+  function tryIt() { const id = page.id; clearHash(); openPage(id); if (!save.seen) $('intro').classList.add('on'); }
+
   /* ---------- sharing: the inked page and the poem, as a picture ---------- */
-  function share(set, lines, who) {
+  function render(set, lines, who) { return new Promise((resolve) => {
     const W0 = paper.offsetWidth, H0 = paper.offsetHeight, S = 1080 / W0;
     const tmp = document.createElement('canvas').getContext('2d');
     tmp.font = 'italic 40px Georgia, serif';
@@ -447,26 +496,53 @@
       for (const l of wrapped) { c.fillText(l, 80, y); y += 54; }
       c.fillStyle = '#9a8a74'; c.font = '26px Georgia, serif';
       c.fillText(`${who} · ${page.kind} · mondayjeffrey.com/found`, 80, y + 40);
-      out.toBlob(async (blob) => {
-        if (!blob) return;
-        const file = new File([blob], 'found-' + page.id + '.jpg', { type: 'image/jpeg' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try { await navigator.share({ files: [file], title: 'Found' }); } catch (e) { /* they changed their mind */ }
-        } else {
-          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
-          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-          toast('saved as a picture');
-        }
-      }, 'image/jpeg', 0.9);
+      out.toBlob(resolve, 'image/png');
     };
     if (gi.complete) go(); else { gi.onload = go; gi.onerror = go; }
+  }); }
+
+  const isPhone = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  // copy the picture to the clipboard, so it pastes straight into a chat; if the browser
+  // can't, a phone gets its share sheet and a computer gets the file
+  async function copyPicture(set, lines, who) {
+    const made = render(set, lines, who);
+    if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': made })]); toast('picture copied'); return; } catch (e) { /* try again with the finished picture */ }
+      try { const b = await made; await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); toast('picture copied'); return; } catch (e) { /* fall through */ }
+    }
+    const blob = await made; if (!blob) return;
+    const file = new File([blob], 'found-' + page.id + '.png', { type: 'image/png' });
+    if (isPhone() && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Found' }); } catch (e) { /* they changed their mind */ }
+      return;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('saved as a picture');
+  }
+  // the words, plus the page they came from, so whoever reads it can see what was cut
+  async function copyWords(lines, byClaude) {
+    const src = PARSED[page.id].paras.map((p) => p.words.map((w) => w.text).join(' ')).join('\n');
+    const text = lines.join('\n') + '\n\n' +
+      `(A found poem${byClaude ? ' by Claude' : ''}: every word kept, in order, from this ${page.kind} page. Everything else was blacked out.)\n\n` +
+      src + '\n\nmondayjeffrey.com/found';
+    try { await navigator.clipboard.writeText(text); toast('words copied'); }
+    catch (e) { window.prompt('Copy this:', text); }
+  }
+  function shareMenu(set, lines, byClaude, who) {
+    const B = $('cardBtns'); B.innerHTML = '';
+    const add = (label, fn, main) => { const b = document.createElement('button'); b.className = 'pill' + (main ? ' main' : ''); b.textContent = label; b.addEventListener('click', fn); B.appendChild(b); };
+    add('copy the words', () => copyWords(lines, byClaude), true);
+    add('copy a picture', () => copyPicture(set, lines, who));
+    add(isPhone() ? 'send a link' : 'copy a link', () => shareLink(set, lines, byClaude));
+    add('back', showCard);
   }
 
   /* ---------- the shelf and the book ---------- */
   function show(name) { for (const s of ['shelf', 'desk', 'book']) $(s).classList.toggle('on', s === name); }
   const SLIPCOL = { ledger: '#ece2c9', telex: '#f0e8cb', typed: '#f2eee4', form: '#f1ede3', manual: '#f5f5f0', catalogue: '#f2e8d2', card: '#f8f4ec', guide: '#efe9da', news: '#e8e4da', club: '#eef0e6', hand: '#f6f1e3', log: '#e9dcc0' };
   function openShelf() {
-    cancelAnimationFrame(anim); hideCard(true);
+    cancelAnimationFrame(anim); hideCard(true); clearHash();
     const box = $('slips'); box.innerHTML = '';
     const r = rng(3);
     for (const p of PAGES) {
@@ -509,10 +585,10 @@
     rz = setTimeout(() => { if (!$('desk').classList.contains('on')) return; cancelAnimationFrame(anim); layout(); if (mode === 'edit') draw(); else if (shown) drawInk(shown, 1); }, 120);
   });
 
-  openShelf();
-  if (!save.seen) $('intro').classList.add('on');
+  if (!openShared()) { openShelf(); if (!save.seen) $('intro').classList.add('on'); }
+  window.addEventListener('hashchange', () => { if (location.hash) openShared(); });
 
   // for testing
-  window.__found = { setKeep(a) { keep = new Set(a); changed(); },
+  window.__found = { setKeep(a) { keep = new Set(a); changed(); }, link: (byC) => linkFor(keep, byC),
     PARSED, poemLines, mineOf, openPage, openShelf, openBook, get keep() { return keep; }, get mode() { return mode; }, get rects() { return rects; }, save: () => save };
 })();
