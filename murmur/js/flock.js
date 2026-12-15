@@ -14,7 +14,25 @@
     held: { sep: 2.3, ali: 1.0, coh: 0.9, seek: 1.7, swirl: 0.9, sepR: 10 },
     // released: loose, wandering
     free: { sep: 2.0, ali: 0.7, coh: 0.25, seek: 0, swirl: 0, sepR: 19 },
+    nearR: 22, back: -1.2, wander: [70, 50], arrive: 70, swirlR: 90,
   };
+  // a herd is heavy: slower to turn, slower to stop, wider apart
+  const HERD = {
+    maxRel: 125, maxForce: 300,
+    sepR: 24, aliR: 60, cohR: 110,
+    held: { sep: 2.6, ali: 1.2, coh: 0.9, seek: 1.5, swirl: 0.3, sepR: 24 },
+    free: { sep: 2.2, ali: 0.8, coh: 0.35, seek: 0, swirl: 0, sepR: 36 },
+    nearR: 44, back: -1.0, dodge: 900, wander: [30, 22], arrive: 90, swirlR: 110,
+  };
+  // a shoal is quick and tight, and turns as one
+  const SHOAL = {
+    maxRel: 200, maxForce: 760,
+    sepR: 10, aliR: 30, cohR: 56,
+    held: { sep: 2.3, ali: 1.1, coh: 1.0, seek: 1.8, swirl: 1.3, sepR: 10 },
+    free: { sep: 2.0, ali: 0.9, coh: 0.3, seek: 0, swirl: 0, sepR: 19 },
+    nearR: 20, back: -1.3, wander: [60, 44], arrive: 60, swirlR: 70,
+  };
+  const TUNES = { bird: TUNE, horse: HERD, fish: SHOAL };
 
   let nextId = 1;
   function makeBird(x, y, vx, vy) {
@@ -40,7 +58,8 @@
   // env: { push(b) → [fx, fy] extra force; } (wind, lure, avoidance)
   function step(flock, dt, env) {
     const B = flock.birds;
-    const P = flock.held ? TUNE.held : TUNE.free;
+    const T = flock.tune || TUNE;
+    const P = flock.held ? T.held : T.free;
     const n = B.length;
     const cruise = flock.cruise;
     // centroid of the living
@@ -60,18 +79,18 @@
         if (!o.alive) continue;
         const dx = b.x - o.x, dy = b.y - o.y;
         const d2 = dx * dx + dy * dy;
-        if (d2 > TUNE.cohR * TUNE.cohR) continue;
+        if (d2 > T.cohR * T.cohR) continue;
         const d = Math.sqrt(d2) || 0.001;
         if (d < P.sepR) { const k = (P.sepR - d) / P.sepR; sx += dx / d * k; sy += dy / d * k; }
-        if (d < TUNE.aliR) { ax += o.vx; ay += o.vy; ac++; }
+        if (d < T.aliR) { ax += o.vx; ay += o.vy; ac++; }
         hx += o.x; hy += o.y; hc++;
-        if (d < 22) near++;
+        if (d < T.nearR) near++;
       }
       b.near = near;
       // relative velocity (to the scrolling world)
       const rvx = b.vx, rvy = b.vy + cruise;
       let fx = 0, fy = 0;
-      const M = TUNE.maxRel;
+      const M = T.maxRel;
       // separation
       fx += sx * M * P.sep * 3; fy += sy * M * P.sep * 3;
       // alignment
@@ -84,29 +103,34 @@
         // seek the finger with arrival, then swirl around it — the murmuration
         const dx = flock.tx - b.x, dy = flock.ty - b.y;
         const d = Math.hypot(dx, dy) || 0.001;
-        const want = M * Math.min(1, d / 70);
+        const want = M * Math.min(1, d / T.arrive);
         const dvx = dx / d * want - rvx, dvy = dy / d * want - rvy;
         fx += dvx * P.seek * 2.2; fy += dvy * P.seek * 2.2;
-        if (d < 90) {
-          const s = P.swirl * (1 - d / 90) * M * 2.2 * (b.id % 2 ? 1 : 0.8);
+        if (d < T.swirlR) {
+          const s = P.swirl * (1 - d / T.swirlR) * M * 2.2 * (b.id % 2 ? 1 : 0.8);
           fx += -dy / d * s; fy += dx / d * s;
         }
       } else {
         // keep pace with the world, wander a touch
         b.wander += (Math.random() - 0.5) * dt * 6;
-        fx += -rvx * 0.8 + Math.cos(b.wander) * 70;
-        fy += -rvy * 0.8 + Math.sin(b.wander) * 50;
+        fx += -rvx * 0.8 + Math.cos(b.wander) * T.wander[0];
+        fy += -rvy * 0.8 + Math.sin(b.wander) * T.wander[1];
       }
 
-      if (env) { const e = env(b); fx += e[0]; fy += e[1]; }
-      [fx, fy] = limit(fx, fy, TUNE.maxForce * (flock.held ? 1.25 : 1));
+      let e = null;
+      if (env) { e = env(b); if (!T.dodge) { fx += e[0]; fy += e[1]; } }
+      [fx, fy] = limit(fx, fy, T.maxForce * (flock.held ? 1.25 : 1));
+      // a heavy herd still shies from what's in front of it, on its own budget
+      if (e && T.dodge) { const [ex, ey] = limit(e[0], e[1], T.dodge); fx += ex; fy += ey; }
       b.vx += fx * dt; b.vy += fy * dt;
       // clamp relative speed, and never fly backwards against the world
       let rx = b.vx, ry = b.vy + cruise;
       [rx, ry] = limit(rx, ry, M);
       b.vx = rx; b.vy = ry - cruise;
       // held, they can turn and drop back down the screen, as a murmuration wheels
-      const floor = flock.held ? -1.2 : 0.35; // negative: held, they may wheel round and fly back
+      // negative: held, they may wheel round and go back. At a slow pace, free ones may drift back too,
+      // or their wandering only ever carries them forward.
+      const floor = flock.held ? T.back : cruise < 50 ? -0.6 : 0.35;
       if (b.vy > -cruise * floor) b.vy = -cruise * floor;
       b.x += b.vx * dt; b.y += b.vy * dt;
       b.flap += dt * b.flapRate * (1 + Math.min(1, Math.hypot(fx, fy) / 400));
@@ -125,5 +149,5 @@
     return best;
   }
 
-  window.Flock = { TUNE, makeBird, step, isolation };
+  window.Flock = { TUNE, TUNES, makeBird, step, isolation };
 })();
