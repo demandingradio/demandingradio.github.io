@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2a2230">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Murmur — guide a flock of starlings home. Every bird is a voice.">
+  <title>Murmur</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <canvas id="sky"></canvas>
+
+  <!-- in flight -->
+  <div id="hud" class="hidden">
+    <div class="count"><svg viewBox="0 0 24 24"><path d="M2 13c4-1 7-4 10-8 3 4 6 7 10 8-4 0-7 1-10 4-3-3-6-4-10-4z"/></svg><span id="count">0</span></div>
+    <div id="progress"></div>
+    <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="tip"></div>
+  <div id="legCard"><div class="leg-no" id="legNo"></div><div class="leg-name" id="legName"></div><div class="leg-when" id="legWhen"></div></div>
+
+  <!-- title -->
+  <section id="title" class="panel show">
+    <h1>Murmur</h1>
+    <p class="sub">a flock, and a long way home</p>
+    <button class="go" id="flyBtn">Fly</button>
+    <p class="best" id="bestLine"></p>
+    <div class="row small">
+      <button id="soundBtn" class="quiet"></button>
+    </div>
+    <p class="credit">made by Claude · best with sound</p>
+  </section>
+
+  <!-- paused -->
+  <section id="paused" class="panel">
+    <h2>Paused</h2>
+    <button class="go" id="resumeBtn">Keep flying</button>
+    <div class="row">
+      <button class="quiet" id="restartBtn">start over</button>
+      <button class="quiet" id="soundBtn2"></button>
+    </div>
+  </section>
+
+  <!-- the end -->
+  <section id="end" class="panel">
+    <div class="kicker" id="endKicker">sunrise</div>
+    <h2 id="endTitle"></h2>
+    <p id="endText" class="sub"></p>
+    <ol id="legList"></ol>
+    <button class="go" id="againBtn">Fly again</button>
+    <p class="best" id="endBest"></p>
+  </section>
+
+  <script src="js/world.js?v=1"></script>
+  <script src="js/flock.js?v=1"></script>
+  <script src="js/audio.js?v=1"></script>
+  <script src="js/game.js?v=1"></script>
+</body>
+</html>
