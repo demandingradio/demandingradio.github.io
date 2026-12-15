@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>flom thumb</title>
+<style>
+  html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #000; }
+  #bg { position: absolute; inset: 0; }
+  .page { position: absolute; left: 70px; top: 26px; width: 820px; height: 488px; display: grid; grid-template-columns: 150px 1fr 150px; gap: 10px; }
+  .col { display: flex; flex-direction: column; gap: 8px; }
+  .nav { height: 30px; background: linear-gradient(#ffb347, #e8590c); border: 3px outset #ffd8a0; display: flex; align-items: center; padding-left: 8px; gap: 8px; }
+  .nav i { display: block; height: 7px; background: #fff36b; border: 1px solid #7a2a00; box-shadow: 1px 1px 0 #000; }
+  .orb { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8 0 12%, #ffb21e 30%, #e06400 75%, #8a3300); box-shadow: 0 0 4px #ff9a00; flex: none; }
+  .box { border: 4px ridge #ff8c00; background: #0a0a2a; position: relative; }
+  .main { display: flex; flex-direction: column; gap: 10px; }
+  #art { width: 100%; height: 360px; display: block; image-rendering: pixelated; border: 4px ridge #ff8c00; box-sizing: border-box; }
+  .marq { height: 22px; background: #001a00; border: 2px inset #3a3a3a; overflow: hidden; position: relative; }
+  .marq i { position: absolute; top: 6px; height: 8px; background: #39ff14; box-shadow: 0 0 6px #39ff14; }
+  .uc { height: 26px; background: repeating-linear-gradient(-45deg, #ffd400 0 14px, #111 14px 28px); border: 2px outset #777; }
+  .counter { display: flex; justify-content: center; gap: 2px; padding: 6px; background: #222; border: 3px inset #666; }
+  .counter b { width: 17px; height: 26px; background: linear-gradient(#000 0 48%, #1a1a1a 52%); color: #39ff14; font: bold 22px 'Courier New', monospace; text-align: center; line-height: 26px; text-shadow: 0 0 5px #39ff14; }
+  .badge { height: 31px; border: 1px solid #fff; image-rendering: pixelated; }
+  .blink { position: absolute; color: #fff; font: 18px Arial; text-shadow: 0 0 6px #fff, 0 0 12px #9cf; }
+  .panel { padding: 8px; background: #000033; border: 3px ridge #6060ff; }
+  .panel .ln { height: 6px; margin: 7px 0; background: #8fa8ff; opacity: .55; }
+  .flame { height: 46px; background: linear-gradient(0deg, #ff2200, #ff8c00 40%, #ffe600 75%, transparent); -webkit-mask: radial-gradient(14px 30px at 10px 100%, #000 60%, transparent 62%) 0 0 / 20px 46px repeat-x; mask: radial-gradient(14px 30px at 10px 100%, #000 60%, transparent 62%) 0 0 / 20px 46px repeat-x; }
+</style>
+</head><body>
+<!-- An original early-2000s fan-shrine page: tiled starfield, ridge borders, orange outset nav buttons, a
+     pixel-art power-up "splash GIF" (a generic spiky-haired fighter, not any official character), marquee,
+     under-construction tape, hit counter and 88x31 badges. -->
+<canvas id="bg" width="960" height="540"></canvas>
+<div class="page">
+  <div class="col">
+    <div class="nav"><span class="orb"></span><i style="width:70px"></i></div>
+    <div class="nav"><span class="orb"></span><i style="width:52px"></i></div>
+    <div class="nav"><span class="orb"></span><i style="width:80px"></i></div>
+    <div class="nav"><span class="orb"></span><i style="width:44px"></i></div>
+    <div class="nav"><span class="orb"></span><i style="width:66px"></i></div>
+    <div class="nav"><span class="orb"></span><i style="width:58px"></i></div>
+    <div class="panel"><div class="ln" style="width:90%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:50%"></div></div>
+    <div class="flame"></div>
+  </div>
+  <div class="main">
+    <canvas id="art" width="256" height="180"></canvas>
+    <div class="marq"><i style="left:40px;width:120px"></i><i style="left:180px;width:60px"></i><i style="left:260px;width:150px"></i><i style="left:430px;width:40px"></i></div>
+    <div class="uc"></div>
+  </div>
+  <div class="col">
+    <div class="panel" style="height:118px"><canvas id="orb" width="40" height="40" style="width:120px;height:120px;image-rendering:pixelated;display:block;margin:-2px auto 0"></canvas></div>
+    <div class="counter"><b>0</b><b>0</b><b>9</b><b>0</b><b>0</b><b>1</b></div>
+    <canvas class="badge" id="b1" width="88" height="31"></canvas>
+    <canvas class="badge" id="b2" width="88" height="31"></canvas>
+    <canvas class="badge" id="b3" width="88" height="31"></canvas>
+    <div class="panel"><div class="ln" style="width:80%"></div><div class="ln" style="width:95%"></div><div class="ln" style="width:60%"></div></div>
+  </div>
+</div>
+<span class="blink" style="left:40px;top:60px">✦</span>
+<span class="blink" style="left:905px;top:120px">✦</span>
+<span class="blink" style="left:30px;top:430px;font-size:13px">✦</span>
+<span class="blink" style="left:918px;top:470px;font-size:24px">✦</span>
+<script>
+(function () {
+  let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // tiled starfield background (the classic black + tiny stars tile)
+  const bg = document.getElementById('bg').getContext('2d');
+  bg.fillStyle = '#000'; bg.fillRect(0, 0, 960, 540);
+  const tile = document.createElement('canvas'); tile.width = tile.height = 64;
+  const tg = tile.getContext('2d');
+  for (let i = 0; i < 14; i++) { tg.fillStyle = ['#fff', '#99a', '#556', '#ffd'][i % 4]; tg.fillRect((R() * 64) | 0, (R() * 64) | 0, 1, 1); }
+  tg.fillStyle = '#fff'; tg.fillRect(20, 30, 1, 1); tg.fillRect(19, 30, 3, 1); tg.fillRect(20, 29, 1, 3);
+  bg.fillStyle = bg.createPattern(tile, 'repeat'); bg.fillRect(0, 0, 960, 540);
+
+  // ---- the splash "GIF": pixel-art power-up at dusk ----
+  const c = document.getElementById('art').getContext('2d'), Wd = 256, Hd = 180;
+  // web-safe-ish banded sky (no smooth gradients in a 2002 GIF)
+  const bands = ['#330033', '#4a0a3a', '#661a33', '#8a2a2a', '#b33d1a', '#d9600f', '#ff8a00', '#ffb020'];
+  for (let i = 0; i < bands.length; i++) { c.fillStyle = bands[i]; c.fillRect(0, i * 14, Wd, 14); }
+  // dithered transition rows
+  for (let i = 1; i < bands.length; i++) { c.fillStyle = bands[i]; for (let x = 0; x < Wd; x += 2) c.fillRect(x + (i % 2), i * 14 - 2, 1, 1), c.fillRect(x + 1 - (i % 2), i * 14 - 1, 1, 1); }
+  // distant mesas
+  c.fillStyle = '#5a1f2a';
+  const mesa = (x, w, h) => { c.fillRect(x, 120 - h, w, h + 2); c.fillRect(x - 3, 120 - h + 4, w + 6, h - 2); };
+  mesa(10, 34, 26); mesa(70, 18, 40); mesa(196, 40, 22); mesa(232, 30, 34);
+  // cracked wasteland ground
+  c.fillStyle = '#3a1a10'; c.fillRect(0, 120, Wd, 60);
+  c.fillStyle = '#4f2615'; for (let y = 124; y < 180; y += 6) c.fillRect(0, y, Wd, 2);
+  c.fillStyle = '#1e0c06';
+  for (let i = 0; i < 18; i++) { let x = R() * Wd, y = 126 + R() * 50; for (let k = 0; k < 8; k++) { c.fillRect(x | 0, y | 0, 2, 1); x += (R() - 0.3) * 5; y += (R() - 0.5) * 2; } }
+  const cx = 150, gy = 140;
+  // ground crater + shockwave ring
+  c.fillStyle = '#1e0c06'; c.beginPath(); c.ellipse(cx, gy + 4, 46, 8, 0, 0, 7); c.fill();
+  c.strokeStyle = '#ffe680'; c.lineWidth = 1; c.beginPath(); c.ellipse(cx, gy + 3, 58, 10, 0, 0, 7); c.stroke();
+  // the aura: layered flame tongues (yellow → white core), drawn chunky
+  function auraLayer(col, sc, jitter) {
+    c.fillStyle = col; c.beginPath();
+    const N = 22;
+    for (let i = 0; i <= N; i++) {
+      const a = Math.PI + (i / N) * Math.PI;           // upper half
+      const spike = (i % 2 ? 1 : 0.62) + (R() - 0.5) * jitter;
+      const rx = 34 * sc * spike, ry = 70 * sc * spike;
+      const x = cx + Math.cos(a) * rx, y = gy - 34 + Math.sin(a) * ry;
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.lineTo(cx + 26 * sc, gy + 2); c.lineTo(cx - 26 * sc, gy + 2); c.closePath(); c.fill();
+  }
+  auraLayer('#ff9900', 1.25, 0.35); auraLayer('#ffd400', 1.0, 0.3); auraLayer('#fff27a', 0.72, 0.25); auraLayer('#fffbe0', 0.45, 0.2);
+  // the fighter: chunky silhouette, clenched pose, spiky hair (original design)
+  c.fillStyle = '#120808';
+  const px = (x, y, w, h) => c.fillRect(cx + x, gy + y, w, h);
+  px(-6, -2, 5, 2); px(2, -2, 5, 2);                 // boots
+  px(-6, -18, 4, 16); px(2, -18, 4, 16);             // legs (wide stance)
+  px(-8, -16, 2, 10); px(6, -16, 2, 10);
+  px(-7, -34, 14, 17);                               // torso
+  px(-10, -33, 3, 4); px(7, -33, 3, 4);              // shoulders
+  px(-13, -30, 4, 10); px(9, -30, 4, 10);            // arms, fists down at the sides
+  px(-14, -21, 5, 5); px(9, -21, 5, 5);              // fists
+  px(-3, -37, 6, 3);                                 // neck
+  px(-5, -45, 10, 9);                                // head
+  // hair spikes (swept up by the power)
+  c.beginPath();
+  const spikes = [[-8, -44], [-13, -56], [-5, -48], [-6, -66], [-1, -49], [2, -70], [3, -49], [9, -62], [6, -46], [14, -52], [7, -42]];
+  c.moveTo(cx - 7, gy - 42); for (const [x, y] of spikes) c.lineTo(cx + x, gy + y); c.closePath(); c.fill();
+  // rim light on the silhouette edges
+  c.fillStyle = '#ffffff';
+  px(-7, -34, 1, 15); px(6, -34, 1, 15); px(-13, -30, 1, 9); px(12, -30, 1, 9); px(-5, -45, 1, 8);
+  // energy crackle bolts
+  c.strokeStyle = '#e8f6ff'; c.lineWidth = 1;
+  function bolt(x, y, len, dir) { c.beginPath(); c.moveTo(x, y); for (let i = 0; i < len; i++) { x += dir * (2 + R() * 3); y += (R() - 0.6) * 6; c.lineTo(x | 0, y | 0); } c.stroke(); }
+  bolt(cx - 22, gy - 60, 5, -1); bolt(cx + 22, gy - 50, 6, 1); bolt(cx - 26, gy - 20, 4, -1); bolt(cx + 28, gy - 82, 4, 1);
+  // rising rocks + dust
+  c.fillStyle = '#2a120a';
+  for (const [x, y, s] of [[cx - 52, gy - 30, 6], [cx + 50, gy - 46, 5], [cx - 40, gy - 70, 4], [cx + 60, gy - 14, 7], [cx - 64, gy - 8, 5], [cx + 38, gy - 92, 3]]) {
+    c.fillRect(x, y, s, s - 1); c.fillStyle = '#7a3a1a'; c.fillRect(x, y, s, 1); c.fillStyle = '#2a120a';
+  }
+  c.fillStyle = 'rgba(255,230,150,0.9)';
+  for (let i = 0; i < 40; i++) { const a = R() * Math.PI, r = 40 + R() * 50; c.fillRect((cx + Math.cos(a) * r * 1.4) | 0, (gy - Math.sin(a) * r * 0.9) | 0, 1, 1); }
+  // a glowing orange orb with red stars hanging in the sky (left)
+  function orb(g, x, y, r, stars) {
+    for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) {
+      const d = Math.hypot(xx, yy) / r; if (d > 1) continue;
+      const l = Math.hypot(xx + r * 0.4, yy + r * 0.45) / r;
+      g.fillStyle = l < 0.25 ? '#fff6c8' : l < 0.6 ? '#ffc02a' : d < 0.85 ? '#ff8c00' : '#c25200';
+      g.fillRect(x + xx, y + yy, 1, 1);
+    }
+    g.fillStyle = '#d0101a';
+    for (const [sx, sy] of stars) { const s = Math.max(1, (r / 7) | 0); g.fillRect(x + sx - s, y + sy, s * 2 + 1, s); g.fillRect(x + sx, y + sy - s, s, s * 3); }
+  }
+  // glow halo
+  c.fillStyle = 'rgba(255,170,0,0.25)'; c.beginPath(); c.arc(52, 48, 22, 0, 7); c.fill();
+  orb(c, 52, 48, 14, [[-4, -3], [4, -2], [-2, 5], [5, 5]]);
+  // ---- side-panel spinning orb (the "animated GIF" in the corner) ----
+  const o = document.getElementById('orb').getContext('2d');
+  o.fillStyle = 'rgba(255,170,0,0.3)'; o.beginPath(); o.arc(20, 20, 19, 0, 7); o.fill();
+  orb(o, 20, 20, 14, [[-3, -4], [3, 2]]);
+  o.fillStyle = '#fff'; o.fillRect(31, 6, 1, 5); o.fillRect(29, 8, 5, 1);
+  // ---- 88x31 badges ----
+  function badge(id, a, b, kind) {
+    const g = document.getElementById(id).getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 88, 0); gr.addColorStop(0, a); gr.addColorStop(1, b);
+    g.fillStyle = gr; g.fillRect(0, 0, 88, 31);
+    g.fillStyle = '#000'; g.fillRect(0, 0, 31, 31);
+    if (kind === 0) orb(g, 15, 15, 10, [[-2, -2], [3, 3]]);
+    if (kind === 1) { g.fillStyle = '#39ff14'; for (let i = 0; i < 6; i++) g.fillRect(6 + i * 3, 24 - i * 3, 2, i * 3 + 2); }
+    if (kind === 2) { g.fillStyle = '#ffd400'; g.beginPath(); g.moveTo(16, 3); g.lineTo(8, 17); g.lineTo(15, 17); g.lineTo(12, 28); g.lineTo(23, 12); g.lineTo(16, 12); g.closePath(); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 2; i++) for (let x = 36; x < 82; x += 4) if (R() > 0.25) g.fillRect(x, 9 + i * 9, 3, 4);
+    g.strokeStyle = '#fff'; g.strokeRect(0.5, 0.5, 87, 30);
+  }
+  badge('b1', '#ff6a00', '#ffcc00', 0); badge('b2', '#003300', '#009933', 1); badge('b3', '#000066', '#3366ff', 2);
+})();
+</script>
+</body></html>

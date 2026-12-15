@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>cricket-llm thumb</title>
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #0d1a12; } canvas { position: fixed; inset: 0; display: block; }
+#err { position: fixed; left: 8px; top: 8px; color: #f66; font: 14px monospace; white-space: pre; z-index: 9; }</style>
+</head><body>
+<canvas id="game"></canvas>
+<div id="err"></div>
+<script>
+  window.onerror = (m, s, l) => { document.getElementById('err').textContent += m + ' @' + (s || '').split('/').pop() + ':' + l + '\n'; };
+  // deterministic randomness (the attract scene uses Math.random)
+  (function () { let s = 1234567; Math.random = function () { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+  window.CLLM = window.CLLM || {};
+  // headless Chrome reports a shorter window than it screenshots: pin the size
+  Object.defineProperty(window, 'innerWidth', { value: 960 }); Object.defineProperty(window, 'innerHeight', { value: 540 }); Object.defineProperty(window, 'devicePixelRatio', { value: 1 });
+</script>
+<script src="../../cricket-llm/js/math.js"></script>
+<script src="../../cricket-llm/js/camera.js"></script>
+<script src="../../cricket-llm/js/world.js"></script>
+<script src="../../cricket-llm/js/ground.js"></script>
+<script src="../../cricket-llm/js/figure.js"></script>
+<script src="../../cricket-llm/js/bowlanim.js"></script>
+<script src="../../cricket-llm/js/batanim.js"></script>
+<script src="../../cricket-llm/js/ball.js"></script>
+<script src="../../cricket-llm/js/render.js"></script>
+<script src="../../cricket-llm/js/deliveries.js"></script>
+<script src="../../cricket-llm/js/config.js"></script>
+<script>
+  // The nets, from just behind the batter's shoulder: the bowler has just let it go.
+  const C = window.CLLM, { V, M } = C;
+  const P = new URLSearchParams(location.search);
+  const T = +(P.get('t') || 0.03);          // seconds after release
+  C.World.scene = 'nets';
+  const cam = new C.Camera();
+  const R = new C.Renderer(document.getElementById('game'), cam);
+  cam.hfov = null;
+  cam.set(V.v(+(P.get('x') || 0.75), +(P.get('y') || 1.7), +(P.get('z') || -2.5)), V.v(+(P.get('tx') || -0.25), +(P.get('ty') || 1.0), 16), +(P.get('fov') || 20));
+
+  const bat = new C.Figure('batter'), bowl = new C.Figure('bowler');
+  const ba = new C.BatterAnim(bat), bw = new C.BowlerAnim(bowl, 'pace');
+  const ball = new C.Ball();
+  let now = 0, launched = false, tRel = 0, tsc = 1, plan = null;
+  bw.autoSchedule(0.5);
+  const step = 1 / 120;
+  const tStop = () => bw.tRelease + T;
+  while (now < 12) {
+    bw.pose(now);
+    if (!launched && now >= bw.tRelease) {
+      launched = true;
+      plan = C.Deliveries.build({ type: 'pace', varKey: 'stock', length: 5.5, offLine: 0.1, hand: 'R', release: bw.releasePoint(), quality: 0.9 });
+      tsc = C.BallPhys.timeAtZ(plan, 0) / 0.9;
+      tRel = now;
+      ball.launch(plan);
+      ba.startBacklift(now);
+      ba.setFoot('front', now + 0.2);
+    }
+    if (launched && ball.mode === 'delivery') ball.update(Math.max(0, (now - tRel) * tsc - ball.t));
+    ba.pose(now);
+    if (now >= tStop()) break;
+    now += step;
+  }
+  bowl.alpha = 1;
+  R.frame({ figures: [bat, bowl], ball, stumps: [{ z: 0 }, { z: 20.12 }] });
+</script>
+</body></html>

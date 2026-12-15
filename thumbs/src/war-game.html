@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>war-game thumb</title>
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #0e1626; } canvas { display: block; }</style>
+</head><body>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+// War Game's own hex renderer (ported from war-game/index.html: drawHex, terrain overlays, roads, capital
+// outlines, crowns, gold mines, improvements, rally lines, marching armies), drawing a hand-laid front:
+// your blue columns pour through a mountain pass toward the Crimson capital.
+(function () {
+  'use strict';
+  const W = 960, H = 540;
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const HEX_SIZE = 30, SQRT3 = Math.sqrt(3);
+  const TERRAIN_FILL = { plains: '#6a7a4a', mountains: '#6e6e76', lakes: '#3a6da3', oceans: '#1c3358' };
+  const TERRAIN_EDGE = { plains: '#3a4426', mountains: '#3e3e46', lakes: '#26467a', oceans: '#0e2040' };
+  const FACTIONS = [
+    { color: '#4d8fd6', dark: '#2d5a8c' }, { color: '#d24a4a', dark: '#8c2d2d' },
+    { color: '#4ab85e', dark: '#2d6e3a' }, { color: '#a05cc8', dark: '#5e348c' }
+  ];
+  const NEUTRAL = -1, ROAD_COLOR = '#d6b985', ROAD_EDGE = '#5e4a2c';
+  const NEIGHBORS = [[+1, 0], [+1, -1], [0, -1], [-1, 0], [-1, +1], [0, +1]];
+  const NEIGHBOR_EDGE_IDX = [0, 5, 4, 3, 2, 1];
+  const hexToPixel = (q, r) => ({ x: HEX_SIZE * SQRT3 * (q + r / 2), y: HEX_SIZE * 1.5 * r });
+  const key = (q, r) => q + ',' + r;
+  const zoom = 1.6;
+  const camera = { x: 0, y: 0 };
+
+  // ---------- the map, laid out in screen space ----------
+  function h2(q, r) { let x = Math.sin(q * 127.1 + r * 311.7) * 43758.5453; return x - Math.floor(x); }
+  function sp(q, r) { const p = hexToPixel(q, r); return { x: (p.x - camera.x) * zoom + W / 2, y: (p.y - camera.y) * zoom + H / 2 }; }
+  const T = new Map();
+  function cell(q, r) {
+    const k = key(q, r);
+    if (T.has(k)) return T.get(k);
+    const s = sp(q, r), n = h2(q, r);
+    let terrain = 'plains', owner = NEUTRAL;
+    // the ridge: a diagonal band of mountains with a pass in the middle
+    const ridge = s.x - (470 + (s.y - 270) * -0.32);
+    const inRidge = Math.abs(ridge) < 52 + n * 20;
+    const pass = Math.abs(s.y - 262) < 40;
+    if (inRidge && !pass) terrain = 'mountains';
+    // ocean in the top-left, a lake down south
+    if (s.x + s.y * 1.25 < 250 + n * 50) terrain = 'oceans';
+    if (Math.hypot(s.x - 610, s.y - 520) < 70 + n * 20) terrain = 'lakes';
+    if (Math.hypot(s.x - 235, s.y - 470) < 50) terrain = 'lakes';
+    const water = terrain === 'oceans' || terrain === 'lakes';
+    if (!water) {
+      if (ridge < -95 - n * 70) owner = 0;                       // you: west of the ridge (neutral foothills between)
+      else if (ridge > 105 + n * 60) owner = 1;                  // Crimson: east of it
+      if (s.x > 690 && s.y > 395 + n * 40) owner = 2;            // Verdant creeping in from the south-east
+      if (s.x < 120 && s.y > 420) owner = 3;                     // a Violet corner
+      // your army has already pushed through the pass
+      if (Math.abs(s.y - 262) < 30 + n * 22 && ridge < 120) owner = 0;
+    }
+    const t = { q, r, terrain, owner, resource: null, improvement: null, isCapital: false };
+    T.set(k, t);
+    return t;
+  }
+  // capitals (centre + ring of six)
+  function capital(cq, cr, owner) {
+    const set = [[0, 0]].concat(NEIGHBORS);
+    for (const [dq, dr] of set) {
+      const t = cell(cq + dq, cr + dr);
+      t.terrain = 'plains'; t.owner = owner; t.isCapital = true; t.capitalCenter = { q: cq, r: cr };
+    }
+  }
+  // pick axial coords near screen points
+  function near(x, y) {
+    const wx = (x - W / 2) / zoom + camera.x, wy = (y - H / 2) / zoom + camera.y;
+    const rf = (2 / 3 * wy) / HEX_SIZE, qf = (SQRT3 / 3 * wx - wy / 3) / HEX_SIZE;
+    let q = Math.round(qf), r = Math.round(rf), s = Math.round(-qf - rf);
+    const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s + qf + rf);
+    if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s;
+    return { q, r };
+  }
+  const homeC = near(150, 300), redC = near(820, 150);
+  capital(homeC.q, homeC.r, 0);
+  capital(redC.q, redC.r, 1);
+  // roads: your capital → the pass → the front
+  const roadPts = [near(150, 300), near(230, 285), near(300, 275), near(360, 265), near(420, 262), near(480, 262), near(540, 258), near(600, 255)];
+  const roads = new Set();
+  for (let i = 0; i < roadPts.length - 1; i++) {
+    const a = hexToPixel(roadPts[i].q, roadPts[i].r), b = hexToPixel(roadPts[i + 1].q, roadPts[i + 1].r);
+    for (let k = 0; k <= 8; k++) { const t = k / 8; const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t; const rf = (2 / 3 * y) / HEX_SIZE, qf = (SQRT3 / 3 * x - y / 3) / HEX_SIZE; const h = (function () { let q = Math.round(qf), r = Math.round(rf), s = Math.round(-qf - rf); const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s + qf + rf); if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s; return { q, r }; })(); roads.add(key(h.q, h.r)); const c = cell(h.q, h.r); if (c.terrain !== 'plains') c.terrain = 'plains'; }
+  }
+  // a gold mine in the hills, a fortress on Crimson's side of the pass, a farm at home
+  cell(near(455, 140).q, near(455, 140).r).resource = 'gold';
+  cell(near(395, 420).q, near(395, 420).r).resource = 'gold';
+  { const f = near(665, 250); const t = cell(f.q, f.r); t.owner = 1; t.improvement = 'fortress'; }
+  { const f = near(205, 215); const t = cell(f.q, f.r); t.improvement = 'farm'; }
+
+  // ---------- drawing (the game's own routines) ----------
+  function drawHex(cx, cy, fill, stroke, lineWidth) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.PI / 180 * (60 * i - 30);
+      const px = cx + HEX_SIZE * Math.cos(angle), py = cy + HEX_SIZE * Math.sin(angle);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.lineWidth = lineWidth; ctx.strokeStyle = stroke; ctx.stroke();
+  }
+  function hexVertex(cx, cy, i) { const ang = Math.PI / 180 * (60 * i - 30); return { x: cx + HEX_SIZE * Math.cos(ang), y: cy + HEX_SIZE * Math.sin(ang) }; }
+
+  const selected = near(420, 262);
+  ctx.fillStyle = '#0e1626'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-camera.x, -camera.y);
+  const tl = near(-60, -60), br = near(W + 60, H + 60);
+  const all = [];
+  for (let r = tl.r - 2; r <= br.r + 2; r++) for (let q = tl.q - 12; q <= br.q + 12; q++) {
+    const s = sp(q, r); if (s.x < -70 || s.x > W + 70 || s.y < -70 || s.y > H + 70) continue;
+    all.push(cell(q, r));
+  }
+  for (const t of all) {
+    const { x, y } = hexToPixel(t.q, t.r);
+    let fill, stroke, lw = 1;
+    if (t.owner === NEUTRAL) { fill = TERRAIN_FILL[t.terrain]; stroke = TERRAIN_EDGE[t.terrain]; }
+    else { fill = FACTIONS[t.owner].color; stroke = FACTIONS[t.owner].dark; }
+    if (t.q === selected.q && t.r === selected.r) { stroke = '#ffffff'; lw = 3; }
+    else if (t.isCapital) { stroke = '#ffeaa6'; lw = 1.5; }
+    drawHex(x, y, fill, stroke, lw);
+    if (t.terrain === 'mountains') {
+      ctx.fillStyle = (t.owner === NEUTRAL) ? '#3e3e46' : 'rgba(0,0,0,0.45)';
+      const s = HEX_SIZE * 0.42;
+      ctx.beginPath(); ctx.moveTo(x - s, y - HEX_SIZE * 0.08); ctx.lineTo(x - s * 0.45, y - s * 0.75); ctx.lineTo(x + s * 0.05, y - HEX_SIZE * 0.08); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - s * 0.05, y - HEX_SIZE * 0.08); ctx.lineTo(x + s * 0.55, y - s * 0.85); ctx.lineTo(x + s, y - HEX_SIZE * 0.08); ctx.closePath(); ctx.fill();
+    } else if (t.terrain === 'lakes' || t.terrain === 'oceans') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x - HEX_SIZE * 0.5, y + 4);
+      ctx.quadraticCurveTo(x - HEX_SIZE * 0.2, y + 1, x, y + 4); ctx.quadraticCurveTo(x + HEX_SIZE * 0.2, y + 7, x + HEX_SIZE * 0.5, y + 4); ctx.stroke();
+    }
+    if (t.resource === 'gold') {
+      const rx = x - HEX_SIZE * 0.45, ry = y + HEX_SIZE * 0.45;
+      ctx.fillStyle = '#3a2e10'; ctx.beginPath(); ctx.arc(rx + 1, ry + 1, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(rx, ry, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#a07a14'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    if (t.improvement) {
+      const ix = x + HEX_SIZE * 0.4, iy = y + HEX_SIZE * 0.45;
+      ctx.font = 'bold 11px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(ix, iy, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillText(t.improvement === 'farm' ? 'F' : '+', ix, iy + 1);
+    }
+    if (t.isCapital && t.capitalCenter.q === t.q && t.capitalCenter.r === t.r) {
+      ctx.font = 'bold 14px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillText('♔', x + 1, y - HEX_SIZE * 0.35 + 1);
+      ctx.fillStyle = '#ffe9a4'; ctx.fillText('♔', x, y - HEX_SIZE * 0.35);
+    }
+  }
+  // roads
+  ctx.lineCap = 'round';
+  roads.forEach((k) => {
+    const [q, r] = k.split(',').map(Number), pos = hexToPixel(q, r);
+    NEIGHBORS.forEach(([dq, dr]) => {
+      const nk = key(q + dq, r + dr);
+      if (!roads.has(nk) || k >= nk) return;
+      const nb = hexToPixel(q + dq, r + dr);
+      ctx.strokeStyle = ROAD_EDGE; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(pos.x, pos.y); ctx.lineTo(nb.x, nb.y); ctx.stroke();
+      ctx.strokeStyle = ROAD_COLOR; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(pos.x, pos.y); ctx.lineTo(nb.x, nb.y); ctx.stroke();
+    });
+  });
+  ctx.lineCap = 'butt';
+  // capital outlines
+  for (const t of all) {
+    if (!t.isCapital) continue;
+    const pos = hexToPixel(t.q, t.r);
+    for (let i = 0; i < 6; i++) {
+      const [dq, dr] = NEIGHBORS[i];
+      const nb = T.get(key(t.q + dq, t.r + dr));
+      if (nb && nb.isCapital && nb.capitalCenter.q === t.capitalCenter.q && nb.capitalCenter.r === t.capitalCenter.r) continue;
+      const ei = NEIGHBOR_EDGE_IDX[i], v1 = hexVertex(pos.x, pos.y, ei), v2 = hexVertex(pos.x, pos.y, (ei + 1) % 6);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#1a1208'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(v1.x, v1.y); ctx.lineTo(v2.x, v2.y); ctx.stroke();
+      ctx.strokeStyle = '#ffd66a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(v1.x, v1.y); ctx.lineTo(v2.x, v2.y); ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
+  }
+  // rally line: the pass hex auto-sends its troops at the Crimson capital
+  (function () {
+    const a = hexToPixel(selected.q, selected.r), b = hexToPixel(redC.q, redC.r);
+    ctx.save(); ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255, 235, 120, 0.75)';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    const ang = Math.atan2(b.y - a.y, b.x - a.x), head = 10;
+    ctx.setLineDash([]); ctx.beginPath();
+    ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - head * Math.cos(ang - 0.35), b.y - head * Math.sin(ang - 0.35));
+    ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - head * Math.cos(ang + 0.35), b.y - head * Math.sin(ang + 0.35));
+    ctx.stroke(); ctx.restore();
+  })();
+  // marching armies (screen-space positions → world)
+  function march(x, y, owner, troops) {
+    const px = (x - W / 2) / zoom + camera.x, py = (y - H / 2) / zoom + camera.y;
+    const f = FACTIONS[owner];
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.arc(px + 1, py + 2, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = f.color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(troops), px, py);
+  }
+  march(268, 280, 0, 24);
+  march(388, 266, 0, 41);
+  march(512, 259, 0, 67);
+  march(600, 236, 0, 38);
+  march(735, 205, 1, 52);
+  march(690, 330, 1, 19);
+  march(780, 440, 2, 15);
+  ctx.restore();
+})();
+</script>
+</body></html>

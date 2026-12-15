@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>cricket-sim thumb</title>
+<style>
+html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; }
+body { background: #008080; font-family: Arial, sans-serif; }
+/* Cricket Sim: a whole career, ball by ball, generated inside a spreadsheet.
+   Excel 97 on the Win95 teal desktop, seen up close at an angle, with the career chart lifting off the sheet. */
+#stage { position: absolute; inset: 0; perspective: 1300px; perspective-origin: 30% 40%; }
+#scene { position: absolute; left: -34px; top: -96px; width: 1120px; height: 640px; transform-style: preserve-3d; transform: rotateX(14deg) rotateY(-20deg) rotateZ(2deg) translateZ(-130px); }
+.win { position: absolute; left: 0; top: 0; width: 1120px; height: 680px; background: #c0c0c0; border-top: 2px solid #fff; border-left: 2px solid #fff; border-right: 2px solid #404040; border-bottom: 2px solid #404040; box-shadow: 30px 40px 60px rgba(0,0,0,0.45); }
+.tb { height: 30px; background: linear-gradient(90deg, #000080, #1084d0); display: flex; align-items: center; padding: 0 6px; gap: 8px; }
+.tb .ic { width: 20px; height: 20px; background: #1e7b3a; border: 1px solid #0a3d1a; color: #fff; font: bold 15px Arial; display: grid; place-items: center; }
+.tb .sp { flex: 1; }
+.tb .b { width: 22px; height: 19px; background: #c0c0c0; border-top: 1px solid #fff; border-left: 1px solid #fff; border-right: 1px solid #404040; border-bottom: 1px solid #404040; }
+.menu, .tools { height: 26px; border-bottom: 1px solid #808080; display: flex; align-items: center; padding: 0 6px; gap: 6px; }
+.tools { height: 34px; }
+.tools i { width: 24px; height: 24px; display: inline-block; border: 1px solid transparent; position: relative; }
+.tools i::after { content: ''; position: absolute; inset: 5px; background: var(--c); border: 1px solid rgba(0,0,0,0.4); }
+.tools .sep { width: 2px; height: 24px; border-left: 1px solid #808080; border-right: 1px solid #fff; }
+.menu span { width: 42px; height: 9px; background: #8a8a8a; border-radius: 2px; opacity: 0.55; }
+.fx { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 6px; border-bottom: 1px solid #808080; }
+.fx .nm { width: 90px; height: 22px; background: #fff; border-top: 1px solid #404040; border-left: 1px solid #404040; border-right: 1px solid #fff; border-bottom: 1px solid #fff; font: 15px Arial; padding: 2px 4px; box-sizing: border-box; }
+.fx .bar { flex: 1; height: 22px; background: #fff; border-top: 1px solid #404040; border-left: 1px solid #404040; border-right: 1px solid #fff; border-bottom: 1px solid #fff; font: 15px Arial; padding: 2px 6px; box-sizing: border-box; }
+.fx .eq { font: italic bold 16px 'Times New Roman', serif; color: #000; width: 22px; text-align: center; }
+table { border-collapse: collapse; background: #fff; font: 15px Arial; }
+th { background: #c0c0c0; font-weight: normal; border-top: 1px solid #fff; border-left: 1px solid #fff; border-right: 1px solid #808080; border-bottom: 1px solid #808080; height: 24px; }
+th.rn { width: 40px; }
+td { border: 1px solid #c8c8c8; height: 23px; padding: 0 8px; white-space: nowrap; }
+td.n { text-align: right; }
+tr.hd td { font-weight: bold; background: #e8e8e8; }
+tr.sec td { background: #000080; color: #fff; font-weight: bold; }
+tr.tot td { font-weight: bold; border-top: 2px solid #000; background: #ffffcc; }
+td.sel { outline: 3px solid #000; outline-offset: -2px; position: relative; }
+td.sel::after { content: ''; position: absolute; right: -5px; bottom: -5px; width: 7px; height: 7px; background: #000; border: 1px solid #fff; }
+th.hl { background: #a8a8a8; }
+td.ton { color: #000080; font-weight: bold; }
+/* the chart object, lifted off the sheet toward us */
+.chart { position: absolute; left: 470px; top: 118px; width: 480px; height: 310px; background: #fff; border: 1px solid #000; transform: translateZ(80px) rotateY(4deg); box-shadow: 18px 26px 40px rgba(0,0,0,0.45); }
+.chart .handle { position: absolute; width: 8px; height: 8px; background: #000; }
+canvas { display: block; }
+.glare { position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,0.0) 30%, rgba(255,255,255,0.18) 48%, rgba(255,255,255,0) 60%); pointer-events: none; }
+.vig { position: absolute; inset: 0; background: radial-gradient(120% 100% at 35% 40%, rgba(0,0,0,0) 55%, rgba(0,20,20,0.55) 100%); pointer-events: none; }
+</style>
+</head><body>
+<div id="stage"><div id="scene">
+  <div class="win">
+    <div class="tb"><div class="ic">X</div><div class="sp"></div><div class="b"></div><div class="b"></div><div class="b"></div></div>
+    <div class="menu"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="tools" id="tools"></div>
+    <div class="fx"><div class="nm">G17</div><div class="eq">fx</div><div class="bar">=SUM(E4:E16)/(D17-I17)</div></div>
+    <table id="t"></table>
+  </div>
+  <div class="chart" id="chart">
+    <canvas id="cv" width="480" height="310"></canvas>
+    <div class="handle" style="left:-4px;top:-4px"></div><div class="handle" style="right:-4px;top:-4px"></div>
+    <div class="handle" style="left:-4px;bottom:-4px"></div><div class="handle" style="right:-4px;bottom:-4px"></div>
+    <div class="handle" style="left:236px;top:-4px"></div><div class="handle" style="left:236px;bottom:-4px"></div>
+    <div class="handle" style="left:-4px;top:151px"></div><div class="handle" style="right:-4px;top:151px"></div>
+  </div>
+</div></div>
+<div class="glare"></div>
+<div class="vig"></div>
+<script>
+  // toolbar: tiny coloured glyph buttons
+  const tools = document.getElementById('tools');
+  ['#fff', '#e8d060', '#4060c0', null, '#c03030', '#60a060', '#d0d0d0', null, '#000080', '#808080', '#30a0a0', null, '#c08040', '#9999ff', '#993366'].forEach((c) => {
+    const e = document.createElement(c ? 'i' : 'b'); if (c) e.style.setProperty('--c', c); else e.className = 'sep'; tools.appendChild(e);
+  });
+  // a career, season by season
+  const runs = [212, 431, 604, 712, 941, 1033, 877, 1206, 1342, 1098, 812, 640, 298];
+  const rows = [];
+  let tot = { m: 0, i: 0, r: 0, no: 0, t: 0, hs: 0 };
+  runs.forEach((r, k) => {
+    const m = 5 + (k * 7 % 6) + (k > 3 ? 4 : 0), inn = m * 2 - (k % 3), no = k % 4, hs = Math.round(r * (0.18 + (k * 13 % 7) / 40)), t = Math.floor(r / 380);
+    tot.m += m; tot.i += inn; tot.r += r; tot.no += no; tot.t += t; tot.hs = Math.max(tot.hs, hs);
+    const y = 2004 + k;
+    rows.push([y + '/' + String((y + 1) % 100).padStart(2, '0'), k < 4 ? 'NSW' : 'AUS', m, inn, r, hs + (k % 5 === 2 ? '*' : ''), (r / (inn - no)).toFixed(2), t, no]);
+  });
+  const T = document.getElementById('t');
+  const cols = ['', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+  let h = '<tr>' + cols.map((c, i) => `<th class="${i ? '' : 'rn'} ${c === 'G' ? 'hl' : ''}" style="${i ? 'width:' + [0, 110, 70, 50, 58, 72, 64, 80, 56, 50][i] + 'px' : ''}">${c}</th>`).join('') + '</tr>';
+  h += `<tr><th>1</th><td colspan="9" style="font-weight:bold;font-size:18px;color:#000080">CAREER RECORD</td></tr>`;
+  h += `<tr class="sec"><th>2</th><td colspan="9">BATTING</td></tr>`;
+  h += `<tr class="hd"><th>3</th>${['Season', 'Team', 'M', 'Inn', 'Runs', 'HS', 'Ave', '100', 'NO'].map((x, i) => `<td class="${i > 1 ? 'n' : ''}">${x}</td>`).join('')}</tr>`;
+  rows.forEach((r, k) => { h += `<tr><th>${k + 4}</th>${r.map((v, i) => `<td class="${i > 1 ? 'n' : ''}${i === 7 && v >= 3 ? ' ton' : ''}">${v}</td>`).join('')}</tr>`; });
+  const avg = (tot.r / (tot.i - tot.no)).toFixed(2);
+  h += `<tr class="tot"><th class="hl">${rows.length + 4}</th><td>Career</td><td></td><td class="n">${tot.m}</td><td class="n">${tot.i}</td><td class="n">${tot.r.toLocaleString('en-AU')}</td><td class="n">${tot.hs}</td><td class="n sel">${avg}</td><td class="n">${tot.t}</td><td class="n">${tot.no}</td></tr>`;
+  T.innerHTML = h;
+
+  // the chart: Excel 97 defaults (grey plot area, periwinkle columns, plum line)
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  const W = 480, H = 310, L = 58, R = 22, Tp = 22, B = 46, pw = W - L - R, ph = H - Tp - B;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#c0c0c0'; g.fillRect(L, Tp, pw, ph);
+  g.strokeStyle = '#808080'; g.strokeRect(L + 0.5, Tp + 0.5, pw, ph);
+  const max = 1400;
+  g.strokeStyle = '#000'; g.lineWidth = 1; g.font = '13px Arial'; g.fillStyle = '#000'; g.textAlign = 'right';
+  for (let v = 0; v <= max; v += 200) {
+    const y = Tp + ph - ph * v / max;
+    g.beginPath(); g.moveTo(L, y + 0.5); g.lineTo(L + pw, y + 0.5); g.strokeStyle = '#000'; g.globalAlpha = v ? 0.55 : 1; g.stroke(); g.globalAlpha = 1;
+    g.fillText(v.toLocaleString('en-AU'), L - 7, y + 4);
+  }
+  const n = runs.length, slot = pw / n;
+  runs.forEach((r, k) => {
+    const x = L + k * slot + slot * 0.18, w = slot * 0.64, hh = ph * r / max;
+    // 3-D column: front, side, top
+    const dx = 6, dy = 5;
+    g.fillStyle = '#6b6bc0'; g.beginPath(); g.moveTo(x + w, Tp + ph - hh); g.lineTo(x + w + dx, Tp + ph - hh - dy); g.lineTo(x + w + dx, Tp + ph - dy); g.lineTo(x + w, Tp + ph); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#c8c8ff'; g.beginPath(); g.moveTo(x, Tp + ph - hh); g.lineTo(x + dx, Tp + ph - hh - dy); g.lineTo(x + w + dx, Tp + ph - hh - dy); g.lineTo(x + w, Tp + ph - hh); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#9999ff'; g.fillRect(x, Tp + ph - hh, w, hh); g.strokeRect(x + 0.5, Tp + ph - hh + 0.5, w, hh);
+  });
+  // average line (scaled onto the same axis)
+  g.strokeStyle = '#993366'; g.lineWidth = 3; g.beginPath();
+  runs.forEach((r, k) => { const a = r / (rows[k][3] - rows[k][8]); const x = L + k * slot + slot / 2, y = Tp + ph - ph * (a * 16) / max; k ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke();
+  g.fillStyle = '#993366';
+  runs.forEach((r, k) => { const a = r / (rows[k][3] - rows[k][8]); const x = L + k * slot + slot / 2, y = Tp + ph - ph * (a * 16) / max; g.fillRect(x - 4, y - 4, 8, 8); });
+  // x axis ticks
+  g.fillStyle = '#000'; g.textAlign = 'center'; g.font = '12px Arial';
+  for (let k = 0; k < n; k += 3) g.fillText("'" + String((4 + k) % 100).padStart(2, '0'), L + k * slot + slot / 2, Tp + ph + 18);
+</script>
+</body></html>

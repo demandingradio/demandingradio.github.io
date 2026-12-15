@@ -1,6 +1,13 @@
 # Monday Jeffrey
 
-A personal portfolio site styled as a Windows 95 desktop, live at **mondayjeffrey.com**. The home page is the "desktop" with icons; each icon opens an "app" (its own page) styled as a Win95 window.
+A personal portfolio site live at **mondayjeffrey.com**. Since 2026-12-16 the home page is a pink/blue neon (Vice City-style) grid of cards — a bespoke thumbnail and a name per app, nothing else, with neon moogles — and `/dir/` is a plain-text branching site map. Many older apps are still styled as Win95 windows (see below); their Start button goes back to the home page.
+
+## Home page + site map (current)
+
+- `index.html` — the `SITES` list (`[folder, name]`) is the order of the cards. No descriptions anywhere.
+- `thumbs/<folder>.jpg` — one bespoke artwork per app (640x360, no title text in the art). Source for each is `thumbs/src/<folder>.html`, a self-contained 960x540 scene; render with `python thumbs/render.py <folder>` (headless Chrome + Pillow).
+- `dir/index.html` — hand-written `<pre>` tree; similar things share a branch.
+- **Adding an app to the front page:** add it to `SITES`, make `thumbs/src/<folder>.html` and render it, and add a line to the tree in `dir/index.html`.
 
 No build step. Plain HTML/CSS/JS served by GitHub Pages from this repo's main branch. Every push to main auto-deploys within ~1 minute.
 
@@ -8,7 +15,9 @@ No build step. Plain HTML/CSS/JS served by GitHub Pages from this repo's main br
 
 ```
 demandingradio.github.io/
-├── index.html              ← the hub (desktop + icons)
+├── index.html              ← the neon home page (cards)
+├── thumbs/                 ← card art + src/ + render.py
+├── dir/                    ← plain-text site map
 ├── CNAME                   ← custom domain config (managed by GitHub)
 ├── assets/
 │   ├── win95.css           ← shared visual theme
@@ -76,13 +85,13 @@ Current app: `media-player/` with songs in `media-player/songs/`.
 </html>
 ```
 
-2. **Register the icon.** Add an entry to `DESKTOP_ICONS` near the top of `assets/win95.js`:
+2. **Register the icon (Win95 desktops only).** Add an entry to `DESKTOP_ICONS` near the top of `assets/win95.js`:
 
 ```js
 { label: 'App Name', icon: '🎮', href: '/app-name/', title: 'App Name' }
 ```
 
-This single array is the source of truth — every page's desktop reads from it.
+This array feeds the Win95 desktop drawn behind old-style app windows. The home page doesn't use it — see "Home page + site map" above.
 
 3. **Test, commit, push.** Files render correctly in a browser opened from `file://` for the most part, but root-relative paths (like `/media-player/`) only resolve on the live site.
 
