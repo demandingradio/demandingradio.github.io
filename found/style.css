@@ -122,5 +122,5 @@ a { color: inherit; }
 .note p { margin: 0 0 12px; }
 .note .pill { margin-top: 6px; }
 .note .pill.main { background: #2a231c; color: #f3ecdd; border-color: #2a231c; padding: 11px 20px; font-size: 15px; }
-#toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); background: #efe6d6; color: #1a1511; padding: 9px 16px; border-radius: 20px; font-size: 14px; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 30; white-space: nowrap; }
+#toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); background: #efe6d6; color: #1a1511; padding: 9px 16px; border-radius: 20px; font-size: 14px; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 30; width: max-content; max-width: calc(100vw - 40px); text-align: center; line-height: 1.35; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
