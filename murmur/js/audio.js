@@ -186,6 +186,41 @@
     o.start(t); o.stop(t + 0.25);
     noiseHit(t, 0.06, 'lowpass', 1600, 0.6, gain * 0.35);
   }
+  // the herd's drums, for when they're loose: a big low skin, a hand drum, a slap
+  function drum(t, f0, f1, dur, gain, wetAmt) {
+    const o = ac.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.5);
+    const o2 = ac.createOscillator(); o2.type = 'triangle';
+    o2.frequency.setValueAtTime(f0 * 1.52, t); o2.frequency.exponentialRampToValueAtTime(f1 * 1.52, t + dur * 0.4);
+    const g = ac.createGain(), g2 = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(gain * 0.18, t + 0.006); g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.35);
+    const w = ac.createGain(); w.gain.value = wetAmt;
+    o.connect(g); o2.connect(g2); g.connect(dry); g2.connect(dry); g.connect(w); w.connect(wet);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  }
+  const boom = (t, gain) => { drum(t, 72, 40, 0.75, gain, 0.35); noiseHit(t, 0.05, 'lowpass', 500, 0.7, gain * 0.25); };
+  const tom = (t, gain, f) => { drum(t, f || 150, (f || 150) * 0.6, 0.3, gain, 0.25); };
+  const slap = (t, gain) => noiseHit(t, 0.045, 'bandpass', 1100, 1.4, gain);
+  // one bar of eighths, 3-3-2 in the low drum, the hand drum answering
+  function drumLine(t, tick, lv) {
+    const q = tick % 8, bar = Math.floor(tick / 8) % 4, h = BEAT / 2;
+    const fill = bar === 3 && q >= 4;
+    if (q === 0) boom(t, 0.42 * lv);
+    else if (q === 3 || q === 6) boom(t, 0.3 * lv);
+    if (bar % 2 === 1 && q === 7) boom(t + h, 0.16 * lv);
+    if (fill) {
+      // a run down the hand drums into the next bar
+      const fs = [190, 170, 150, 130, 115, 100, 92, 84];
+      tom(t, 0.17 * lv, fs[(q - 4) * 2]); tom(t + h, 0.13 * lv, fs[(q - 4) * 2 + 1]);
+    } else {
+      if (q === 2 || q === 5) tom(t, 0.16 * lv, q === 2 ? 150 : 125);
+      if (q === 4 && Math.random() < 0.5) tom(t + h, 0.08 * lv, 170);
+    }
+    // the slaps keep it moving: on the offbeats, a breath louder before the downbeat
+    slap(t + h + Math.random() * 0.01, (q === 7 ? 0.09 : 0.04 + Math.random() * 0.03) * lv);
+    if (q % 2 === 1) slap(t + Math.random() * 0.008, 0.05 * lv);
+  }
   function voice(kind, t, step, gain, pan) {
     const sc = PENT[key.mode];
     const m = (base) => base + sc[((step % 5) + 5) % 5] + 12 * Math.floor(step / 5);
@@ -206,11 +241,11 @@
         voice(bd.kind, at, step, gain, bd.x * 2 - 1);
         if (onSing) onSing(bd.id, at - ac.currentTime);
       };
-      // the herd keeps time whatever it's doing: a gallop when held, a walk when let go
+      // the herd keeps time whatever it's doing: a gallop when held, the drums when let go
       if (kinds.horse) {
         const q = tick % 4, lv = Math.min(1, 0.35 + kinds.horse / 14);
         if (song < 0.5) { if (q !== 3) hoof(t + Math.random() * 0.012, (q === 2 ? 0.3 : 0.18) * lv); }
-        else if (q === 0 || q === 2) hoof(t, (q === 0 ? 0.16 : 0.1) * lv);
+        else drumLine(t, tick, lv);
       }
       // the shoal's slow deep pulse while it's held
       if (kinds.fish && song < 0.5 && tick % 16 === 0) bell(t, key.root - 24, 0.05, 0);
