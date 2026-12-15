@@ -115,9 +115,9 @@ export class UI {
     const app = this.app;
     if (tool === 'aus') return this.showAus();
     if (tool === 'paint') { app.tools.set('res'); return this.showPaint(); }   // works before you have a city
-    if (!app.city) { this.toast('Found a city first: click anywhere on the map to survey a site.', 'warn'); return this.showWelcome(); }
+    if (!app.city) { if (tool !== 'inspect') this.toast('Found a city first: click anywhere on the map to survey a site.', 'warn'); app.tools.set('inspect'); return this.showWelcome(); }
     if (tool === 'city') { app.tools.set('inspect'); return this.showCity(); }
-    if (tool === 'inspect') { app.tools.set('inspect'); return this.showCity(); }
+    if (tool === 'inspect') { app.tools.set('inspect'); return this.showWelcome(); }   // survey somewhere new; 🏙 City is the overview
     if (tool === 'zone') { app.tools.set('zone'); return this.showZone(); }
     app.tools.set('inspect');
     this.showBuild(tool);
@@ -146,7 +146,9 @@ export class UI {
 
   // ---------------- welcome / menu
   showWelcome() {
+    const mine = this.app.world.cities;
     this.open('welcome', `
+      ${mine.length ? `<p class="note">🔍 <b>Survey mode.</b> Click any spot on the map to check it as a site for a new city. Your cities: ${mine.map(c => `<a href="#" data-act="pickcity" data-v="${c.id}">${esc(c.name)}</a>`).join(', ')}.</p>` : ''}
       <p class="lede">Why is every city where it is, and not somewhere else? Click anywhere on Earth to find out: real rainfall, heat, terrain, rivers, coast and distances. Then found a city there and watch it grow.</p>
       <h4>What if a city was here?</h4>
       <div class="picks">
@@ -531,6 +533,7 @@ const ACTIONS = {
     if (n && n.trim()) { c.name = n.trim().slice(0, 40); this.cityList(); this.refresh(true); app.render.updatePlaces(); }
   },
   abandon(v, b, app) { const c = app.city; if (confirm(`Bulldoze ${c.name} and send its people home?`)) app.removeCity(c); },
+  pickcity(v, b, app) { const c = app.world.cities.find(x => x.id === v); if (c) app.selectCity(c, true); },
   'survey-here'(v, b, app) { app.surveyAt(+b.dataset.lon, +b.dataset.lat); },
 };
 

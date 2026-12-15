@@ -221,3 +221,5 @@ body .maplibregl-ctrl-attrib { font-size: 10.5px; }
   color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.8); font-variant-numeric: tabular-nums; }
 #replayYear b { display: block; font-size: 64px; line-height: 1; letter-spacing: 2px; }
 #replayYear small { font-size: 15px; opacity: .85; }
+#panel .note { background: rgba(232,137,43,0.12); border: 1px solid rgba(232,137,43,0.35); border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; font-size: 13px; }
+#panel .note a { color: #ffb45e; }

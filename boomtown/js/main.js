@@ -116,7 +116,9 @@ app.removeCity = c => {
   app.render.removeCity(c.id);
   app.city = w.cities[0] || null;
   app.render.redrawAll();
-  app.ui.cityList(); app.ui.showHome();
+  app.tools.set('inspect');
+  app.ui.cityList(); app.ui.showWelcome();   // straight back to surveying, not to another city
+  app.ui.toast(`${c.name} is gone. Click anywhere on the map to survey a new site.`);
   saveGame(w);
   if (!w.cities.length) clearSave();
 };
