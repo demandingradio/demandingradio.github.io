@@ -94,6 +94,12 @@
   .card:hover h2, .card:focus-visible h2 { animation: flick 0.4s 1; }
   @keyframes flick { 0% { opacity: 1; } 30% { opacity: 0.3; } 45% { opacity: 1; } 60% { opacity: 0.5; } 100% { opacity: 1; } }
 
+  .pcart {
+    display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
+    border-radius: 7px; background: radial-gradient(ellipse at 50% 40%, #3b0a5e, #1d0b3a 70%);
+  }
+  .pcart svg { width: 62%; height: auto; filter: drop-shadow(0 0 4px #2de2ff) drop-shadow(0 0 10px #2de2ff); }
+
   /* the moogle that sits on top of a card */
   .perch { position: absolute; width: 50px; top: -38px; right: 14px; z-index: 1; pointer-events: none; animation: bob 3.2s ease-in-out infinite; }
   .perch svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -271,29 +277,37 @@
     ['murmur', 'Murmur'],
     ['found', 'Found'],
     ['Jimbog', 'Jimbog'],
-    ['cave-ball', 'Cave Ball'],
-    ['cosmic-giraffe', 'Cosmic Giraffe'],
-    ['drive', 'Adelaide Driver'],
-    ['war-game', 'War Game'],
-    ['worldbuild', 'Diorama'],
-    ['boomtown', 'Boomtown'],
+    ['cave-ball', 'Cave Ball', 'pc'],
+    ['cosmic-giraffe', 'Cosmic Giraffe', 'pc'],
+    ['drive', 'Adelaide Driver', 'pc'],
+    ['war-game', 'War Game', 'pc'],
+    ['worldbuild', 'Diorama', 'pc'],
+    ['boomtown', 'Boomtown', 'pc'],
     ['wfm-au', 'WFM Tycoon'],
     ['dnd', 'D&D for One'],
     ['cricboy', 'Cricboy'],
     ['cricket-llm', 'Cricket Nets'],
     ['umpire', "Umpire's Call"],
-    ['cricket-sim', 'Cricket Sim'],
+    ['cricket-sim', 'Cricket Sim', 'pc'],
     ['poonomics', 'Poonomics'],
     ['firsthome', 'First Home'],
     ['tv-ratings', 'TV Ratings'],
-    ['password-test', 'Password Test'],
-    ['flom', 'Dragon Ball Z Shrine']
+    ['password-test', 'Password Test', 'pc'],
+    ['flom', 'Dragon Ball Z Shrine', 'pc']
   ];
   // Cards that get a little moogle sitting on top
   var PERCH = { 'cosmic-giraffe': 1, 'dnd': 1, 'password-test': 1 };
 
+  // Phones only get the games that play well on a touchscreen (the ones not
+  // marked 'pc' above). A final "PC only" tile reveals the rest.
+  // Add ?phone=1 or ?phone=0 to the URL to force either view when testing.
+  var q = location.search.match(/[?&]phone=([01])/);
+  var isPhone = q ? q[1] === '1' :
+    matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches &&
+    Math.min(screen.width, screen.height) <= 600;
+
   var grid = document.getElementById('grid');
-  SITES.forEach(function (s) {
+  function makeCard(s) {
     var a = document.createElement('a');
     a.className = 'card';
     a.href = '/' + s[0] + '/';
@@ -315,8 +329,35 @@
     var h = document.createElement('h2');
     h.textContent = s[1];
     a.append(frame, h);
-    grid.appendChild(a);
+    return a;
+  }
+
+  var hidden = [];
+  SITES.forEach(function (s) {
+    if (isPhone && s[2] === 'pc') hidden.push(s);
+    else grid.appendChild(makeCard(s));
   });
+
+  if (hidden.length) {
+    var tile = document.createElement('a');
+    tile.className = 'card';
+    tile.href = '#';
+    tile.setAttribute('role', 'button');
+    tile.innerHTML =
+      '<div class="frame"><div class="pcart"><svg viewBox="0 0 160 90" aria-hidden="true">' +
+      '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+      '<rect x="40" y="10" width="80" height="50" rx="4" stroke="#2de2ff" stroke-width="3"/>' +
+      '<rect x="46" y="16" width="68" height="38" rx="2" stroke="#ff3fb4" stroke-width="1.5" opacity="0.7"/>' +
+      '<path d="M80 60 V72 M62 74 H98" stroke="#2de2ff" stroke-width="3"/>' +
+      '<path d="M56 26 H84 M56 34 H70 M56 42 H90" stroke="#ff7fd0" stroke-width="2" opacity="0.8"/>' +
+      '</g></svg></div></div><h2>PC only</h2>';
+    tile.addEventListener('click', function (e) {
+      e.preventDefault();
+      hidden.forEach(function (s) { grid.insertBefore(makeCard(s), tile); });
+      grid.removeChild(tile);
+    });
+    grid.appendChild(tile);
+  }
 })();
 </script>
 </body>
