@@ -5,11 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Not found - Monday Jeffrey</title>
   <script>
-    // Addresses are case-sensitive here; send any spelling of /claudesgame to the real folder.
+    // Addresses are case-sensitive here. Send old or mis-cased addresses to the real folder.
+    // [any-case prefix, real folder]
     (function () {
+      var MOVES = [
+        ['claudesgame', 'crease'], // Crease's first address
+        ['crease', 'crease']
+      ];
       var p = location.pathname;
-      if (/^\/claudesgame(\/|$)/i.test(p) && !/^\/Claudesgame(\/|$)/.test(p)) {
-        location.replace('/Claudesgame/' + p.replace(/^\/claudesgame\/?/i, '') + location.search + location.hash);
+      for (var i = 0; i < MOVES.length; i++) {
+        var re = new RegExp('^/' + MOVES[i][0] + '(/|$)', 'i');
+        if (re.test(p) && p.indexOf('/' + MOVES[i][1] + '/') !== 0) {
+          location.replace('/' + MOVES[i][1] + '/' + p.replace(re, '') + location.search + location.hash);
+          return;
+        }
       }
     })();
   </script>
