@@ -43,7 +43,8 @@
     const cy = camY + VH * 0.66;
     for (let i = 0; i < START_BIRDS; i++) {
       const a = Math.random() * 6.28, r = Math.random() * 40;
-      flock.birds.push(F.makeBird(W / 2 + Math.cos(a) * r, cy + Math.sin(a) * r * 0.7, 0, -CRUISE));
+      const b = F.makeBird(W / 2 + Math.cos(a) * r, cy + Math.sin(a) * r * 0.7, 0, -CRUISE);
+      b.calm = 99; flock.birds.push(b);
     }
     strays = world.strays.map((s) => ({ x: s.x, y: s.y, ph: Math.random() * 6, joined: false }));
     hawks = []; strikes = []; feathers = []; flashes = [];
@@ -804,7 +805,8 @@
   newFlight(1);
   camY = -VH * 1.2;
   // the title gets a proper murmuration
-  for (let i = 0; i < 40; i++) flock.birds.push(F.makeBird(W / 2 + (Math.random() - 0.5) * 120, camY + VH * (0.3 + Math.random() * 0.3), 0, -CRUISE * 0.35));
+  for (let i = 0; i < 40; i++) { const b = F.makeBird(W / 2 + (Math.random() - 0.5) * 120, camY + VH * (0.3 + Math.random() * 0.3), 0, -CRUISE * 0.35); b.calm = 99; flock.birds.push(b); }
+  for (const b of flock.birds) b.y = camY + VH * (0.3 + Math.random() * 0.25);
   bestLine();
   window.__murmur = { set timeScale(v) { timeScale = v; }, stats() { return { live: flock.birds.filter((b) => b.alive).length, legStats, D: Math.round(flyD()), phase }; }, jump(d) { const ny = -(d + VH * 0.62); const dy = ny - camY; camY = ny; for (const b of flock.birds) b.y += dy; while (tipIdx < world.tips.length && world.tips[tipIdx].d < d) tipIdx++; while (spawnIdx < world.spawns.length && world.spawns[spawnIdx].d < d) spawnIdx++; for (const s of strays) if (-s.y < d) s.joined = true; }, get strikes() { return strikes; }, get hawks() { return hawks; }, get flock() { return flock; }, get world() { return world; }, get camY() { return camY; }, set camY(v) { camY = v; }, fly, get phase() { return phase; }, flyD };
   requestAnimationFrame((t) => { lastT = t; frame(t); });
