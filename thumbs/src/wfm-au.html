@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>wfm-au thumb</title>
+<style>
+  /* WFM Tycoon's own palette + panel language (wfm-au/index.html :root and the live-floor styles) */
+  :root { --bg: #0f1420; --panel: #1b2335; --panel2: #212c42; --line: #313e5c; --txt: #e6ecf7; --mute: #6b7896;
+          --accent: #4f8cff; --accent2: #7c5cff; --good: #34d399; --bad: #f87171; --warn: #fbbf24; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 960px; height: 540px; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; color: var(--txt);
+    background: radial-gradient(900px 500px at 80% -10%, rgba(124,92,255,.22), transparent 60%), radial-gradient(800px 460px at -10% 110%, rgba(79,140,255,.2), transparent 55%), var(--bg); }
+  .p { position: absolute; background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); overflow: hidden; }
+  .p::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); opacity: .7; }
+  svg { position: absolute; left: 0; top: 0; }
+  .chips { position: absolute; display: flex; flex-wrap: wrap; gap: 7px 6px; }
+  .chip { height: 17px; border-radius: 10px; background: var(--panel2); border: 1.5px solid rgba(52,211,153,.55); position: relative; }
+  .chip::after { content: ''; position: absolute; left: 8px; right: 8px; top: 6.5px; height: 3px; border-radius: 2px; background: #9aa8c4; opacity: .55; }
+  .chip.sick { border-color: rgba(248,113,113,.75); opacity: .8; }
+  .chip.sick::after { background: #f87171; opacity: 1; height: 2px; top: 7px; left: 4px; right: 4px; }
+  .chip.aux { border-color: rgba(251,191,36,.8); }
+  .chip.aux::after { background: #fbbf24; opacity: .8; }
+  .chip.ot { border-color: rgba(240,180,0,.9); background: rgba(240,180,0,.12); }
+  .card { position: absolute; border: 1.5px solid rgba(248,113,113,.85); background: linear-gradient(135deg, rgba(248,113,113,.2), rgba(127,29,29,.3)), #1b2335; border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 0 6px rgba(248,113,113,.08); transform: rotate(-3deg); }
+  .bar { position: absolute; height: 9px; border-radius: 5px; }
+  .btn { position: absolute; height: 26px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); }
+  .btn.pri { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; box-shadow: 0 4px 14px rgba(79,140,255,.4); }
+  .clock { position: absolute; font-weight: 800; font-size: 30px; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+  .dot { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+</style>
+</head><body>
+<!-- THE FLOOR, mid-week: a hail CAT event over Brisbane at 2pm — the arrivals spike punches through the coverage
+     line, service level is sinking, the roster's chips are full of sickies and long AUX, and a decision card lands. -->
+
+<!-- interval board (the hero panel) -->
+<div class="p" style="left:28px; top:28px; width:604px; height:330px;"></div>
+<div class="dot" style="left:52px; top:52px"></div>
+<div class="clock" style="left:524px; top:36px">14:00</div>
+<svg width="960" height="540" id="board"></svg>
+
+<!-- service-level gauge -->
+<div class="p" style="left:652px; top:28px; width:280px; height:200px;"></div>
+<svg width="960" height="540" id="gauge"></svg>
+
+<!-- the floor: agent chips -->
+<div class="p" style="left:28px; top:376px; width:604px; height:136px;"></div>
+<div class="chips" id="chips" style="left:48px; top:396px; width:566px;"></div>
+
+<!-- meters -->
+<div class="p" style="left:652px; top:246px; width:280px; height:112px;"></div>
+<div class="bar" style="left:676px; top:274px; width:232px; background:#0d1320; border:1px solid var(--line)"></div>
+<div class="bar" style="left:676px; top:274px; width:150px; background:linear-gradient(90deg,#34d399,#10b981)"></div>
+<div class="bar" style="left:676px; top:302px; width:232px; background:#0d1320; border:1px solid var(--line)"></div>
+<div class="bar" style="left:676px; top:302px; width:96px; background:linear-gradient(90deg,#f87171,#ef4444)"></div>
+<div class="bar" style="left:676px; top:330px; width:232px; background:#0d1320; border:1px solid var(--line)"></div>
+<div class="bar" style="left:676px; top:330px; width:180px; background:linear-gradient(90deg,var(--accent),var(--accent2))"></div>
+
+<!-- the decision card, auto-paused on the CAT -->
+<div class="card" style="left:640px; top:368px; width:300px; height:150px;"></div>
+<svg width="960" height="540" id="cardart"></svg>
+
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (svg, tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); document.getElementById(svg).appendChild(e); return e; };
+
+  // ---- interval board: arrivals (bars) vs rostered coverage (line), 8:00 → 17:00 ----
+  const X0 = 58, Y0 = 330, BW = 44, GAP = 12;
+  const arrivals = [38, 52, 61, 66, 58, 54, 150, 132, 96, 70];   // the 14:00 hail spike
+  const cover =    [44, 58, 64, 68, 62, 60, 70, 66, 62, 52];
+  const cls = ['ok', 'ok', 'ok', 'warn', 'ok', 'ok', 'bad', 'bad', 'bad', 'warn'];
+  const col = { ok: '#4f8cff', warn: '#fbbf24', bad: '#f87171' };
+  const scale = 1.45;
+  arrivals.forEach((v, i) => {
+    const x = X0 + i * (BW + GAP);
+    const pend = i > 6;
+    // slot
+    el('board', 'rect', { x: x - 4, y: 96, width: BW + 8, height: Y0 - 84, rx: 7, fill: '#212c42', stroke: i === 6 ? '#4f8cff' : (cls[i] === 'bad' ? 'rgba(248,113,113,.6)' : '#313e5c'), 'stroke-width': i === 6 ? 2 : 1, opacity: pend ? 0.55 : 1 });
+    if (i === 6) el('board', 'rect', { x: x - 7, y: 93, width: BW + 14, height: Y0 - 78, rx: 9, fill: 'none', stroke: 'rgba(79,140,255,.45)', 'stroke-width': 1 });
+    const h = v * scale;
+    const g = el('board', 'rect', { x: x + 6, y: Y0 - 14 - h, width: BW - 12, height: h, rx: 4, fill: col[cls[i]], opacity: pend ? 0.5 : 0.92 });
+    // little per-slot SL tick under the bar
+    el('board', 'rect', { x: x + 10, y: Y0 - 8, width: BW - 20, height: 4, rx: 2, fill: col[cls[i]], opacity: 0.7 });
+  });
+  // coverage curve
+  let d = '';
+  cover.forEach((v, i) => { const x = X0 + i * (BW + GAP) + BW / 2, y = Y0 - 14 - v * scale; d += (i ? ' L' : 'M') + x + ' ' + y; });
+  el('board', 'path', { d, fill: 'none', stroke: '#e6ecf7', 'stroke-width': 2.5, 'stroke-dasharray': '7 5', opacity: 0.85 });
+  cover.forEach((v, i) => el('board', 'circle', { cx: X0 + i * (BW + GAP) + BW / 2, cy: Y0 - 14 - v * scale, r: 3.5, fill: '#e6ecf7' }));
+  // the storm cell over the 14:00 slot: cloud, lightning, hail
+  const sx = X0 + 6 * (BW + GAP) + BW / 2 + 22, sy = 118;
+  const cloud = [[-58, 10, 26], [-30, -4, 32], [6, -10, 36], [40, 2, 28], [64, 14, 20], [-10, 16, 30], [26, 18, 28]];
+  for (const [dx, dy, r] of cloud) el('board', 'circle', { cx: sx + dx, cy: sy + dy + 4, r, fill: '#0b0f19' });
+  for (const [dx, dy, r] of cloud) el('board', 'circle', { cx: sx + dx, cy: sy + dy, r, fill: '#3d4d72' });
+  for (const [dx, dy, r] of cloud.slice(0, 5)) el('board', 'circle', { cx: sx + dx - 3, cy: sy + dy - 6, r: r * 0.72, fill: '#56688f' });
+  el('board', 'path', { d: `M${sx + 8} ${sy + 30} L${sx - 8} ${sy + 62} L${sx + 4} ${sy + 62} L${sx - 10} ${sy + 98} L${sx + 22} ${sy + 52} L${sx + 9} ${sy + 52} L${sx + 20} ${sy + 30} Z`, fill: '#ffd86a', stroke: '#fff3c4', 'stroke-width': 1.5 });
+  let s = 5; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) {
+    const hx = sx - 70 + R() * 150, hy = sy + 34 + R() * 70;
+    el('board', 'circle', { cx: hx, cy: hy, r: 2 + R() * 2.2, fill: '#dbe7ff', opacity: 0.9 });
+    el('board', 'line', { x1: hx + 2, y1: hy - 7, x2: hx, y2: hy - 1, stroke: '#dbe7ff', 'stroke-width': 1, opacity: 0.4 });
+  }
+  // speed buttons row
+  [[60, 18, true], [84, 22], [110, 22], [136, 22]].forEach(([x, w, on]) => { const b = el('board', 'rect', { x: x + 20, y: 50, width: w + 10, height: 16, rx: 6, fill: on ? 'rgba(79,140,255,.25)' : '#212c42', stroke: on ? '#4f8cff' : '#313e5c' }); });
+
+  // ---- service-level gauge (target 80, now sinking) ----
+  const gx = 792, gy = 150, gr = 84;
+  const arc = (a0, a1, r) => { const p = (a) => [gx + Math.cos(a) * r, gy + Math.sin(a) * r]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}`; };
+  const A0 = Math.PI, A1 = 2 * Math.PI, at = (v) => A0 + (A1 - A0) * v / 100;
+  el('gauge', 'path', { d: arc(A0, A1, gr), stroke: '#0d1320', 'stroke-width': 20, fill: 'none', 'stroke-linecap': 'round' });
+  el('gauge', 'path', { d: arc(A0, at(61), gr), stroke: '#f87171', 'stroke-width': 20, fill: 'none', 'stroke-linecap': 'round' });
+  el('gauge', 'path', { d: arc(A0, at(61), gr), stroke: 'rgba(248,113,113,.35)', 'stroke-width': 32, fill: 'none', 'stroke-linecap': 'round', filter: 'blur(4px)' });
+  const t80 = at(80);
+  el('gauge', 'line', { x1: gx + Math.cos(t80) * (gr - 16), y1: gy + Math.sin(t80) * (gr - 16), x2: gx + Math.cos(t80) * (gr + 16), y2: gy + Math.sin(t80) * (gr + 16), stroke: '#34d399', 'stroke-width': 4, 'stroke-linecap': 'round' });
+  const t = el('gauge', 'text', { x: gx, y: gy - 6, 'text-anchor': 'middle', fill: '#f87171', 'font-size': 46, 'font-weight': 800, 'font-family': 'Segoe UI, sans-serif' }); t.textContent = '61%';
+  el('gauge', 'path', { d: `M${gx - 14} ${gy + 14} l14 14 l14 -14`, stroke: '#f87171', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+
+  // ---- the floor ----
+  const chips = document.getElementById('chips');
+  const kinds = []; for (let i = 0; i < 34; i++) kinds.push('on');
+  [3, 9, 14, 22, 27, 31].forEach((i) => kinds[i] = 'sick');
+  [6, 18, 25].forEach((i) => kinds[i] = 'aux');
+  kinds.push('ot', 'ot');
+  kinds.forEach((k, i) => { const c = document.createElement('span'); c.className = 'chip ' + k; c.style.width = (50 + ((i * 37) % 24)) + 'px'; chips.appendChild(c); });
+
+  // ---- decision card: a phone ringing off the hook ----
+  const cx = 700, cy = 440;
+  el('cardart', 'g', {});
+  const g = document.getElementById('cardart');
+  g.innerHTML = `
+    <g transform="rotate(-3 790 443)">
+      <circle cx="${cx}" cy="${cy}" r="32" fill="rgba(248,113,113,.18)" stroke="rgba(248,113,113,.6)"/>
+      <path d="M${cx - 16} ${cy - 14} q6 -6 12 0 l4 8 q1 4 -3 6 l-4 2 q3 8 12 13 l2 -4 q3 -3 6 -2 l8 4 q5 4 0 11 q-5 6 -12 5 q-22 -6 -31 -31 q-2 -7 6 -12 z" fill="#fca5a5"/>
+      <path d="M${cx + 16} ${cy - 24} q12 8 12 22" stroke="#fca5a5" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M${cx + 14} ${cy - 34} q20 12 20 34" stroke="#fca5a5" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>
+      <rect x="752" y="404" width="160" height="10" rx="5" fill="#fca5a5"/>
+      <rect x="752" y="424" width="130" height="6" rx="3" fill="#9aa8c4" opacity=".7"/>
+      <rect x="752" y="438" width="150" height="6" rx="3" fill="#9aa8c4" opacity=".7"/>
+      <rect x="668" y="482" width="118" height="22" rx="8" fill="url(#pri)"/>
+      <rect x="796" y="482" width="118" height="22" rx="8" fill="#212c42" stroke="#313e5c"/>
+    </g>
+    <defs><linearGradient id="pri" x1="0" x2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>`;
+})();
+</script>
+</body></html>

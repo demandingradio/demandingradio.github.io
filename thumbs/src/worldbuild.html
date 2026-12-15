@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en" translate="no"><head><meta charset="UTF-8"><meta name="google" content="notranslate"><title>worldbuild thumb</title>
+<!--
+  Diorama thumbnail: a castle and its market town, grown by the app itself, shot through its own tilt-shift.
+
+  Default view: shows worldbuild-shot.jpg, a frame rendered by THIS file in live mode (below). The live engine is
+  not run by render.py directly because headless Chrome's --screenshot intermittently never returns after a
+  scene this heavy, which would make the batch render flaky.
+
+  To re-shoot: open this file with #live (headless or a normal browser) and save the 960x540 frame as
+  worldbuild-shot.jpg. #live boots Diorama's real modules (../../worldbuild/js), generates a "Coast & Mountains"
+  world (seed 23117), finds flat land near water, paints Village / Castle / Monastery / Farmland zones the same way
+  the Zone tool does, lets the towns grow, sprays a little forest, then frames the castle with the Diorama
+  tilt-shift. Add #grid or #looks to compare camera angles / grades; #dbg shows a log.
+-->
+<link rel="stylesheet" href="../../worldbuild/style.css">
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #0b0c0e; }
+#dbg { display: none; position: fixed; left: 0; top: 0; z-index: 999999; color: #fff; background: rgba(0,0,0,.6); font: 12px monospace; white-space: pre; }
+#shot { position: fixed; inset: 0; width: 960px; height: 540px; z-index: 99999; }
+/* nothing of the editor UI is shown (the WebGL canvas is detached), and keeping its text out of layout stops
+   Chrome running on-device language detection on it, which can stall a headless --screenshot */
+#app, .modal, #photoui, .tl, #toast, #quickstart, #tooltip, #dropdown, .toast { display: none !important; }
+</style>
+<script>
+// Thumbnail-only shims: headless Chrome's virtual clock stands still during script, so give the app's
+// "work until the frame budget runs out" loops a clock that ticks per call, and make zero-delay timers free.
+(function () {
+  window.__t0 = Date.now(); let t = 1000; performance.now = () => (t += 0.02); window.__adv = ms => { t += ms; };
+  const mc = new MessageChannel(), q = [];
+  mc.port1.onmessage = () => { const f = q.shift(); if (f) f(); };
+  const st = window.setTimeout.bind(window);
+  window.setTimeout = (f, d, ...a) => { if (!d && !window.__shimOff) { q.push(() => f(...a)); mc.port2.postMessage(0); return 0; } return st(f, d, ...a); };
+})();
+</script>
+</head><body>
+<div id="dbg"></div>
+<div id="app">
+  <!-- Top menu bar -->
+  <header id="menubar">
+    <div class="brand"><span class="logo"></span>Diorama</div>
+    <nav id="menus"></nav>
+    <div class="spacer"></div>
+    <div id="quick"></div>
+    <a class="back" href="../index.html">&larr; Desktop</a>
+  </header>
+
+  <!-- Contextual tool options (like Photoshop's options bar) -->
+  <div id="optionsbar"></div>
+
+  <!-- Tool strip -->
+  <aside id="toolstrip"></aside>
+
+  <!-- 3D viewport -->
+  <main id="viewport">
+    <canvas id="c"></canvas>
+    <div id="vp-hint"></div>
+    <div id="letterbox-top" class="letterbox"></div>
+    <div id="letterbox-bot" class="letterbox"></div>
+    <div id="thirds" hidden></div>
+  </main>
+
+  <!-- Right panel dock -->
+  <aside id="panels"></aside>
+
+  <!-- Status bar -->
+  <footer id="statusbar">
+    <span id="st-tool">Ready</span>
+    <span class="sep"></span>
+    <span id="st-pos">x — z —</span>
+    <span id="st-elev">elev —</span>
+    <span id="st-slope">slope —</span>
+    <span class="grow"></span>
+    <span id="st-save">not saved</span>
+    <span id="st-perf">— fps</span>
+  </footer>
+</div>
+
+<!-- Menus / floating bits -->
+<div id="dropdown" hidden></div>
+<div id="tooltip" hidden></div>
+<div id="toast"></div>
+
+<!-- New world dialog -->
+<div id="newworld" class="modal" hidden>
+  <div class="dialog wide">
+    <div class="dlg-title"><span class="logo"></span>New World</div>
+    <div class="dlg-body nw-body">
+      <div class="nw-left">
+        <div class="field-label">Landscape style</div>
+        <div id="nw-styles" class="style-grid"></div>
+        <div class="nw-row">
+          <div>
+            <div class="field-label">Climate</div>
+            <select id="nw-climate">
+              <option value="auto">Match the style</option>
+              <option value="0">Temperate green</option>
+              <option value="1">Alpine / snowy</option>
+              <option value="2">Desert / arid</option>
+              <option value="3">Tropical</option>
+              <option value="mixed">Mixed regions</option>
+            </select>
+          </div>
+          <div>
+            <div class="field-label">Seed</div>
+            <div class="seed-row"><input id="nw-seed" type="text" spellcheck="false"><button id="nw-dice" class="btn icon-btn" title="Random seed">&#x2684;</button></div>
+          </div>
+        </div>
+        <div class="nw-row checks">
+          <label><input type="checkbox" id="nw-forests" checked> Grow forests</label>
+          <label><input type="checkbox" id="nw-rivers" checked> Carve rivers</label>
+          <label><input type="checkbox" id="nw-erosion" checked> Erosion (slower, prettier)</label>
+        </div>
+      </div>
+      <div class="nw-right">
+        <div class="field-label">Preview <span class="muted">16 km &times; 16 km</span></div>
+        <canvas id="nw-preview" width="256" height="256"></canvas>
+        <div id="nw-desc" class="muted small"></div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button id="nw-cancel" class="btn">Cancel</button>
+      <button id="nw-go" class="btn primary">Generate world</button>
+    </div>
+  </div>
+</div>
+
+<!-- Progress -->
+<div id="loading" class="modal" hidden>
+  <div class="dialog">
+    <div class="dlg-title"><span class="logo"></span><span id="ld-title">Building world</span></div>
+    <div class="dlg-body">
+      <div id="ld-step" class="small">Starting…</div>
+      <div class="bar"><div id="ld-fill"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Photo mode panel -->
+<div id="photoui" hidden></div>
+
+<!-- Help -->
+<div id="help" class="modal" hidden></div>
+
+<div id="webgl-error" class="modal" hidden>
+  <div class="dialog"><div class="dlg-title">WebGL unavailable</div>
+  <div class="dlg-body">Diorama needs WebGL 2, which your browser couldn't start. Try Chrome, Edge or Firefox with hardware acceleration on.</div></div>
+</div>
+
+
+<script>
+window.__wbScene = async function () {
+const D = window.D, W = D.W;
+const dbg = document.getElementById('dbg'); const log = s => { dbg.textContent += s + '\n'; console.log('[wb] ' + (Date.now() - window.__t0) + ' ' + s); };
+try {
+  const canvas = document.getElementById('c');
+  const glc = document.createElement('canvas');   // detached: the compositor never touches the WebGL surface
+  const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: false, stencil: false, alpha: false, preserveDrawingBuffer: true });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = true;
+  renderer.info.autoReset = false;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 1, 100000);
+  D.scene = scene; D.renderer = renderer; D.camera = camera;
+  D.Terrain.init(scene, renderer); D.Sky.init(scene, renderer); D.Water.init(scene, renderer); D.Nature.init(scene);
+  if (D.Kit && D.Kit.init) D.Kit.init(scene);
+  if (D.Roads && D.Roads.init) D.Roads.init(scene);
+  if (D.City && D.City.init) D.City.init(scene);
+  if (D.Life && D.Life.init) D.Life.init(scene);
+  const opt = (fn) => { try { fn(); } catch (e) { log('opt ' + e.message); } };
+  if (D.Story) opt(() => D.Story.init(scene)); if (D.Director) opt(() => D.Director.init());
+  if (D.Wayfarer) opt(() => D.Wayfarer.init()); if (D.Works) opt(() => D.Works.init(scene));
+  if (D.Realm) opt(() => D.Realm.init(scene)); if (D.Atlas) opt(() => D.Atlas.init(scene));
+  D.Post.init(renderer); D.Cam.init(camera, canvas); D.Tools.init(canvas); D.UI.init();
+  document.getElementById('app').classList.add('no-panels');
+  const w = 960, h = 540;
+  renderer.setPixelRatio(1.25); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix(); D.Post.setSize(w, h, 1.25);
+  log('booted'); if (location.hash.includes('stop1')) { window.__shimOff = true; return; }
+  const ZV = 230, ZC = 150, TIME = 16.8, PRESET = 'diorama', TILT = true, FINAL = 2;
+  const VIEWS = [[Math.PI + 1.0, 330, 0.4, 0.8, 0.4, 0.2], [Math.PI + 1.0, 300, 0.33, 0.75, 0.42, 0.18], [Math.PI + 0.85, 280, 0.3, 0.8, 0.42, 0.16], [Math.PI + 1.15, 320, 0.36, 0.7, 0.42, 0.18]];
+  const LOOKS = [{ season: 'summer', time: 16.6, sat: 0.98, temp: 0.16, con: 1.14, exp: 0.98 }, { season: 'autumn', time: 16.8, sat: 1.15, temp: 0.08 }, { season: 'summer', time: 9.5, sat: 1.1, temp: 0.02 }, { season: 'autumn', time: 17.4, sat: 1.2, temp: 0.15 }], FLOOK = 0;
+  const SEED = +(location.hash.slice(1) || 0) || 23117;
+  await D.Gen.generate({ style: 'continental', seed: SEED, climate: 0, forests: true, rivers: true, erosion: true }, (s) => { if (s !== window.__ls) log(window.__ls = s); });
+  D.Water.setSeaLevel(W.seaLevel); D.Water.setSeaMesh();
+  log('generated sea ' + W.seaLevel.toFixed(1)); if (location.hash.includes('stop2')) { window.__shimOff = true; return; }
+  const T = D.Terrain, S = D.SIZE;
+  // find a broad flat lowland near water
+  let best = null;
+  for (let z = 1500; z < S - 1500; z += 250) for (let x = 1500; x < S - 1500; x += 250) {
+    const y = T.hAt(x, z); if (T.isWet(x, z, -1) || y < W.seaLevel + 4) continue;
+    let flat = 0, wet = 0, n = 0;
+    for (let a = 0; a < 16; a++) for (const r of [120, 260, 400]) {
+      const px = x + Math.cos(a * 0.3927) * r, pz = z + Math.sin(a * 0.3927) * r; n++;
+      if (T.isWet(px, pz, 0)) { wet++; continue; }
+      if (T.slopeAt(px, pz) < 7 && Math.abs(T.hAt(px, pz) - y) < 25) flat++;
+    }
+    let near = 0; for (let a = 0; a < 16; a++) if (T.isWet(x + Math.cos(a * 0.39) * 800, z + Math.sin(a * 0.39) * 800, 0)) near++;
+    const score = flat / n * 2 + (near > 0 && near < 8 ? 0.6 : 0) - wet / n * 3 + Math.min(1, (y - W.seaLevel) / 30) * 0.2;
+    if (!best || score > best.s) best = { x, z, y, s: score, near };
+  }
+  log('site ' + JSON.stringify(best));
+  const def = D.Tools.defs.zone;
+  function zone(type, pts, size) {
+    D.History.begin('Zone', 'zone');
+    const st = {}, o = Object.assign({}, def.defaults || {}, { ztype: type, size });
+    pts.forEach(p => def.apply({ x: p[0], y: T.hAt(p[0], p[1]), z: p[1] }, 1 / 60, st, o));
+    def.up(null, st, o); D.History.end();
+  }
+  const cx = best.x, cz = best.z;
+  let hi = null; for (let a = 0; a < 24; a++) for (const r of [380, 520]) { const px = cx + Math.cos(a * 0.26) * r, pz = cz + Math.sin(a * 0.26) * r; if (T.isWet(px, pz, 0) || T.slopeAt(px, pz) > 14) continue; const y = T.hAt(px, pz); if (!hi || y > hi.y) hi = { x: px, z: pz, y }; }
+  const V = { x: cx - hi.x, z: cz - hi.z }, VL = Math.hypot(V.x, V.z); V.x /= VL; V.z /= VL;   // castle -> village direction
+  const Px = -V.z, Pz = V.x;
+  const ring = (x, z, r, n) => { const o = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; o.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); } o.push([x, z]); return o; };
+  zone(1, ring(cx, cz, 170, 8), ZV);
+  zone(3, ring(hi.x, hi.z, 40, 6), ZC);
+  zone(4, ring(cx + V.x * 520 + Px * 330, cz + V.z * 520 + Pz * 330, 30, 5), 90);
+  zone(2, [[cx + V.x * 500 - Px * 250, cz + V.z * 500 - Pz * 250], [cx + V.x * 650 - Px * 50, cz + V.z * 650 - Pz * 50], [cx + V.x * 380 - Px * 480, cz + V.z * 380 - Pz * 480]], 200);
+  const fx = (a, b) => [hi.x + V.x * a + Px * b, hi.z + V.z * a + Pz * b];
+  zone(2, [fx(-300, -220), fx(-380, -120), fx(-260, 230), fx(-420, 160)], 130);
+  window.__site = { cx, cz, hi };
+  log('zoned castle ' + JSON.stringify(hi));
+  const pump = (n, render) => { let t = 0; for (let i = 0; i < n; i++) { t += 16; window.__adv(16); renderer.info.reset(); D.Cam.update(1 / 60);
+    const dist = D.Cam.distance(), focus = D.Cam.focusPoint();
+    D.Sky.update(1 / 60, camera, focus, dist); D.Terrain.update(1 / 60, camera); D.Water.update(1 / 60, camera); D.Nature.update(1 / 60, camera);
+    if (D.Roads) D.Roads.update(1 / 60, camera); D.City.update(1 / 60, camera); if (D.Kit) D.Kit.update(1 / 60, camera); if (D.Life) D.Life.update(1 / 60, camera);
+    D.Tools.update(1 / 60); D.UI.update(1 / 60);
+    if ((render && i >= n - 3) || i === n - 1) D.Post.render(renderer, scene, camera, 1000 + t / 1000); } };
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  D.Env.time = TIME; D.Env.timeSpeed = 0;
+  Object.assign(D.Cam.goal, { x: cx, z: cz, dist: 1800, pitch: 0.5, yaw: 0 }); D.Cam.snap();
+  let last = -1, still = 0;
+  for (let k = 0; k < 160; k++) {
+    pump(10, false); await tick();
+    if (k % 6 === 5) D.City.finishAll(true);
+    const c = D.City.count(); if (c === last && c > 0) { if (++still > 5) break; } else still = 0; last = c;
+  }
+  const brush = (id, pts, o2, reps) => { const d = D.Tools.defs[id], st = {}, o = Object.assign({}, d.defaults || {}, o2);
+    D.History.begin(d.name, d.icon); if (d.down) d.down(pts[0] && { x: pts[0][0], y: T.hAt(pts[0][0], pts[0][1]), z: pts[0][1] }, st, o);
+    for (let r = 0; r < (reps || 1); r++) pts.forEach(q => d.apply({ x: q[0], y: T.hAt(q[0], q[1]), z: q[1] }, 1 / 30, st, o));
+    if (d.up) d.up(null, st, o); D.History.end(); };
+  brush('forest', [fx(-120, 300), fx(-250, 360), fx(60, 330), fx(-60, 420), fx(-150, -330), fx(-30, -360), fx(80, -420), fx(-260, -400)], { size: 110, density: 0.9, strength: 1 }, 12);
+  for (let k = 0; k < 20; k++) { pump(5, false); await tick(); }
+  log('buildings ' + D.City.count() + ' pop ' + D.City.population()); if (location.hash.includes('stop3')) { window.__shimOff = true; return; }
+  D.Post.applyPreset(PRESET); if (TILT) { D.Post.p.tiltOn = true; D.emit('post'); }
+  if (D.Sky.cloudMeshes) D.Sky.cloudMeshes.forEach(m => m.visible = false);
+  const baseYaw = Math.atan2(V.x, V.z);
+  const view = (yawOff, dist, pitch, f, ty, tb) => { D.Post.p.tiltY = ty || 0.5; D.Post.p.tiltBand = tb || 0.16; D.Post.p.tiltBlur = 0.8;
+    const fx = cx * (1 - f) + hi.x * f, fz = cz * (1 - f) + hi.z * f;
+    Object.assign(D.Cam.goal, { x: fx, z: fz, dist, pitch, yaw: baseYaw + yawOff }); D.Cam.snap(); pump(40, true);
+  };
+  let shot;
+  const look = L => { D.Sky.setSeason(L.season, true); D.Env.time = L.time; Object.assign(D.Post.p, { saturation: L.sat, temp: L.temp, contrast: L.con || 1.1, exposure: L.exp || 1.05 }); D.emit('post'); };
+  if (location.hash.includes('looks')) {
+    const out = document.createElement('canvas'); out.width = 960; out.height = 540; const og = out.getContext('2d');
+    LOOKS.forEach((L, i) => { look(L); view(...VIEWS[FINAL]); og.drawImage(renderer.domElement, (i % 2) * 480, Math.floor(i / 2) * 270, 480, 270); og.fillStyle = '#fff'; og.font = '14px monospace'; og.fillText(i + ' ' + JSON.stringify(L), (i % 2) * 480 + 6, Math.floor(i / 2) * 270 + 16); });
+    shot = out.toDataURL('image/png');
+  } else
+  if (location.hash.includes('grid')) {
+    look(LOOKS[FLOOK]); const out = document.createElement('canvas'); out.width = 960; out.height = 540;
+    const og = out.getContext('2d');
+    VIEWS.forEach((v, i) => { view(...v); og.drawImage(renderer.domElement, (i % 2) * 480, Math.floor(i / 2) * 270, 480, 270); og.fillStyle = '#fff'; og.font = '14px monospace'; og.fillText(i + ' ' + v.map(x => +x.toFixed(2)).join(','), (i % 2) * 480 + 6, Math.floor(i / 2) * 270 + 16); });
+    shot = out.toDataURL('image/png');
+  } else { look(LOOKS[FLOOK]); view(...VIEWS[FINAL]); shot = renderer.domElement.toDataURL('image/png'); }
+  // freeze: the shot becomes a plain <img>; the WebGL canvas and its context are dropped so the capture has no GPU work left
+  try { renderer.forceContextLoss(); } catch (e) { }
+  document.getElementById('app').remove();
+  const img = new Image(); img.style.cssText = 'position:fixed;inset:0;width:960px;height:540px;z-index:99999';
+  img.src = shot; await img.decode(); document.body.appendChild(img);
+  // and stop every timer / frame callback the app left running, so the page is completely idle for the capture
+  const hi_ = window.setTimeout.call ? 0 : 0; void hi_;
+  for (let i = 1; i < 200000; i++) { clearTimeout(i); clearInterval(i); cancelAnimationFrame(i); }
+  window.setTimeout = window.setInterval = () => 0; window.requestAnimationFrame = () => 0;
+  log('pumped heap ' + Math.round(performance.memory.usedJSHeapSize / 1e6) + 'MB');
+  window.__done = true; window.__shimOff = true; log('done'); 
+  if (!location.hash.includes('dbg')) dbg.style.display = 'none';
+} catch (e) { log('ERR ' + e.message + '\n' + e.stack); }
+};
+</script>
+<script>
+  const LIVE = /live|grid|looks|stop/.test(location.hash);
+  if (!LIVE) {
+    document.getElementById('app').remove();
+    document.write('<img id="shot" src="worldbuild-shot.jpg" alt="">');
+  } else {
+    const S = ['../../worldbuild/lib/three.min.js', '../../worldbuild/js/core.js', '../../worldbuild/js/history.js', '../../worldbuild/js/terrain.js', '../../worldbuild/js/gen.js', '../../worldbuild/js/sky.js', '../../worldbuild/js/water.js', '../../worldbuild/js/nature.js', '../../worldbuild/js/kit.js', '../../worldbuild/js/roads.js', '../../worldbuild/js/town.js', '../../worldbuild/js/townx.js', '../../worldbuild/js/life.js', '../../worldbuild/js/story.js', '../../worldbuild/js/director.js', '../../worldbuild/js/wayfarer.js', '../../worldbuild/js/works.js', '../../worldbuild/js/realm.js', '../../worldbuild/js/atlas.js', '../../worldbuild/js/post.js', '../../worldbuild/js/camera.js', '../../worldbuild/js/tools.js', '../../worldbuild/js/audio.js', '../../worldbuild/js/save.js', '../../worldbuild/js/ui.js'];
+    document.write(S.map(s => '<script src="' + s + '"><\/script>').join('') + '<script>window.__wbScene()<\/script>');
+  }
+</script>
+</body></html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>cricboy thumb</title>
+<style>
+html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #070d0b; }
+svg { display: block; }
+</style>
+</head><body>
+<!-- Cricboy: the whole career in one look. A career-arc chart (runs per season, teen debut to
+     retirement) rises behind the dream itself, a baggy green, with the app's glossy red ball.
+     Palette from cricboy/css/app.css: bg #070d0b, baggy #0f4d2e, green #34d27c, gold #f4c542, ball #c8322f. -->
+<svg id="s" width="960" height="540" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="-8%" r="85%">
+      <stop offset="0" stop-color="#1e4a37"/><stop offset="0.55" stop-color="#0c1a15"/><stop offset="1" stop-color="#070d0b"/>
+    </radialGradient>
+    <radialGradient id="cornerGlow" cx="100%" cy="100%" r="60%">
+      <stop offset="0" stop-color="rgba(31,154,88,0.16)"/><stop offset="1" stop-color="rgba(31,154,88,0)"/>
+    </radialGradient>
+    <linearGradient id="barG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34d27c" stop-opacity="0.85"/><stop offset="1" stop-color="#1f9a58" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="barGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4c542" stop-opacity="0.95"/><stop offset="1" stop-color="#f4c542" stop-opacity="0.1"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="50%" cy="0%" r="100%">
+      <stop offset="0" stop-color="rgba(220,255,235,0.20)"/><stop offset="0.6" stop-color="rgba(120,220,170,0.05)"/><stop offset="1" stop-color="rgba(0,0,0,0)"/>
+    </radialGradient>
+    <radialGradient id="floor" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#1a3328"/><stop offset="1" stop-color="rgba(13,23,20,0)"/>
+    </radialGradient>
+    <radialGradient id="crown" cx="36%" cy="26%" r="80%">
+      <stop offset="0" stop-color="#2f8a5a"/><stop offset="0.35" stop-color="#16603b"/><stop offset="0.75" stop-color="#0d4429"/><stop offset="1" stop-color="#062615"/>
+    </radialGradient>
+    <linearGradient id="peakTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b6b43"/><stop offset="1" stop-color="#0a3a22"/>
+    </linearGradient>
+    <linearGradient id="peakUnder" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05170d"/><stop offset="1" stop-color="#0b3220"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0b0"/><stop offset="0.45" stop-color="#f4c542"/><stop offset="1" stop-color="#a87a14"/>
+    </linearGradient>
+    <radialGradient id="ballG" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ff8a7b"/><stop offset="0.45" stop-color="#c8322f"/><stop offset="1" stop-color="#6d1210"/>
+    </radialGradient>
+    <radialGradient id="ballShine" cx="32%" cy="26%" r="22%">
+      <stop offset="0" stop-color="rgba(255,255,255,0.75)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/>
+    </radialGradient>
+    <radialGradient id="ballGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="rgba(200,50,47,0.55)"/><stop offset="1" stop-color="rgba(200,50,47,0)"/>
+    </radialGradient>
+    <filter id="depth" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.1"/></filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter>
+    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="glowLine" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="wool" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="4" result="n"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.22 0" in="n" result="d"/>
+      <feComposite in="d" in2="SourceGraphic" operator="in"/>
+    </filter>
+  </defs>
+
+  <rect width="960" height="540" fill="url(#bgGlow)"/>
+  <rect width="960" height="540" fill="url(#cornerGlow)"/>
+
+  <!-- career arc: season bars + average line -->
+  <g id="chart" filter="url(#depth)" opacity="0.75"></g>
+
+  <!-- spotlight + floor -->
+  <path d="M330 -10 L630 -10 L820 540 L140 540 Z" fill="url(#spot)"/>
+  <ellipse cx="480" cy="470" rx="330" ry="54" fill="url(#floor)"/>
+
+  <!-- cap shadow -->
+  <ellipse cx="478" cy="474" rx="200" ry="24" fill="#000" opacity="0.55" filter="url(#blur6)"/>
+
+  <!-- the baggy green -->
+  <g id="cap">
+    <!-- peak underside (visible at the front lip) -->
+    <path d="M312 404 C 350 500, 600 502, 642 404 C 600 446, 356 446, 312 404 Z" fill="url(#peakUnder)"/>
+    <!-- crown -->
+    <path d="M300 402 C 280 330, 318 230, 400 206 C 440 194, 510 192, 552 204 C 636 228, 676 330, 652 402 C 600 428, 352 430, 300 402 Z" fill="url(#crown)"/>
+    <path d="M300 402 C 280 330, 318 230, 400 206 C 440 194, 510 192, 552 204 C 636 228, 676 330, 652 402 C 600 428, 352 430, 300 402 Z" fill="#000" filter="url(#wool)"/>
+    <!-- panel seams -->
+    <g fill="none" stroke="#05200f" stroke-width="2.2" opacity="0.75">
+      <path d="M472 198 C 420 230, 360 300, 338 408"/>
+      <path d="M472 198 C 462 260, 462 340, 470 424"/>
+      <path d="M472 198 C 540 236, 600 310, 618 412"/>
+    </g>
+    <g fill="none" stroke="#3fae73" stroke-width="1" opacity="0.35">
+      <path d="M475 200 C 424 232, 364 302, 342 408"/>
+      <path d="M475 200 C 466 262, 466 340, 474 424"/>
+    </g>
+    <g fill="none" stroke-linecap="round">
+      <path d="M392 236 C 420 250, 452 252, 486 244" stroke="#3fae73" stroke-width="5" opacity="0.18" filter="url(#soft)"/>
+      <path d="M520 226 C 560 250, 590 290, 600 330" stroke="#041a0c" stroke-width="6" opacity="0.25" filter="url(#soft)"/>
+      <path d="M346 300 C 352 280, 368 262, 384 252" stroke="#3fae73" stroke-width="4" opacity="0.2" filter="url(#soft)"/>
+    </g>
+    <!-- button -->
+    <ellipse cx="472" cy="197" rx="16" ry="6.5" fill="#0b3a22" stroke="#05200f" stroke-width="1.5"/>
+    <ellipse cx="469" cy="195" rx="7" ry="2.4" fill="#2f8a5a" opacity="0.8"/>
+    <!-- peak top -->
+    <path d="M300 400 C 352 432, 600 432, 652 400 C 668 416, 660 436, 640 446 C 590 494, 362 494, 312 446 C 292 436, 286 416, 300 400 Z" fill="url(#peakTop)"/>
+    <path d="M312 446 C 362 494, 590 494, 640 446" fill="none" stroke="#3fae73" stroke-width="1.6" opacity="0.55"/>
+    <!-- peak stitching -->
+    <path d="M314 434 C 362 478, 590 478, 640 434" fill="none" stroke="#5fc08c" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.55"/>
+    <!-- band shadow where crown meets peak -->
+    <path d="M300 402 C 352 432, 600 432, 652 402" fill="none" stroke="#041a0c" stroke-width="3" opacity="0.8"/>
+
+    <!-- gold crest (shield + wreath, no lettering) -->
+    <g transform="translate(470 330)">
+      <ellipse cx="0" cy="4" rx="46" ry="48" fill="#062615" opacity="0.45" filter="url(#soft)"/>
+      <!-- wreath -->
+      <g fill="url(#gold)">
+        <path d="M-36 30 C -50 6, -46 -22, -30 -40 C -36 -18, -36 8, -26 28 Z"/>
+        <path d="M36 30 C 50 6, 46 -22, 30 -40 C 36 -18, 36 8, 26 28 Z"/>
+        <ellipse cx="-40" cy="-6" rx="5" ry="9" transform="rotate(-20 -40 -6)"/>
+        <ellipse cx="-38" cy="12" rx="5" ry="9" transform="rotate(-40 -38 12)"/>
+        <ellipse cx="40" cy="-6" rx="5" ry="9" transform="rotate(20 40 -6)"/>
+        <ellipse cx="38" cy="12" rx="5" ry="9" transform="rotate(40 38 12)"/>
+      </g>
+      <!-- shield -->
+      <path d="M-24 -30 L24 -30 L24 2 C 24 22, 8 32, 0 36 C -8 32, -24 22, -24 2 Z" fill="url(#gold)" stroke="#8a6210" stroke-width="1.5"/>
+      <path d="M-18 -24 L18 -24 L18 2 C 18 17, 6 25, 0 28 C -6 25, -18 17, -18 2 Z" fill="none" stroke="#8a6210" stroke-width="1.2" opacity="0.8"/>
+      <path d="M0 -24 L0 28 M-18 -2 L18 -2" stroke="#8a6210" stroke-width="1.2" opacity="0.8"/>
+      <!-- star above -->
+      <path d="M0 -52 L4 -43 L14 -43 L6 -37 L9 -28 L0 -33 L-9 -28 L-6 -37 L-14 -43 L-4 -43 Z" fill="url(#gold)"/>
+      <!-- scroll below -->
+      <path d="M-30 40 C -14 46, 14 46, 30 40 L 26 50 C 12 54, -12 54, -26 50 Z" fill="url(#gold)" opacity="0.9"/>
+    </g>
+    <!-- rim light on the crown edge -->
+    <path d="M300 396 C 282 330, 320 232, 400 208" fill="none" stroke="#7fe3ae" stroke-width="2" opacity="0.35"/>
+  </g>
+
+  <!-- the ball, resting in front-right -->
+  <ellipse cx="736" cy="470" rx="62" ry="12" fill="#000" opacity="0.6" filter="url(#blur6)"/>
+  <circle cx="732" cy="410" r="96" fill="url(#ballGlow)"/>
+  <g transform="translate(732 418)">
+    <circle r="54" fill="url(#ballG)"/>
+    <!-- seam: two stitched rows on a tilted ellipse -->
+    <g transform="rotate(-28)">
+      <ellipse rx="20" ry="54" fill="none" stroke="#7a1512" stroke-width="5" opacity="0.6"/>
+      <ellipse rx="16.5" ry="53.5" fill="none" stroke="rgba(255,240,220,0.85)" stroke-width="2.4" stroke-dasharray="3.2 4.2"/>
+      <ellipse rx="23.5" ry="53.5" fill="none" stroke="rgba(255,240,220,0.85)" stroke-width="2.4" stroke-dasharray="3.2 4.2"/>
+    </g>
+    <circle r="54" fill="url(#ballShine)"/>
+    <circle r="54" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="3"/>
+  </g>
+
+  <!-- vignette -->
+  <radialGradient id="vig" cx="50%" cy="45%" r="75%"><stop offset="0.6" stop-color="rgba(0,0,0,0)"/><stop offset="1" stop-color="rgba(0,0,0,0.55)"/></radialGradient>
+  <rect width="960" height="540" fill="url(#vig)"/>
+</svg>
+<script>
+  // Career arc: one bar per season, 17 to 37. Debut, the climb, a golden peak, the long fade.
+  const NS = 'http://www.w3.org/2000/svg', chart = document.getElementById('chart');
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); chart.appendChild(e); return e; };
+  const runs = [120, 310, 260, 540, 690, 610, 880, 1010, 940, 1190, 1240, 1320, 1150, 1080, 900, 980, 720, 610, 430, 260, 140];
+  const x0 = 60, x1 = 900, base = 486, yTop = 70, n = runs.length, bw = (x1 - x0) / n;
+  const max = Math.max(...runs);
+  // faint grid
+  for (let i = 1; i <= 4; i++) { const y = base - (base - yTop) * i / 4; el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: 'rgba(255,255,255,0.05)', 'stroke-width': 1 }); }
+  const pts = [];
+  runs.forEach((r, i) => {
+    const h = (base - yTop) * r / max, x = x0 + i * bw + bw * 0.16, w = bw * 0.68;
+    const peak = r >= 1150;
+    el('rect', { x, y: base - h, width: w, height: h, rx: 7, fill: peak ? 'url(#barGold)' : 'url(#barG)', opacity: 0.42 });
+    el('rect', { x, y: base - h, width: w, height: 3, rx: 1.5, fill: peak ? '#f4c542' : '#34d27c', opacity: 0.8 });
+    pts.push([x + w / 2, base - h * 0.78 - 18]);
+  });
+  // smoothed average line
+  let d = 'M' + pts[0][0] + ' ' + pts[0][1];
+  for (let i = 1; i < pts.length; i++) { const [px, py] = pts[i - 1], [cx, cy] = pts[i], mx = (px + cx) / 2; d += ` C ${mx} ${py}, ${mx} ${cy}, ${cx} ${cy}`; }
+  el('path', { d, fill: 'none', stroke: '#34d27c', 'stroke-width': 8, opacity: 0.35, filter: 'url(#glowLine)' });
+  el('path', { d, fill: 'none', stroke: '#eef4ef', 'stroke-width': 2.5, opacity: 0.6, 'stroke-linecap': 'round' });
+  // debut and farewell markers
+  [[pts[0], '#34d27c'], [pts[pts.length - 1], '#94a99d']].forEach(([p, c]) => { el('circle', { cx: p[0], cy: p[1], r: 6, fill: c, opacity: 0.9 }); });
+</script>
+</body></html>

@@ -4,134 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Directory - Monday Jeffrey</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect y='15' width='100' height='70' rx='18' fill='%23e5262f'/><path d='M40 32 L70 50 L40 68 Z' fill='white'/></svg>">
+<title>Site map - Monday Jeffrey</title>
 <style>
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; background: #0f0f0f; color: #f1f1f1; font: 14px/1.45 Roboto, "Segoe UI", Arial, sans-serif; }
-  header { position: sticky; top: 0; z-index: 2; background: #0f0f0f; }
-  .top { display: flex; align-items: center; gap: 16px; padding: 10px 24px; }
-  .logo { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font-size: 19px; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
-  .logo i { width: 32px; height: 22px; border-radius: 6px; background: #e5262f; position: relative; }
-  .logo i::after { content: ""; position: absolute; left: 12px; top: 6px; border-left: 10px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
-  #q { flex: 1; max-width: 560px; margin: 0 auto; min-width: 0; padding: 9px 18px; border-radius: 40px; border: 1px solid #333; background: #121212; color: inherit; font: inherit; }
-  #q:focus { outline: none; border-color: #3ea6ff; }
-  .spacer { width: 130px; }
-  .chips { display: flex; gap: 10px; padding: 4px 24px 12px; overflow-x: auto; }
-  .chips button { border: 0; border-radius: 8px; padding: 6px 13px; background: #272727; color: inherit; font: 500 14px inherit; cursor: pointer; white-space: nowrap; }
-  .chips button:hover { background: #3f3f3f; }
-  .chips button.on { background: #f1f1f1; color: #0f0f0f; }
-  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 32px 16px; padding: 12px 24px 48px; }
-  .card { color: inherit; text-decoration: none; display: block; }
-  .thumb { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #222; transition: border-radius 0.2s, transform 0.2s; }
-  .card:hover .thumb, .card:focus-visible .thumb { border-radius: 4px; transform: scale(1.03); }
-  .meta { display: flex; gap: 12px; margin-top: 12px; }
-  .avatar { flex: 0 0 36px; height: 36px; border-radius: 50%; background: #272727; display: flex; align-items: center; justify-content: center; font-size: 18px; }
-  h2 { margin: 0 0 2px; font-size: 16px; font-weight: 600; line-height: 1.35; }
-  p { margin: 0 0 3px; color: #aaa; }
-  .url { color: #717171; font-size: 12px; }
-  #none { grid-column: 1 / -1; text-align: center; padding: 48px 0; }
-  @media (max-width: 620px) {
-    .top { padding: 10px 12px; gap: 10px; }
-    .logo span, .spacer { display: none; }
-    .chips { padding-left: 12px; }
-    main { grid-template-columns: 1fr; padding: 8px 12px 40px; }
-  }
+  body { margin: 0; padding: 24px 20px 48px; background: #fff; color: #222; }
+  pre { margin: 0; font: 15px/1.6 Consolas, "Courier New", monospace; }
+  a { color: #0645ad; }
+  a:visited { color: #6b2fa0; }
+  .b { color: #888; }
 </style>
 </head>
 <body>
-<header>
-  <div class="top">
-    <a class="logo" href="/"><i></i><span>MondayJeffrey</span></a>
-    <input id="q" type="search" placeholder="Search" aria-label="Search">
-    <div class="spacer"></div>
-  </div>
-  <nav class="chips" id="chips"></nav>
-</header>
-<main id="grid"></main>
-<script>
-(function () {
-  var SITES = [
-    ['crease', '📄', 'Crease', 'Games', 'Fold a sheet of paper until the side facing up matches the picture. Quietly very hard.'],
-    ['Jimbog', '🐱', 'Jimbog', 'Games', 'A first-person deathmatch between armed cats in a factory, against bots or your friends.'],
-    ['cave-ball', '🔮', 'Cave Ball', 'Games', 'Roll a ball through a 3D cave and try not to come to grief.'],
-    ['cosmic-giraffe', '🦒', 'Cosmic Giraffe', 'Games', 'Swing through space using a giraffe’s very long tongue as a rope.'],
-    ['drive', '🚗', 'Adelaide Driver', 'Games', 'Tear around a top-down map of real Adelaide streets.'],
-    ['war-game', '⚔️', 'War Game', 'Games', 'A hex-map war where rival warlords race to take each other’s capitals. Matches last 10–30 minutes.'],
-    ['worldbuild', '🏰', 'Diorama', 'Games', 'Paint zones onto a 3D landscape and watch a medieval world grow itself.'],
-    ['boomtown', '🌏', 'Boomtown', 'Games', 'Found a city anywhere on Earth and watch it grow on a real satellite map.'],
-    ['wfm-au', '📞', 'WFM Tycoon', 'Games', 'Run the rosters of an insurance call centre and survive the surges.'],
-    ['dnd', '🐉', 'D&D for One', 'Games', 'Solo Dungeons & Dragons with an AI Dungeon Master (bring your own API key).'],
-    ['cricboy', '🏏', 'Cricboy', 'Sport', 'Live a whole cricket career on your phone, from teenage debut to retirement.'],
-    ['cricket-llm', '🥅', 'Cricket Nets', 'Sport', 'Bat or bowl in the nets, or play out a full match.'],
-    ['umpire', '☝️', "Umpire's Call", 'Sport', 'Stand behind the stumps and give six LBW decisions, then see the ball tracking.'],
-    ['cricket-sim', '📊', 'Cricket Sim', 'Sport', 'Generate a cricketer’s entire career inside a very convincing spreadsheet.'],
-    ['poonomics', '💸', 'Poonomics', 'Tools', 'Pull the levers of the Australian economy and see what breaks.'],
-    ['firsthome', '🏡', 'First Home', 'Tools', 'Simulate every home in Prospect, SA and watch rates, wages and migration push prices around.'],
-    ['tv-ratings', '📺', 'TV Ratings', 'Tools', 'Search a TV show and see every episode’s rating as a heatmap.'],
-    ['password-test', '🔐', 'Password Test', 'Tools', 'Watch how quickly a made-up password gets cracked, and why.'],
-    ['flom', '🐲', 'Dragon Ball Z Shrine', 'Other', 'A loving tribute to Dragon Ball Z, exactly as the internet looked in 2002.']
-  ];
-  var KINDS = ['All', 'Games', 'Sport', 'Tools', 'Other'];
-  var kind = 'All';
-  var q = document.getElementById('q');
-  var grid = document.getElementById('grid');
-  var chips = document.getElementById('chips');
-
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text) e.textContent = text;
-    return e;
-  }
-
-  var cards = SITES.map(function (s) {
-    var slug = s[0];
-    var card = el('a', 'card');
-    card.href = slug ? '/' + slug + '/' : '/';
-    var img = el('img', 'thumb');
-    img.src = 'thumbs/' + (slug ? slug.toLowerCase() : 'home') + '.jpg';
-    img.alt = '';
-    img.loading = 'lazy';
-    img.width = 480;
-    img.height = 270;
-    var meta = el('div', 'meta');
-    var words = el('div');
-    words.append(el('h2', '', s[2]), el('p', '', s[4]), el('div', 'url', 'mondayjeffrey.com/' + slug));
-    meta.append(el('div', 'avatar', s[1]), words);
-    card.append(img, meta);
-    grid.appendChild(card);
-    return { node: card, kind: s[3], text: (s[2] + ' ' + s[4] + ' ' + slug).toLowerCase() };
-  });
-  var none = el('p', '', 'Nothing matches that search.');
-  none.id = 'none';
-  grid.appendChild(none);
-
-  function filter() {
-    var term = q.value.trim().toLowerCase();
-    var shown = 0;
-    cards.forEach(function (c) {
-      var ok = (kind === 'All' || c.kind === kind) && c.text.indexOf(term) >= 0;
-      c.node.hidden = !ok;
-      if (ok) shown++;
-    });
-    none.hidden = shown > 0;
-  }
-
-  KINDS.forEach(function (k) {
-    var b = el('button', k === kind ? 'on' : '', k);
-    b.onclick = function () {
-      kind = k;
-      Array.prototype.forEach.call(chips.children, function (c) { c.classList.toggle('on', c === b); });
-      filter();
-      window.scrollTo(0, 0);
-    };
-    chips.appendChild(b);
-  });
-  q.oninput = filter;
-  filter();
-})();
-</script>
+<pre><a href="/">mondayjeffrey.com</a>
+<span class="b">├──</span> games
+<span class="b">│   ├──</span> puzzles
+<span class="b">│   │   └──</span> <a href="/crease/">crease</a>
+<span class="b">│   ├──</span> action
+<span class="b">│   │   ├──</span> <a href="/Jimbog/">jimbog</a>
+<span class="b">│   │   ├──</span> <a href="/cave-ball/">cave ball</a>
+<span class="b">│   │   ├──</span> <a href="/cosmic-giraffe/">cosmic giraffe</a>
+<span class="b">│   │   └──</span> <a href="/drive/">adelaide driver</a>
+<span class="b">│   ├──</span> strategy
+<span class="b">│   │   └──</span> <a href="/war-game/">war game</a>
+<span class="b">│   ├──</span> role-play
+<span class="b">│   │   └──</span> <a href="/dnd/">d&amp;d for one</a>
+<span class="b">│   └──</span> building
+<span class="b">│       ├──</span> <a href="/worldbuild/">diorama</a>
+<span class="b">│       └──</span> <a href="/boomtown/">boomtown</a>
+<span class="b">├──</span> cricket
+<span class="b">│   ├──</span> playing
+<span class="b">│   │   ├──</span> <a href="/cricboy/">cricboy</a>
+<span class="b">│   │   └──</span> <a href="/cricket-llm/">cricket nets</a>
+<span class="b">│   ├──</span> umpiring
+<span class="b">│   │   └──</span> <a href="/umpire/">umpire's call</a>
+<span class="b">│   └──</span> numbers
+<span class="b">│       └──</span> <a href="/cricket-sim/">cricket sim</a>
+<span class="b">├──</span> simulations
+<span class="b">│   ├──</span> money
+<span class="b">│   │   ├──</span> <a href="/poonomics/">poonomics</a>
+<span class="b">│   │   └──</span> <a href="/firsthome/">first home</a>
+<span class="b">│   └──</span> work
+<span class="b">│       └──</span> <a href="/wfm-au/">wfm tycoon</a>
+<span class="b">├──</span> tools
+<span class="b">│   ├──</span> <a href="/tv-ratings/">tv ratings</a>
+<span class="b">│   └──</span> <a href="/password-test/">password test</a>
+<span class="b">└──</span> fan pages
+<span class="b">    └──</span> <a href="/flom/">dragon ball z shrine</a></pre>
 </body>
 </html>

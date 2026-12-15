@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>cosmic-giraffe thumb</title>
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #0c0d28; } #game-canvas { display: block; width: 960px; height: 540px; }</style>
+</head><body>
+<canvas id="game-canvas"></canvas>
+<script>
+  // Cosmic Giraffe's own modules, driven by hand: a seeded level, a staged swing, no HUD.
+  // The poster moment: the giraffe mid-swing, tongue stuck to a slab, past a ringed planet in the teal nebula band.
+  window.STAGE = Object.assign({ seed: 3, band: 0.5, pick: 0, dx: -150, dy: 125, swing: 650, t: 0.04, zoom: 2.1, at: [0.4, 0.7], skin: 'cartoon' }, (function () {
+    try { return location.hash.length > 1 ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : {}; } catch (e) { return {}; }
+  })());
+  (function () {
+    let s = STAGE.seed >>> 0;
+    Math.random = function () { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  })();
+  try { localStorage.clear(); } catch (e) {}
+  window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message)));
+</script>
+<script src="../../cosmic-giraffe/js/config.js"></script>
+<script src="../../cosmic-giraffe/js/draw.js"></script>
+<script src="../../cosmic-giraffe/js/bus.js"></script>
+<script src="../../cosmic-giraffe/js/input.js"></script>
+<script src="../../cosmic-giraffe/js/audio.js"></script>
+<script src="../../cosmic-giraffe/js/save.js"></script>
+<script src="../../cosmic-giraffe/js/cam.js"></script>
+<script src="../../cosmic-giraffe/js/level.js"></script>
+<script src="../../cosmic-giraffe/js/rope.js"></script>
+<script src="../../cosmic-giraffe/js/player.js"></script>
+<script src="../../cosmic-giraffe/js/space.js"></script>
+<script src="../../cosmic-giraffe/js/world.js"></script>
+<script src="../../cosmic-giraffe/js/giraffe-cartoon.js"></script>
+<script src="../../cosmic-giraffe/js/giraffe-plush.js"></script>
+<script src="../../cosmic-giraffe/js/giraffe-naturalist.js"></script>
+<script src="../../cosmic-giraffe/js/giraffe.js"></script>
+<script src="../../cosmic-giraffe/js/particles.js"></script>
+<script src="../../cosmic-giraffe/js/ui.js"></script>
+<script src="../../cosmic-giraffe/js/render.js"></script>
+<script src="../../cosmic-giraffe/js/game.js"></script>
+<script>
+(function () {
+  const W = 960, H = 540;
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const dpr = 1;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ASCENT.dpr = dpr;
+  ASCENT.Gfx.init(ctx);
+  ASCENT.Save.loadAll();
+  ASCENT.Save.options.giraffeSkin = STAGE.skin;
+  ASCENT.Save.options.soundEnabled = false;
+  const G = ASCENT.Game;
+  G.init(W, H, canvas);
+  G.startGame();
+  const p = G.player, r = G.rope;
+
+  // pick a slab in the chosen height band and hang the giraffe below-left of it, mid-swing
+  const band = G.platforms.filter((a) => Math.abs(a.E - STAGE.band) < 0.03 && !a.moving);
+  const slab = band[STAGE.pick % Math.max(1, band.length)] || G.platforms[60];
+  slab.moving = false;
+  const ax = slab.x + (STAGE.ax || 0), ay = slab.y + (slab.height || 20) / 2;
+  p.x = ax + STAGE.dx; p.y = ay + STAGE.dy;
+  p.onGround = false; p.facing = 1;
+  ASCENT.Rope._stick(G, ax, ay, slab);
+  // tangential swing velocity (counter-clockwise up toward the right)
+  const lx = p.x - ax, ly = p.y - ay, L = Math.hypot(lx, ly);
+  p.vx = (ly / L) * STAGE.swing; p.vy = (-lx / L) * STAGE.swing;
+  G._mouseSeen = false;
+  G.aim.visible = false;
+  ASCENT.Cam.reset(G);
+  const dt = 1 / 60;
+  for (let i = 0, n = Math.round(STAGE.t / dt); i < n; i++) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); G.update(dt); }
+  G.aim.visible = false;
+  window.__info = { slab: { x: slab.x, y: slab.y, E: slab.E, type: slab.type }, p: [p.x | 0, p.y | 0, p.vx | 0, p.vy | 0], band: band.length, lvl: [G.levelWidth, G.levelHeight], cam: G.camera && [G.camera.cx | 0, G.camera.cy | 0, G.camera.zoom] };
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    G.update(0.00001);
+    G.aim.visible = false;
+    const cam = G.camera;
+    if (STAGE.zoom) {   // frame the shot: giraffe at STAGE.at (screen fractions)
+      cam.zoom = STAGE.zoom; cam.shakeX = cam.shakeY = 0; cam.tilt = STAGE.tilt || 0;
+      cam.viewW = W / cam.zoom; cam.viewH = H / cam.zoom;
+      const at = STAGE.at || [0.4, 0.6];
+      cam.cx = p.x - (at[0] - 0.5) * cam.viewW; cam.cy = p.y - (at[1] - 0.5) * cam.viewH;
+      cam.x = cam.cx - cam.viewW / 2; cam.y = cam.cy - cam.viewH / 2;
+    }
+    ASCENT.Render.drawGame(ctx, G);
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+  if (/debug/.test(location.hash)) setTimeout(() => { const d = document.createElement('pre'); d.style.cssText = 'position:fixed;left:0;top:0;color:#f0f;font:bold 15px monospace;margin:0;background:rgba(0,0,0,.6);white-space:pre-wrap;width:960px'; d.textContent = JSON.stringify(window.__info) + '\n' + window.__errs.join('\n'); document.body.appendChild(d); }, 3000);
+})();
+</script>
+</body></html>
