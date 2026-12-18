@@ -1,0 +1,40 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a08; color: #e8dcc6; font-family: Georgia, 'Times New Roman', serif; }
+canvas#cv { position: fixed; inset: 0; display: block; }
+
+#book { position: fixed; left: 28px; top: 28px; width: 300px; }
+#book h2 { margin: 0 0 14px; font-weight: normal; font-size: 22px; letter-spacing: 0.04em; color: #ecdfc6; }
+#book h2 span { font-size: 14px; color: rgba(232,220,198,0.55); margin-left: 8px; }
+#cards { display: grid; grid-template-columns: repeat(5, 54px); gap: 7px; }
+.card { width: 54px; height: 54px; position: relative; cursor: default; border-radius: 2px; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+.card canvas { width: 54px; height: 54px; display: block; border-radius: 2px; }
+.card.got { cursor: pointer; }
+.card.got:hover { outline: 1px solid rgba(240,210,150,0.6); }
+.card .n { position: absolute; left: 0; right: 0; top: 17px; text-align: center; font-size: 13px; color: rgba(90,70,45,0.55); pointer-events: none; }
+.card.hinting { outline: 1px dashed rgba(255,215,150,0.8); }
+#book .foot { font-size: 13px; line-height: 1.5; color: rgba(232,220,198,0.5); margin-top: 16px; width: 290px; }
+#tip { position: fixed; z-index: 5; pointer-events: none; background: rgba(20,15,10,0.94); border: 1px solid rgba(230,200,150,0.25); padding: 8px 11px; font-size: 13px; line-height: 1.45; max-width: 250px; border-radius: 3px; display: none; }
+#tip button { pointer-events: auto; }
+
+#whisper { position: fixed; left: 0; right: 0; bottom: 64px; text-align: center; font-style: italic; font-size: 16px; color: rgba(240,226,200,0.82); pointer-events: none; transition: opacity 0.4s; min-height: 20px; }
+#help { position: fixed; left: 0; right: 0; bottom: 26px; text-align: center; font-size: 13px; color: rgba(232,220,198,0.45); pointer-events: none; }
+#help b { font-weight: normal; color: rgba(240,226,200,0.72); }
+#tools { position: fixed; right: 26px; top: 24px; display: flex; gap: 8px; }
+button { font-family: inherit; font-size: 13px; color: #e8dcc6; background: rgba(255,240,215,0.06); border: 1px solid rgba(232,210,170,0.25); border-radius: 14px; padding: 5px 13px; cursor: pointer; }
+button:hover { background: rgba(255,240,215,0.13); }
+
+#found { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.96); background: #efe6d2; color: #3a2a18; padding: 18px 18px 12px; border-radius: 3px; box-shadow: 0 18px 50px rgba(0,0,0,0.7); opacity: 0; pointer-events: none; transition: opacity 0.6s, transform 0.6s; text-align: center; z-index: 4; }
+#found.on { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+#found canvas { width: 200px; height: 200px; margin: 0 6px; }
+#found p { margin: 10px 0 2px; font-size: 15px; }
+#found p .sub { display: block; font-size: 12px; color: rgba(58,42,24,0.6); margin-top: 3px; font-style: italic; }
+
+#intro { position: fixed; inset: 0; background: rgba(10,8,6,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 6; transition: opacity 0.8s; }
+#intro h1 { font-weight: normal; font-size: 54px; letter-spacing: 0.12em; margin: 0 0 22px; color: #f0e2c4; }
+#intro p { max-width: 520px; text-align: center; font-size: 17px; line-height: 1.6; margin: 6px 0; color: rgba(240,226,200,0.85); }
+#intro p.small { font-size: 14px; color: rgba(240,226,200,0.55); margin-top: 14px; }
+#intro button { margin-top: 26px; font-size: 16px; padding: 8px 26px; }
+#intro.gone { opacity: 0; pointer-events: none; }
+
+#small { display: none; position: fixed; inset: 0; background: #0d0a08; z-index: 9; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 30px; }
+@media (max-width: 900px), (max-height: 560px) { #small { display: flex; } }
+#small.dismissed { display: none; }
