@@ -1,9 +1,9 @@
 // Again '26: the game around the simulation: takes, the visible rewind, input, the tape, menus, saves.
-import { World, Take, parseLevel, NOIN, FPS } from './sim.js';
-import { LEVELS } from './levels.js';
-import { View, GHOST_COL, LIVE_COL } from './render.js';
-import { audioInit, sfx, setMusic, setVolume } from './audio.js';
-import { DEMO } from './demo.js';
+import { World, Take, parseLevel, NOIN, FPS } from './sim.js?v=4';
+import { LEVELS } from './levels.js?v=4';
+import { View, GHOST_COL, LIVE_COL } from './render.js?v=4';
+import { audioInit, sfx, setMusic, setVolume } from './audio.js?v=4';
+import { DEMO } from './demo.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('gl');
@@ -73,11 +73,16 @@ const G = {
   mode: 'title', li: 0, lv: null, world: null, takes: [], cur: null, hist: [], prev: null, now: null, acc: 0,
   time: 0, timed: true, rew: null, dieT: 0, flash: 0, flashCol: null, coach: null, practice: false, swallow: false,
   ghostDeaths: [], replay: null, introT: 0, shared: null, trailsOn: true, tapeOut: false,
+  started: false,   // the tape waits for your first move
+  scrub: null,      // holding Shift: winding back inside this take
+  expect: [], offScript: [], glitch: [],   // where each ghost should be, and which ones you have knocked off their recorded path
 };
 
 function loadLevel(i, { intro = true } = {}) {
   G.li = i; G.lv = LV[i];
   G.world = new World(G.lv);
+  // the room is framed between the title band and the tape (which grows a lane per ghost)
+  view.margins = { top: 112, bottom: 18 + 20 + 17 + 26 * (G.lv.coach ? 1 : G.lv.max + 1) + 8 };
   view.build(G.world);
   G.takes = []; G.time = 0; G.timed = !G.lv.coach;
   G.coach = G.lv.coach ? { step: 0, moved: 0, wasOn: false, msgT: 0 } : null;
@@ -101,28 +106,50 @@ function startTake() {
   G.cur = new Take(G.lv.frames);
   G.now = G.prev = G.world.snap();
   G.hist = [G.now];
-  G.acc = 0; G.ghostDeaths = []; G.tapeOut = false;
+  G.acc = 0; G.ghostDeaths = []; G.tapeOut = false; G.started = false; G.offScript = []; G.glitch = [];
   G.swallow = true;   // a jump held from before the take began is not a jump in it
   computeTrails();
   buildLanes();
 }
 
 // the future, as far as we can know it: where each ghost will go if nobody new gets in the way
-function computeTrails() {
+// With fromNow, it re-runs what you have actually done so far and predicts on from here (you standing still).
+function computeTrails(fromNow = false) {
   const w = new World(G.lv);
   w.reset(G.takes.length + 1);
+  const upto = fromNow ? G.world.t : 0;
   const paths = G.takes.map(() => []);
+  G.expect = G.takes.map(() => new Map());
   for (let f = 0; f < G.lv.frames; f++) {
-    const ins = G.takes.map((t) => t.at(w.t)); ins.push(NOIN);
+    const ins = G.takes.map((t) => t.at(w.t)); ins.push(f < upto ? G.cur.at(f) : NOIN);
     w.step(ins);
-    if (f % 4 === 0) G.takes.forEach((t, i) => { const b = w.bodies[i]; if (b.alive) paths[i].push([b.x, b.y, b.z, w.t]); });
+    if (w.t % 4 === 0) G.takes.forEach((t, i) => {
+      const b = w.bodies[i];
+      G.expect[i].set(w.t, [b.x, b.y, b.z, b.alive]);
+      if (b.alive && w.t > upto) paths[i].push([b.x, b.y, b.z, w.t]);
+    });
   }
   view.setTrails(paths);
+}
+// A ghost replays its inputs, not its positions: if you change its world (hold a door, take its key) it can go off script.
+// When it does, it glitches and the predicted paths are worked out again from now.
+function checkScript() {
+  const w = G.world;
+  for (let i = 0; i < G.takes.length; i++) {
+    const b = w.bodies[i], e = G.expect[i] && G.expect[i].get(w.t);
+    if (!e) continue;
+    const off = b.alive !== e[3] || (b.alive && Math.hypot(b.x - e[0], b.y - e[1], b.z - e[2]) > 0.3);
+    if (!off) continue;
+    if (G.offScript[i] == null) G.offScript[i] = w.t;
+    G.glitch[i] = 1; sfx('glitch');
+    computeTrails(true);
+    return;
+  }
 }
 
 function setMode(m) {
   G.mode = m;
-  $('hud').classList.toggle('hidden', !['play', 'rewind', 'dying', 'intro', 'paused'].includes(m) || !!G.replay);
+  $('hud').classList.toggle('hidden', !['play', 'rewind', 'dying', 'intro', 'paused', 'scrub'].includes(m) || !!G.replay);
   $('title').classList.toggle('hidden', m !== 'title');
   $('select').classList.toggle('hidden', m !== 'select');
   $('intro').classList.toggle('hidden', m !== 'intro');
@@ -161,6 +188,35 @@ function forgetTake(i) {
   if (G.mode === 'play' || G.mode === 'dying') rewind(false); else { startTake(); }
 }
 function retryTake() { if (G.practice) { G.world.reset(1); G.now = G.prev = G.world.snap(); return; } sfx('ui'); rewind(false); }
+
+// Hold Shift to wind back inside the take you are playing, and carry on from wherever you let go.
+// The take is cut there and the world is re-run up to that frame, so nothing about the replay rule changes.
+const scrubHeld = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || !!pad.btn[4] || !!pad.btn[6];
+function startScrub(fromDeath) {
+  G.scrub = { pos: G.hist.length - 1, speed: 1.0, fromDeath };
+  sfx('rewind', { dur: 0.35 });
+  if (fromDeath) $('toast').classList.remove('on');
+  setMode('scrub');
+}
+function endScrub() {
+  const sc = G.scrub; G.scrub = null;
+  let k = Math.round(sc.pos);
+  if (sc.fromDeath) k = Math.min(k, G.hist.length - 21);
+  k = Math.max(0, Math.min(k, G.hist.length - 1));
+  G.cur.len = k; G.hist.length = k + 1;
+  const w = G.world; w.reset(G.takes.length + 1); G.ghostDeaths = [];
+  for (let f = 0; f < k; f++) {
+    const ins = G.takes.map((t) => t.at(w.t)); ins.push(G.cur.at(f));
+    w.step(ins);
+    for (const e of w.events) if (e.e === 'poof') G.ghostDeaths[e.i] = w.t;
+  }
+  G.now = G.prev = w.snap(); G.hist[k] = G.now;
+  G.offScript = G.offScript.map((t) => (t != null && t <= k ? t : undefined)); G.glitch = [];
+  computeTrails(k > 0);
+  G.started = k > 0; G.acc = 0; G.swallow = true;
+  sfx('ui'); G.flash = 0.12; G.flashCol = null;
+  setMode('play');
+}
 
 function rewind(keep) {
   if (keep) { G.takes.push(G.cur); }
@@ -206,7 +262,7 @@ function coachTick() {
     if (!onPlate && c.t > 20) { c.step = 4; c.t = 0; }
   } else if (c.step === 4) {
     c.t++;
-    coachSay('Good. Now for real: the tape starts running.', 'It is the bar at the bottom of the screen.');
+    coachSay('Good. Now for real: the tape runs from your first move.', 'It is the bar at the bottom of the screen.');
     if (c.t > 110) {
       c.step = 5; G.practice = false;
       G.world.reset(1); G.now = G.prev = G.world.snap(); G.hist = [G.now]; G.cur = new Take(G.lv.frames);
@@ -231,6 +287,11 @@ function tick() {
   const w = G.world;
   if (!G.practice && w.t >= G.lv.frames) { tapeOut(); return; }
   const inp = liveInput();
+  if (!G.practice && !G.started) {
+    // nothing runs (not the tape, not the clock, not the ghosts) until you move or jump
+    if (!inp.mx && !inp.mz && !inp.j) { G.prev = G.now; if (G.coach) coachTick(); return; }
+    G.started = true;
+  }
   if (!G.practice) G.cur.push(inp);
   const ins = G.takes.map((t) => t.at(w.t)); ins.push(inp);
   G.prev = G.now;
@@ -254,11 +315,12 @@ function tick() {
     else if (e.e === 'die') sfx('die');
     view.fx(e, G.now);
   }
+  if (!G.practice && w.t % 4 === 0) checkScript();
   if (G.coach) coachTick();
   if (w.liveDead) {
     if (G.practice) { toast(w.liveDead === 'fall' ? 'You fell' : 'Ouch', 'Back to the start.', 1); G.world.reset(1); G.now = G.prev = G.world.snap(); return; }
-    setMode('dying'); G.dieT = 0.75; G.flash = 0.35; G.flashCol = view.post.comp.uniforms.flashCol.value.clone().setHex(0xff3020);
-    toast(w.liveDead === 'fall' ? 'You fell' : 'Spikes', '', 0.9);
+    setMode('dying'); G.dieT = 1.1; G.flash = 0.35; G.flashCol = view.post.comp.uniforms.flashCol.value.clone().setHex(0xff3020);
+    toast(w.liveDead === 'fall' ? 'You fell' : 'Spikes', 'hold <kbd>Shift</kbd> to wind back', 1.1);
     return;
   }
   if (w.win) solved();
@@ -395,7 +457,8 @@ function buildLanes() {
 function drawLanes() {
   if (!G.laneCanvases) return;
   const F = G.lv.frames, nowT = G.now ? G.now.t : 0;
-  const head = G.mode === 'rewind' ? G.hist[Math.max(0, Math.floor(G.rew.pos))].t : nowT;
+  const rpos = G.mode === 'rewind' ? G.rew.pos : G.mode === 'scrub' ? G.scrub.pos : null;
+  const head = rpos != null ? G.hist[Math.max(0, Math.floor(rpos))].t : nowT;
   G.laneCanvases.forEach((c, i) => {
     const g = c.getContext('2d'), W = c.width, H = c.height;
     g.clearRect(0, 0, W, H);
@@ -403,7 +466,7 @@ function drawLanes() {
     const take = live ? G.cur : G.takes[i];
     const col = '#' + (live ? LIVE_COL : GHOST_COL[i % 4]).toString(16).padStart(6, '0');
     if (G.practice && live) { g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, 0, W, H); g.fillStyle = '#8d96ab'; g.font = `${11 * devicePixelRatio}px system-ui`; g.fillText('practice: not recording', 8, H * 0.7); return; }
-    const len = live ? (G.mode === 'rewind' ? head : take.len) : take.len;
+    const len = live ? (rpos != null ? head : take.len) : take.len;
     // each frame's stick as a bar height; jumps as bright ticks; where it was kept, a stop mark
     for (let f = 0; f < Math.min(len, F); f++) {
       const x0 = Math.floor(f / F * W), x1 = Math.ceil((f + 1) / F * W);
@@ -416,13 +479,14 @@ function drawLanes() {
     }
     g.globalAlpha = 1;
     if (!live && take.len < F) { const x = take.len / F * W; g.fillStyle = col; g.fillRect(x - 1, 0, 3, H); g.globalAlpha = 0.25; g.fillRect(x, H / 2 - 1, W - x, 2); g.globalAlpha = 1; }
+    if (!live && G.offScript[i] != null) { const x = G.offScript[i] / F * W; g.fillStyle = '#ff7a5a'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 6 * devicePixelRatio, 0); g.lineTo(x, 8 * devicePixelRatio); g.fill(); }
     if (!live && G.ghostDeaths[i] != null) { const x = G.ghostDeaths[i] / F * W; g.strokeStyle = '#ff5050'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); g.moveTo(x - 5, 3); g.lineTo(x + 5, H - 3); g.moveTo(x + 5, 3); g.lineTo(x - 5, H - 3); g.stroke(); }
     // playhead
     const px = head / F * W;
     g.fillStyle = '#fff'; g.fillRect(px - 1, 0, 2, H);
   });
   const left = Math.max(0, (G.lv.frames - head) / FPS);
-  $('tapeInfo').textContent = G.practice ? 'practice' : G.mode === 'rewind' ? 'rewinding' : `${left.toFixed(1)} s left`;
+  $('tapeInfo').textContent = G.practice ? 'practice' : G.mode === 'rewind' ? 'rewinding' : G.mode === 'scrub' ? 'winding back' : !G.started && G.mode === 'play' ? 'starts when you move' : `${left.toFixed(1)} s left`;
 }
 
 // ---------------------------------------------------------------- menus
@@ -486,7 +550,7 @@ function frame(now) {
   if (m === 'play') {
     G.acc += dt;
     while (G.acc >= STEP && G.mode === 'play') { tick(); G.acc -= STEP; }
-    if (G.timed && G.mode !== 'paused') G.time += dt;
+    if (G.timed && G.started && G.mode !== 'paused') G.time += dt;
     alpha = Math.min(1, G.acc / STEP);
   } else if (m === 'solvedWait') { alpha = 1; }
   else if (m === 'rewind') {
@@ -499,6 +563,16 @@ function frame(now) {
       const i = Math.floor(r.pos), f = r.pos - i;
       G.prev = G.hist[i]; G.now = G.hist[Math.min(G.hist.length - 1, i + 1)];
       alpha = f; reverse = true;
+    }
+  } else if (m === 'scrub') {
+    if (G.timed) G.time += dt;
+    const sc = G.scrub;
+    if (scrubHeld()) { sc.pos = Math.max(0, sc.pos - dt * FPS * sc.speed); sc.speed = Math.min(4, sc.speed + dt * 2); }
+    else endScrub();
+    if (G.mode === 'scrub') {
+      const i = Math.floor(sc.pos), f = sc.pos - i;
+      G.prev = G.hist[i]; G.now = G.hist[Math.min(G.hist.length - 1, i + 1)];
+      alpha = f; reverse = true; rew = 0.6;
     }
   } else if (m === 'dying') {
     if (G.timed) G.time += dt;
@@ -516,9 +590,10 @@ function frame(now) {
   } else if (m === 'paused' || m === 'solved') { dim = m === 'paused' ? 0.35 : 0.2; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
   G.flash = Math.max(0, G.flash - dt * 2.2);
+  const glitchNow = G.takes.map((t, i) => Math.max(G.offScript[i] != null && m !== 'rewind' ? 0.12 : 0, (G.glitch[i] = Math.max(0, (G.glitch[i] || 0) - dt * 1.4))));
   const showTrails = save.opts.trails && G.trailsOn && !G.replay && (m === 'play' || m === 'intro' || m === 'paused');
-  if (G.now && G.prev) view.draw(G.prev, G.now, alpha, dt, { rew, reverse, flash: G.flash, flashCol: G.flashCol || undefined, trails: showTrails, dim });
-  if (['play', 'rewind', 'dying', 'paused'].includes(G.mode) && !G.replay) {
+  if (G.now && G.prev) view.draw(G.prev, G.now, alpha, dt, { rew, reverse, flash: G.flash, flashCol: G.flashCol || undefined, trails: showTrails, dim, glitch: G.replay ? null : glitchNow });
+  if (['play', 'rewind', 'dying', 'paused', 'scrub'].includes(G.mode) && !G.replay) {
     $('clock').textContent = G.timed ? fmt(G.time) : 'LESSON · UNTIMED';
     $('clock').classList.toggle('untimed', !G.timed);
     drawLanes();
@@ -546,10 +621,12 @@ function handleKeys(dt) {
   }
   if (m === 'replay') { if (hit('Escape', 'PadB', 'Enter')) endReplay(); return; }
   if (m === 'paused') { if (hit('Escape', 'PadStart', 'KeyP', 'PadB')) setMode(G.pausedFrom || 'play'); return; }
+  if (m === 'scrub') return;
   if (m === 'play' || m === 'dying' || m === 'rewind') {
     if (hit('Escape', 'KeyP', 'PadStart')) { G.pausedFrom = m === 'rewind' ? 'rewind' : m; setMode('paused'); return; }
     if (hit('KeyT')) { G.trailsOn = !G.trailsOn; toast(G.trailsOn ? 'Paths on' : 'Paths off', '', 0.6); }
     if (m === 'rewind') return;
+    if (scrubHeld() && !G.practice && G.hist.length > (m === 'dying' ? 21 : 1)) { startScrub(m === 'dying'); return; }
     if (hit('KeyE', 'Enter', 'PadX') && m === 'play') keepTake();
     else if (hit('Backspace', 'KeyQ', 'PadY')) forgetLast();
     else if (hit('KeyR', 'PadBack') && m === 'play') retryTake();
