@@ -71,6 +71,7 @@ export function buildRoom(scene, status) {
     s.lineTo(1.3, 0);
     const m = new THREE.Mesh(new THREE.ShapeGeometry(s), mWalnutDark); m.receiveShadow = true;
     m.position.set(0, h, zz); g.add(m);
+    if (zz > 0) m.rotation.y = Math.PI;   // a flat shape shows only one face: turn the far one to face into the room
   }
   // cornice: a brass-edged walnut moulding at the top of the walls
   for (const xx of [x0 + 0.03, x1 - 0.03]) { rbox(0.06, 0.09, z1 - z0, 0.02, mWalnutDark, xx, h - 0.04, 0); box(0.012, 0.012, z1 - z0, mBrass, xx + (xx < 0 ? 0.03 : -0.03), h - 0.1, 0); }
