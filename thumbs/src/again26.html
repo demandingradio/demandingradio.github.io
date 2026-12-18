@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>again26 thumb</title>
+<!--
+  Again '26 thumbnail: a real frame of the game. The last level mid-solve: three ghosts (holograms) holding
+  the plates and the stack, you on your way, the light of the exit behind.
+
+  Default view: shows again26-shot.jpg. To re-shoot it, serve the site root (the "again26" launch config,
+  port 8811) and screenshot http://localhost:8811/thumbs/src/again26.html#live at 960x540 with headless Chrome
+  (see the command in again26-dev/README.md). #live loads the real game in a frame, hides its title text,
+  and lets the title screen's demo (the last level's par solve) play to a good moment.
+-->
+<style>
+  html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #0a0d16; }
+  img, iframe { position: absolute; inset: 0; width: 960px; height: 540px; border: 0; display: block; }
+</style>
+</head><body>
+<img id="shot" src="again26-shot.jpg" alt="">
+<script>
+if (location.hash.startsWith('#live')) {
+  document.getElementById('shot').remove();
+  const f = document.createElement('iframe');
+  f.src = '/again26/';
+  document.body.appendChild(f);
+  f.onload = () => {
+    const d = f.contentDocument, w = f.contentWindow;
+    const st = d.createElement('style');
+    st.textContent = '#title, #hud, #replayBar, .ui, a { display: none !important; }';
+    d.head.appendChild(st);
+    // run the demo (the last level, every take at once) straight to frame F, frame it, and hold it there
+    const F = +location.hash.split(/[=,]/)[1] || 290;
+    const tick = () => {
+      const A = w.__again; if (!A || !A.G.replay) return setTimeout(tick, 50);
+      const G = A.G, v = A.view, r = G.replay, wd = G.world;
+      G.mode = "replay";
+      while (wd.t < F) wd.step(r.takes.map((t) => t.at(wd.t)));
+      G.now = G.prev = wd.snap(); r.hold = 1e9;
+      v.margins = { top: 0, bottom: 0 }; v.fitCamera(true);
+      const [, , dx = 0.8, dz = 0.3, zm = 0.8] = location.hash.split(/[=,]/).map(Number);
+      const c = v.cam; c.tx += dx; c.tz += dz; c.yaw = c.yawT = 0.3; c.pitch = c.pitchT = 0.9; c.dist = c.distT = v.cam.baseDist * zm;
+      setInterval(() => { c.yawT = 0.3; }, 16);
+    };
+    tick();
+  };
+}
+</script>
+</body></html>
