@@ -74,7 +74,7 @@ function refreshEnv(day, sky, tunnel) {
 // ---------- player ----------
 const P = { x: -0.45, z: 1.55, yaw: -0.65, pitch: -0.12, eye: 1.62, mode: 'walk', seat: null, bob: 0, stepAcc: 0, sit: 0, sitFrom: null };
 const keys = new Set();
-let locked = false, started = false, hours = 16.7, travelAbs = 0, speed = 31, zoom = 0.13, holdK = 0;
+let locked = false, started = false, hours = 16.7, travelAbs = 0, speed = 31, speedHold = null, zoom = 0.13, holdK = 0;
 const view = { x: 0, y: 0 };              // small hand sway from the mouse while holding
 // the handheld's state
 const G = { at: 'table', power: 0, cart: 0, swap: null, pressed: new Set() };
@@ -391,7 +391,7 @@ function frame(ms) {
   const dt = last ? Math.min((ms - last) / 1000, 0.05) : 0.016; last = ms; t += dt;
   if (!room) return;
   // the train: steady, with a slow breathing in speed
-  speed = 31 + Math.sin(t * 0.021) * 2.5;
+  speed = speedHold !== null ? speedHold : 31 + Math.sin(t * 0.021) * 2.5;
   travelAbs += speed * dt;
   hours = (hours + dt / 180 * (keys.has('KeyT') && G.at === 'table' ? 40 : 1)) % 24;
   if (started) move(dt);
@@ -469,4 +469,4 @@ function frame(ms) {
 }
 boot().catch((e) => { $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
 // a handle for testing from the console
-window.CARRIAGE = { skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; } };
+window.CARRIAGE = { skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; } };
