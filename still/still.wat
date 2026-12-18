@@ -83,7 +83,8 @@
   (global $foundT  (mut f64) (f64.const 0))
   (global $nodeFrac (mut f64) (f64.const 0))
   (global $status  (mut i32) (i32.const 0))
-  (global $probe   (mut i32) (i32.const 0))  ;; set while hints try things out: skip the field  ;; 0 quiet, 1 forming, 2 twins mixed, 3 voices mixed, 4 scratching
+  (global $probe   (mut i32) (i32.const 0))
+  (global $target  (mut i32) (i32.const -1)) ;; the figure the player is trying to make  ;; set while hints try things out: skip the field  ;; 0 quiet, 1 forming, 2 twins mixed, 3 voices mixed, 4 scratching
   (global $seed    (mut i32) (i32.const 0x2545F491))
   (global $nGrains (mut i32) (i32.const 0))
   (global $hbx (mut f64) (f64.const 0)) (global $hby (mut f64) (f64.const 0))
@@ -639,7 +640,22 @@
 
   ;; ---- bowing: the steady response ----
   ;; For each mode k:  (w_k^2 - W^2 + i 2 zeta w_k W) q_k + i W cf sum_f phi_k(f) phi_j(f) q_j = phi_k(bow)
-  (func $solve (export "solve")
+  ;; solve the plate; with a target, first ask quietly whether the target would sing from this
+  ;; bow spot at exactly its own pitch (so guidance can say "aim" or "move the bow")
+  (global $tgtHere (mut i32) (i32.const 0))
+  (func $solve (export "solve") (local $sd f64) (local $tf i32)
+    (if (i32.ge_s (global.get $target) (i32.const 0)) (then
+      (local.set $tf (i32.shr_s (global.get $target) (i32.const 1)))
+      (local.set $sd (global.get $omDial))
+      (global.set $probe (i32.const 1))
+      (global.set $omDial (call $get (global.get $OFOM) (local.get $tf)))
+      (call $solveCore)
+      (global.set $tgtHere (i32.and (i32.ge_s (global.get $capt) (i32.const 0))
+        (i32.and (i32.eq (call $geti (global.get $OMFA) (global.get $capt)) (local.get $tf)) (f64.gt (global.get $share) (f64.const 0.9)))))
+      (global.set $omDial (local.get $sd))
+      (global.set $probe (i32.const 0))))
+    (call $solveCore))
+  (func $solveCore
     (local $n i32) (local $n2 i32) (local $st i32) (local $r i32) (local $c i32) (local $wr f64) (local $zr f64) (local $zi f64)
     (local $m i32) (local $g i32) (local $qr f64) (local $qi f64) (local $tot f64) (local $fe f64) (local $f i32) (local $t i32)
     (local $best f64) (local $W f64) (local $mx f64) (local $fld i32) (local $a f64) (local $b f64)
@@ -955,6 +971,37 @@
     (if (f64.gt (local.get $r) (f64.const 0.82)) (then (return (i32.add (i32.mul (local.get $f) (i32.const 2)) (i32.const 1)))))
     (i32.const -2))
 
+  ;; ---- guidance: what to change to make the target figure ----
+  ;;  0 quiet                     4 scratching, the target is near this pitch
+  ;; 10 another voice: aim higher  11 another voice: aim lower
+  ;; 20 scratching: aim higher     21 scratching: aim lower
+  ;; 12 right voice: bow nearer a corner (the diagonal blend)
+  ;; 13 right voice: bow nearer the middle of a side (one twin alone)
+  ;; 14 right voice, but a rival sings along: rest a fingertip
+  ;; 15 right: hold the bow while the sand settles
+  ;; 16 the target's note is in reach, but from this bow spot another voice answers louder
+  ;; with no target, the plain status codes (1-4) are returned
+  (func $guide (export "guide") (result i32) (local $tf i32) (local $w f64) (local $fig i32)
+    (if (f64.lt (global.get $env) (f64.const 0.3)) (then (return (i32.const 0))))
+    (if (i32.lt_s (global.get $target) (i32.const 0)) (then (return (global.get $status))))
+    (local.set $tf (i32.shr_s (global.get $target) (i32.const 1)))
+    (local.set $w (call $get (global.get $OFOM) (local.get $tf)))
+    (if (i32.lt_s (global.get $capt) (i32.const 0)) (then
+      ;; nothing caught: is the target within the bow's reach of this pitch?
+      (if (f64.lt (f64.abs (f64.sub (local.get $w) (global.get $omDial))) (f64.mul (global.get $capW) (global.get $omDial)))
+        (then (return (i32.const 4))))
+      (return (select (i32.const 20) (i32.const 21) (f64.gt (local.get $w) (global.get $omDial))))))
+    (if (i32.ne (call $geti (global.get $OMFA) (global.get $capt)) (local.get $tf)) (then
+      (if (i32.and (i32.eqz (global.get $tgtHere))
+            (f64.lt (f64.abs (f64.sub (local.get $w) (global.get $omDial))) (f64.mul (global.get $capW) (global.get $omDial))))
+        (then (return (i32.const 16))))
+      (return (select (i32.const 10) (i32.const 11) (f64.gt (local.get $w) (global.get $om))))))
+    (if (f64.le (global.get $share) (f64.const 0.9)) (then (return (i32.const 14))))
+    (local.set $fig (call $figure))
+    (if (i32.eq (local.get $fig) (global.get $target)) (then (return (i32.const 15))))
+    (select (i32.const 12) (i32.const 13) (i32.and (global.get $target) (i32.const 1))))
+  (func (export "set_target") (param $t i32) (global.set $target (local.get $t)))
+
   ;; the strongest shaking on the plate right now, in g
   (func $peak (export "peak") (result f64)
     (f64.mul (global.get $env) (f64.mul (global.get $maxW) (f64.mul (global.get $g0) (f64.mul (global.get $om) (global.get $om))))))
@@ -976,7 +1023,7 @@
       (call $rim (local.get $s))
       (local.set $x (global.get $hfx)) (local.set $y (global.get $hfy))
       (global.set $bx (local.get $x)) (global.set $by (local.get $y))
-      (call $solve)
+      (call $solveCore)
       (if (i32.and (i32.eq (call $figure) (local.get $fig)) (f64.gt (global.get $share) (f64.const 0.93))) (then
         (local.set $sc (f64.abs (call $get (global.get $OPB) (call $geti (global.get $OFRP) (local.get $f)))))
         (if (i32.ge_s (local.get $tw) (i32.const 0)) (then
