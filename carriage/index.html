@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carriage</title>
+<meta name="description" content="A first-class compartment on a train that never stops, and a Game Boy with real cartridges.">
+<style>
+  :root { --ink: #f3ead8; --dim: #b7a888; --gold: #e2b56a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070605; color: var(--ink); font: 14px/1.5 Georgia, "Times New Roman", serif; user-select: none; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .hidden { display: none !important; }
+  .back { position: fixed; left: 16px; top: 12px; color: var(--dim); text-decoration: none; font-size: 12px; z-index: 30; letter-spacing: .05em; }
+  .back:hover { color: var(--ink); }
+  #dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(255,250,235,.55); box-shadow: 0 0 3px rgba(0,0,0,.6); pointer-events: none; transition: transform .15s, background .15s; }
+  #dot.hot { transform: scale(2); background: var(--gold); }
+  #prompt { position: fixed; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font-size: 15px; letter-spacing: .03em; text-shadow: 0 1px 6px rgba(0,0,0,.85); pointer-events: none; white-space: nowrap; }
+  #prompt b, #help b { font: 600 11px/1.6 ui-monospace, Consolas, monospace; border: 1px solid rgba(243,234,216,.45); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin-right: 5px; color: var(--ink); background: rgba(10,8,6,.5); }
+  #help { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); color: var(--dim); font-size: 13px; text-align: center; line-height: 2.1; text-shadow: 0 1px 5px rgba(0,0,0,.9); pointer-events: none; white-space: nowrap; }
+  #help b { margin: 0 3px 0 0; }
+  #toast { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; font-size: 26px; font-style: italic; text-shadow: 0 2px 18px rgba(0,0,0,.9); opacity: 0; transition: opacity .35s; pointer-events: none; }
+  #toast small { display: block; font-size: 14px; font-style: normal; color: var(--dim); margin-top: 6px; }
+  #toast.on { opacity: 1; }
+  .card { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(12,9,6,.55), rgba(5,4,3,.92)); z-index: 20; }
+  .card .in { text-align: center; max-width: 520px; padding: 20px; }
+  .card h1 { font-weight: normal; font-size: 46px; letter-spacing: .32em; margin: 0 0 6px; color: var(--ink); padding-left: .32em; }
+  .card .rule { width: 120px; height: 1px; background: var(--gold); margin: 14px auto 18px; opacity: .7; }
+  .card p { color: var(--dim); margin: 0 0 12px; font-size: 15px; }
+  .card p em { color: var(--ink); }
+  .card button { margin-top: 18px; font: inherit; font-size: 15px; letter-spacing: .25em; color: #1a120a; background: var(--gold); border: 0; border-radius: 2px; padding: 12px 30px; cursor: pointer; }
+  .card button:hover { filter: brightness(1.08); }
+  .card .keys { margin-top: 22px; font-size: 12px; color: #8a7d64; line-height: 2; }
+  #loadmsg { color: var(--dim); font-style: italic; }
+  #paused { cursor: pointer; }
+</style>
+</head>
+<body>
+<a class="back" href="/">&larr; home</a>
+<canvas id="gl" tabindex="0"></canvas>
+<div id="dot"></div>
+<div id="prompt"></div>
+<div id="help"></div>
+<div id="toast"></div>
+
+<div class="card" id="loading"><div class="in"><h1>CARRIAGE</h1><div class="rule"></div><p id="loadmsg">loading…</p></div></div>
+<div class="card hidden" id="start"><div class="in">
+  <h1>CARRIAGE</h1><div class="rule"></div>
+  <p>A first-class compartment on a train that doesn't stop. The door is locked. The view goes on.</p>
+  <p>On the table there's a Game Boy, and a little case of <em>real cartridges</em>: each one is an actual Game Boy program, running inside it.</p>
+  <button>BOARD</button>
+  <div class="keys">WASD walk &middot; mouse look &middot; E use &middot; best with headphones</div>
+</div></div>
+<div class="card hidden" id="paused"><div class="in"><h1>CARRIAGE</h1><div class="rule"></div><p>The train carries on without you.</p><p><em>click to come back</em></p></div></div>
+
+<script src="vendor/binjgb.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+[
+ {
+  "file": "island_tree_01",
+  "frame": 512,
+  "frameM": 5.5626,
+  "baseV": 0.0276,
+  "heightM": 5.007,
+  "radiusM": 2.826,
+  "notes": "broadleaf tree (olive-like), single scan; small soil mound at the trunk foot is part of the scan"
+ },
+ {
+  "file": "island_tree_02",
+  "frame": 512,
+  "frameM": 6.9168,
+  "baseV": 0.0252,
+  "heightM": 3.39,
+  "radiusM": 3.328,
+  "notes": "broad, low, spreading broadleaf tree with twisted multi-stem trunk; olive-brown foliage; soil mound at the foot"
+ },
+ {
+  "file": "tree_small_02",
+  "frame": 512,
+  "frameM": 6.0666,
+  "baseV": 0.0246,
+  "heightM": 4.533,
+  "radiusM": 2.927,
+  "notes": "slender small broadleaf tree, open crown on a single trunk"
+ },
+ {
+  "file": "fir_sapling_medium",
+  "frame": 512,
+  "frameM": 9.2327,
+  "baseV": 0.0309,
+  "heightM": 8.738,
+  "radiusM": 2.994,
+  "notes": "young fir, sparse/see-through and dark; variant a (tallest of the 3 in the file)"
+ },
+ {
+  "file": "shrub_02",
+  "frame": 256,
+  "frameM": 2.6845,
+  "baseV": 0.0376,
+  "heightM": 1.677,
+  "radiusM": 1.35,
+  "notes": "hedgerow bush: the 4 sparse stems (a-d) in the file clustered into one bush"
+ },
+ {
+  "file": "shrub_04",
+  "frame": 256,
+  "frameM": 0.2865,
+  "baseV": 0.0545,
+  "heightM": 0.213,
+  "radiusM": 0.14,
+  "notes": "small low shrub: the 4 seedlings in the scan (each ~0.2 m tall) clustered into one tuft; scale it up in game if used as a hedgerow bush"
+ },
+ {
+  "file": "grass_medium_01",
+  "frame": 256,
+  "frameM": 0.5903,
+  "baseV": 0.0838,
+  "heightM": 0.317,
+  "radiusM": 0.288,
+  "notes": "clump composed from 6 of the 17 tufts in the file"
+ },
+ {
+  "file": "grass_medium_02",
+  "frame": 256,
+  "frameM": 0.6408,
+  "baseV": 0.0442,
+  "heightM": 0.4,
+  "radiusM": 0.308,
+  "notes": "clump composed from tufts e, d, c; pale, dry-tipped grass (lighter than grass_medium_01)"
+ }
+]
