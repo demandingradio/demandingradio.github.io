@@ -127,14 +127,14 @@ export function plate(g, x, y, w, h, text, { bg = '#f3ecd8', fg = '#1d1a16', siz
 }
 
 // text with letter-spacing, centred on x
-export function spaced(g, text, x, y, sp = 1) {
+export function spaced(g, text, x, y, sp = 1, align = 'center') {
   if (!sp) { g.fillText(text, x, y); return; }
   const chars = [...text];
   const widths = chars.map((c) => g.measureText(c).width);
   const total = widths.reduce((a, b) => a + b, 0) + sp * (chars.length - 1);
   const al = g.textAlign;
   g.textAlign = 'left';
-  let cx = x - total / 2;
+  let cx = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
   chars.forEach((c, i) => { g.fillText(c, cx, y); cx += widths[i] + sp; });
   g.textAlign = al;
 }
