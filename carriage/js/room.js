@@ -1,6 +1,7 @@
 // Carriage: the compartment itself. Metres; floor y=0; x across the train (window wall at +x,
 // corridor wall at -x), z along it. Everything is built from primitives and painted textures.
 import * as THREE from '../vendor/three.module.js';
+import { makeDrops } from './weather.js';
 import * as T from './tex.js';
 import { roundedBox, slab, shadowy } from './util.js';
 
@@ -105,7 +106,7 @@ export function buildRoom(scene, status) {
   for (const [a, b] of piers) for (const zz of [a + 0.04, b - 0.04]) rbox(0.03, WTOP - SILL + 0.1, 0.04, 0.01, mWalnutDark, x1 - 0.015, (SILL + WTOP) / 2, zz);
 
   // ---- windows: frame, double glass, sill, curtains, roller blinds ----
-  const blinds = [];
+  const blinds = [], winDrops = [];
   for (const wdw of WINDOWS) {
     const len = wdw.z1 - wdw.z0, zc = (wdw.z0 + wdw.z1) / 2;
     // thick rounded frame (the carriage body is deep here)
@@ -120,6 +121,9 @@ export function buildRoom(scene, status) {
     for (const gx of [x1 + 0.09]) {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(len, WTOP - SILL), mGlass);
       p.rotation.y = -Math.PI / 2; p.position.set(gx, (SILL + WTOP) / 2, zc); p.renderOrder = 2; g.add(p);
+      // rain and frost on the outside of the glass (drawn under the glass's own reflection)
+      const dm = new THREE.Mesh(p.geometry, makeDrops(len, WTOP - SILL, winDrops.length * 7.31 + 1.0));
+      dm.rotation.y = -Math.PI / 2; dm.position.set(gx + 0.004, (SILL + WTOP) / 2, zc); dm.renderOrder = 1; dm.visible = false; g.add(dm); winDrops.push(dm);
     }
     // curtains, gathered and tied back at either side
     for (const side of [-1, 1]) {
@@ -385,5 +389,5 @@ export function buildRoom(scene, status) {
       s.material.opacity = shower.steam * 0.08 * Math.sin(Math.PI * Math.min(1, (s.position.y - 0.3) / 1.9));
     }
   }
-  return { group: g, act, solid, seats, lights, shower, update, ANCH, TABLE, lampLight, domes, blinds, door: doorState };
+  return { group: g, act, solid, seats, lights, shower, update, ANCH, TABLE, lampLight, domes, blinds, winDrops, door: doorState };
 }

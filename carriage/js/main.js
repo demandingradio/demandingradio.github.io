@@ -6,6 +6,7 @@ import { loadSky } from './sky.js';
 import { buildHandheld, buildCart, buildCase, CARTS, CART_IN, CART_OUT, Emu } from './gameboy.js';
 import { Sound } from './audio.js';
 import { Post } from './post.js';
+import { Weather, WX_U, STATES } from './weather.js';
 import { clamp, damp, lerp } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -74,6 +75,9 @@ function refreshEnv(day, sky, tunnel) {
 // ---------- player ----------
 const P = { x: -0.45, z: 1.55, yaw: -0.65, pitch: -0.12, eye: 1.62, mode: 'walk', seat: null, bob: 0, stepAcc: 0, sit: 0, sitFrom: null };
 const keys = new Set();
+// the weather: changes by itself; ?weather=rain (or snow, fog, overcast, cloudy, fair, clear, drizzle) starts in it
+const wqs = new URLSearchParams(location.search).get('weather');
+const weather = new Weather(STATES[wqs] ? wqs : 'fair');
 let locked = false, started = false, hours = 16.7, travelAbs = 0, speed = 31, speedHold = null, zoom = 0.13, holdK = 0;
 const view = { x: 0, y: 0 };              // small hand sway from the mouse while holding
 // the handheld's state
@@ -352,7 +356,7 @@ async function boot() {
   status('warming the compartment'); await nextFrame();
   // compile everything once before the doors open
   P.yaw = -0.65; placeCamera(0, { x: 0, y: 0, z: 0 }, 0);
-  world.update(0.016, 0, { speed, hours, anchor: tmpV.set(0, 1, 0) });
+  world.update(0.016, 0, { speed, hours, wx: weather, anchor: tmpV.set(0, 1, 0) });
   refreshEnv(1, new THREE.Color(0.6, 0.7, 0.9), 0);
   renderer.compile(scene, cam);
   frame(performance.now());
@@ -393,7 +397,9 @@ function frame(ms) {
   // the train: steady, with a slow breathing in speed
   speed = speedHold !== null ? speedHold : 31 + Math.sin(t * 0.021) * 2.5;
   travelAbs += speed * dt;
-  hours = (hours + dt / 180 * (keys.has('KeyT') && G.at === 'table' ? 40 : 1)) % 24;
+  const dh = dt / 180 * (keys.has('KeyT') && G.at === 'table' ? 40 : 1);
+  hours = (hours + dh) % 24;
+  weather.update(dh, hours);
   if (started) move(dt);
   // the carriage's movement: a slow roll, a lateral sway, and a knock at each rail joint under the near bogie
   let j = 0;
@@ -401,7 +407,12 @@ function frame(ms) {
   shake.x = Math.sin(t * 0.83) * 0.004 + Math.sin(t * 2.1) * 0.0015; shake.z = Math.sin(t * 0.61 + 1) * 0.003;
   const jolt = { y: -j * 0.0025, p: j * 0.0012 };
   placeCamera(dt, jolt, shake.x * 0.6);
-  const ws = world.update(dt, t, { speed, hours, anchor: tmpV.set(0.3, 1.0, 0) });
+  const ws = world.update(dt, t, { speed, hours, wx: weather, anchor: tmpV.set(0.3, 1.0, 0) });
+  // the window glass: wet in rain, frosted in snow
+  WX_U.gRain.value = weather.glass * (1 - ws.inTunnel * 0.5); WX_U.gFrost.value = weather.frost; WX_U.gSnow.value = weather.v.snow;
+  WX_U.gTime.value = t; WX_U.gRun.value += dt * speed / 31; WX_U.gSpeed.value = speed;
+  WX_U.hiCol.value.copy(world.fog.color).multiplyScalar(2.2 * (1 - ws.inTunnel)).addScalar((room.lights.ceiling ? 0.25 : 0) + (room.lights.lamp ? 0.1 : 0));
+  for (const d of room.winDrops) d.visible = weather.glass > 0.01 || weather.frost > 0.01 || weather.v.snow > 0.05;
   room.update(dt, t, j, shake);
   // the handheld and cartridges move towards wherever they belong now
   if (gb) {
@@ -454,7 +465,7 @@ function frame(ms) {
   if (snd) {
     cam.getWorldDirection(fwd); up.set(0, 1, 0).applyQuaternion(cam.quaternion);
     gb.getWorldPosition(gbPos);
-    snd.update(dt, { speed, travelAbs, tunnel: ws.inTunnel, cam: cam.position, fwd, up, gbPos, showerPos: room.shower.head, shower: room.shower.on });
+    snd.update(dt, { speed, travelAbs, tunnel: ws.inTunnel, rain: weather.v.rain, snow: weather.v.snow, glass: weather.glass, cam: cam.position, fwd, up, gbPos, showerPos: room.shower.head, shower: room.shower.on });
   }
   // under the shower?
   const sh = room.shower, wet = sh.on && Math.hypot(P.x - sh.head.x, P.z - sh.head.z) < 0.45 && P.mode === 'walk' ? 1 : 0;
@@ -469,4 +480,4 @@ function frame(ms) {
 }
 boot().catch((e) => { $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
 // a handle for testing from the console
-window.CARRIAGE = { skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; } };
+window.CARRIAGE = { skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; } };

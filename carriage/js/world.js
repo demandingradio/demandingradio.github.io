@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.js';
 import * as T from './tex.js';
 import { SKY_U, hazy, makeSkyDome, skyState } from './sky.js';
+import { makeNoise, makePrecip } from './weather.js';
 
 export const PERIOD = 8192;
 const K = (n) => (n * 2 * Math.PI) / PERIOD;
@@ -52,7 +53,7 @@ function scrolled(mat, opts) {
 
 // ground photos (Poly Haven, CC0), loaded before the world is built
 export async function loadGround(base = 'tex/') {
-  const names = ['grass', 'meadow', 'soil', 'stubble', 'ballast', 'verge', 'rock', 'turf', 'litter', 'aerial'];
+  const names = ['grass', 'meadow', 'soil', 'stubble', 'ballast', 'verge', 'turf', 'litter', 'aerial'];
   const means = await (await fetch(base + 'means.json')).json();
   const L = new THREE.TextureLoader(), tex = {};
   await Promise.all(names.map((n) => new Promise((ok, bad) => L.load(base + n + '.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; tex[n] = t; ok(); }, undefined, bad))));
@@ -99,11 +100,11 @@ export function buildWorld(scene, assets) {
       vec3 objectNormal = normalize(vec3(-(terrainH(position.x + e, zw) - hc) / e, 1.0, -(terrainH(position.x, zw + e) - hc) / e));`,
     vertex: `vec3 transformed = vec3(position.x, hc, position.z); vW = vec3(position.x, hc, zw);`,
     uniforms: {
-      blurLen, tGrass: { value: GR.tex.grass }, tMeadow: { value: GR.tex.meadow }, tSoil: { value: GR.tex.soil }, tStubble: { value: GR.tex.stubble }, tVerge: { value: GR.tex.verge }, tRock: { value: GR.tex.rock }, tTurf: { value: GR.tex.turf }, tLitter: { value: GR.tex.litter }, tAerial: { value: GR.tex.aerial },
-      mGrass: { value: mv('grass') }, mMeadow: { value: mv('meadow') }, mSoil: { value: mv('soil') }, mStubble: { value: mv('stubble') }, mVerge: { value: mv('verge') }, mRock: { value: mv('rock') }, mTurf: { value: mv('turf') }, mLitter: { value: mv('litter') }, mAerial: { value: mv('aerial') },
+      blurLen, tGrass: { value: GR.tex.grass }, tMeadow: { value: GR.tex.meadow }, tSoil: { value: GR.tex.soil }, tStubble: { value: GR.tex.stubble }, tVerge: { value: GR.tex.verge }, tTurf: { value: GR.tex.turf }, tLitter: { value: GR.tex.litter }, tAerial: { value: GR.tex.aerial },
+      mGrass: { value: mv('grass') }, mMeadow: { value: mv('meadow') }, mSoil: { value: mv('soil') }, mStubble: { value: mv('stubble') }, mVerge: { value: mv('verge') }, mTurf: { value: mv('turf') }, mLitter: { value: mv('litter') }, mAerial: { value: mv('aerial') },
     },
     fhead: `varying vec3 vW; uniform float travel; uniform float blurLen;
-      uniform sampler2D tGrass, tMeadow, tSoil, tStubble, tVerge, tRock, tTurf, tLitter, tAerial; uniform vec3 mGrass, mMeadow, mSoil, mStubble, mVerge, mRock, mTurf, mLitter, mAerial;
+      uniform sampler2D tGrass, tMeadow, tSoil, tStubble, tVerge, tTurf, tLitter, tAerial; uniform vec3 mGrass, mMeadow, mSoil, mStubble, mVerge, mTurf, mLitter, mAerial;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -213,12 +214,22 @@ export function buildWorld(scene, assets) {
         fc = mix(vec3(0.085, 0.07, 0.05) * hexPh(tVerge, mVerge, p, 1.6), fc, smoothstep(7.0, 16.0, vW.x));
         // higher up: rock, then snow
         float alt = vW.y;
-        fc = mix(fc, vec3(0.16, 0.15, 0.13) * ph2(tRock, mRock, p, 18.0) * (0.75 + 0.5 * vn(p * 0.004)), smoothstep(90.0, 240.0, alt + vn(p * 0.01) * 50.0));
+        fc = mix(fc, vec3(0.16, 0.15, 0.13) * ph2(tAerial, mAerial, p, 18.0) * (0.75 + 0.5 * vn(p * 0.004)), smoothstep(90.0, 240.0, alt + vn(p * 0.01) * 50.0));
         fc = mix(fc, vec3(0.8, 0.82, 0.86), smoothstep(330.0, 420.0, alt + vn(p * 0.01) * 60.0));
+        // lying snow: it settles patchily first (tufts and furrows show through), then covers everything;
+        // less of it under the hedges
+        if (snowK > 0.0) {
+          float sp = dot(textureLod(tAerial, p / 23.0 + 0.3, 2.5).rgb / mAerial, vec3(0.33)) * 0.4 + fbm(p * 0.07 + 5.0) * 0.6;
+          sp -= (1.0 - smoothstep(1.5, 5.0, edge)) * 0.3;
+          if (r >= 0.79 && r < 0.95) sp += rowsF((vW.x + vW.z * 0.15) * 3.1, 0.465) * 0.12;
+          float th = 1.0 - snowK * 1.2;
+          float grain = 0.9 + 0.1 * vn(p * 4.0) + 0.06 * fbm(p * 0.25 + 9.0);   // wind-smoothed, a little drifted
+          fc = mix(fc, vec3(0.80, 0.82, 0.86) * grain, smoothstep(th - 0.1, th + 0.1, sp));
+        }
         diffuseColor.rgb = fc;
       }`,
   });
-  terrainMat.userData.matte = 0.08;
+  terrainMat.userData.matte = 0.08; Object.assign(terrainMat.userData, { noSnow: true, ground: 'field', wets: 0.35 });
   const terrain = new THREE.Mesh(tg, terrainMat); terrain.frustumCulled = false; terrain.receiveShadow = false; world.add(terrain);
 
   // ---- instanced scenery: trees, houses, telegraph poles, wires ----
@@ -270,7 +281,7 @@ export function buildWorld(scene, assets) {
     const a = new Float32Array(list.length * 4); list.forEach((t, i) => a.set([t[0], t[1], t[2] * mul * e.frameM, t[3]], i * 4));
     ig.setAttribute('inst', new THREE.InstancedBufferAttribute(a, 4)); ig.instanceCount = list.length;
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
-    mat.alphaToCoverage = true; mat.userData.matte = 0.25;
+    mat.alphaToCoverage = true; Object.assign(mat.userData, { matte: 0.25, snowLo: 0.3, snowHi: 0.85, snowMax: 0.8, wets: 0.2 });
     const tCol = { value: e.col }, tNor = { value: e.nor };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { travel, span: { value: L }, sway, impBlur, tCol, tNor, bV: { value: e.baseV } });
@@ -435,7 +446,7 @@ export function buildWorld(scene, assets) {
   // crushed stone (photo), with the sleepers across it, smeared along the track by speed
   const bMap = GR.tex.ballast.clone(); bMap.needsUpdate = true; bMap.wrapS = bMap.wrapT = THREE.RepeatWrapping;
   const bLen = 600; bMap.repeat.set(3.4 / 1.6, bLen / 1.6);
-  const ballastMat = new THREE.MeshStandardMaterial({ map: bMap, roughness: 0.95, color: 0x9a948c }); ballastMat.userData.matte = 0.3;
+  const ballastMat = new THREE.MeshStandardMaterial({ map: bMap, roughness: 0.95, color: 0x9a948c }); ballastMat.userData.matte = 0.3; Object.assign(ballastMat.userData, { ground: 'ballast', wets: 0.35, snowMax: 0.85 });
   const bBlur = { value: 0 }, bSlide = { value: 0 };
   ballastMat.onBeforeCompile = (sh) => {
     sh.uniforms.bBlur = bBlur; sh.uniforms.bSlide = bSlide;
@@ -453,19 +464,19 @@ export function buildWorld(scene, assets) {
   const ballast = new THREE.Mesh(new THREE.PlaneGeometry(3.4, bLen), ballastMat);
   ballast.rotation.x = -Math.PI / 2; ballast.position.set(4.6, -1.42, 0); world.add(ballast);
   for (const rx of [4.6 - 0.72, 4.6 + 0.72]) {
-    const r = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.15, bLen), new THREE.MeshStandardMaterial({ color: 0x6a6460, metalness: 0.9, roughness: 0.35 }));
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.15, bLen), (() => { const m = new THREE.MeshStandardMaterial({ color: 0x6a6460, metalness: 0.9, roughness: 0.35 }); m.userData.noSnow = true; return m; })());
     r.position.set(rx, -1.34, 0); world.add(r);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.005, bLen), new THREE.MeshStandardMaterial({ color: 0xcfd0d2, metalness: 1, roughness: 0.15 }));
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.005, bLen), (() => { const m = new THREE.MeshStandardMaterial({ color: 0xcfd0d2, metalness: 1, roughness: 0.15 }); m.userData.noSnow = true; return m; })());
     top.position.set(rx, -1.262, 0); world.add(top);
   }
   // our own carriage's outer side and the bogie skirt, seen when you lean to the glass
   const skin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.2, 60), new THREE.MeshStandardMaterial({ color: 0x1d2a3a, metalness: 0.6, roughness: 0.35 }));
-  skin.position.set(1.5, -0.25, 0); world.add(skin);
+  skin.position.set(1.5, -0.25, 0); world.add(skin); skin.material.userData.noSnow = true;
 
   // ---- tunnels: now and then the line runs into one ----
   const tunnelLen = 380, TC = new THREE.Vector2(0.6, 0.6), TR = 4.6, HC = -9, HR = 24;
   const tunnelGeo = new THREE.CylinderGeometry(TR, TR, tunnelLen, 32, 20, true); tunnelGeo.rotateX(Math.PI / 2);
-  const rock = new THREE.MeshStandardMaterial({ color: 0x2c2925, roughness: 1, side: THREE.BackSide });
+  const rock = new THREE.MeshStandardMaterial({ color: 0x2c2925, roughness: 1, side: THREE.BackSide }); rock.userData.noSnow = true;
   const tunnel = new THREE.Group(); tunnel.position.z = 99999; world.add(tunnel);
   const tube = new THREE.Mesh(tunnelGeo, rock); tube.position.set(TC.x, TC.y, tunnelLen / 2); tube.frustumCulled = false; tunnel.add(tube);
   const hillGeo = new THREE.CylinderGeometry(HR, HR, tunnelLen, 40, 1, true); hillGeo.rotateX(Math.PI / 2);
@@ -482,6 +493,10 @@ export function buildWorld(scene, assets) {
   // the schedule: a tunnel every so often, at fixed places along the period
   const TUNNELS = [1400, 4700, 7300];
 
+  // ---- weather: the shared noise (cloud shadows, puddles) and the rain or snow going past ----
+  const NOISE = makeNoise(); SKY_U.tNoise.value = NOISE.tex; SKY_U.cloudTex.value = SKY.clouds;
+  const precip = makePrecip(); world.add(precip.mesh);
+
   // ---- lights outside ----
   const sun = new THREE.DirectionalLight(0xffffff, 3);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -492,7 +507,7 @@ export function buildWorld(scene, assets) {
   // a token fog: the outdoor materials replace it with the photo haze, indoors it is negligible
   const fog = new THREE.FogExp2(0x9ab0c8, 0.00002); scene.fog = fog;
 
-  const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3(), col = new THREE.Color(), tmp = new THREE.Color(), SS = {};
+  const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3(), col = new THREE.Color(), tmp = new THREE.Color(), tmpCol = new THREE.Color(), SS = {};
   const state = { travel: 0, inTunnel: 0, tunnelNear: 0, sunDir, elevation: 0 };
   function update(dt, t, opts) {
     state.travel = (state.travel + opts.speed * dt) % PERIOD;
@@ -505,7 +520,8 @@ export function buildWorld(scene, assets) {
     SKY_U.skyA.value = SKY.tex[SS.A]; SKY_U.skyB.value = SKY.tex[SS.B]; SKY_U.skyMix.value = SS.w;
     SKY_U.skyMul.value.set(SS.mulA, SS.mulB);
     // the sun's bearing: the hour sets it, and the line's slow curves swing it round the carriage
-    const az = (hrs / 24) * Math.PI * 2 + Math.sin(state.travel * K(2) * 1) * 0.9 + Math.sin(t * 0.004) * 0.4 + 2.1;
+    const heading = Math.sin(state.travel * K(2) * 1) * 0.9 + Math.sin(t * 0.004) * 0.4;
+    const az = (hrs / 24) * Math.PI * 2 + heading + 2.1;
     const elev = SS.elev;
     sunDir.set(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev));
     state.elevation = sunDir.y;
@@ -514,12 +530,40 @@ export function buildWorld(scene, assets) {
     SKY_U.skyRot.value.set(rotFor(SS.A), rotFor(SS.B));
     const me = SKY.info.night.moon.elev, maz = az + Math.PI;
     moonDir.set(Math.cos(maz) * Math.cos(me), Math.sin(me), Math.sin(maz) * Math.cos(me));
+    const vis = THREE.MathUtils.smoothstep(sunDir.y, -0.01, 0.02), sunY = Math.max(0, sunDir.y);
+
+    // ---- the weather over it all ----
+    const wx = opts.wx, v = wx.v, ss = THREE.MathUtils.smoothstep;
+    SKY_U.cover.value = v.cover; SKY_U.ovc.value = v.ovc; SKY_U.ovcThick.value = v.thick;
+    SKY_U.cloudRot.value = heading + wx.drift;
+    // how much sun gets through: a thickening overcast takes it first, fog too
+    const sunT = Math.pow(1 - v.ovc, 1.6) * (1 - 0.8 * v.fog);
+    // light on level ground under the clear sky, and what an overcast lets through of it (greyed)
+    const Eh = [0, 1, 2].map((j) => SS.sun[j] * sunY * vis + SS.sky[j]), EhL = SS.lum(Eh);
+    const ovT = THREE.MathUtils.lerp(0.34, 0.15, v.thick);
+    const Eov = Eh.map((x) => (x + (EhL - x) * 0.55) * ovT + 0.00025);
+    Eov[0] *= 1 - 0.04 * v.rain; Eov[2] *= 1 + 0.05 * v.rain;
+    SKY_U.cloudSun.value.setRGB(SS.sun[0] * vis, SS.sun[1] * vis, SS.sun[2] * vis);
+    SKY_U.cloudAmb.value.setRGB(SS.sky[0], SS.sky[1], SS.sky[2]).multiplyScalar(1 / Math.PI);
+    SKY_U.ovcCol.value.setRGB(Eov[0], Eov[1], Eov[2]).multiplyScalar(1.05 / Math.PI);
+    // the sky's light on things: the clear sky's, the overcast's, and in fog the sun's, scattered
+    const skyIrr = [0, 1, 2].map((j) => SS.sky[j] * (1 - v.ovc) + Eov[j] * v.ovc + SS.sun[j] * sunY * vis * (1 - v.ovc) * v.fog * 0.45);
+    // cloud shadows running over the fields; the same pattern read here, where the train is
+    const csAmt = 0.82 * ss(v.cover, 0.12, 0.5) * Math.pow(1 - v.ovc, 2) * (1 - v.fog) * vis;
+    const csTh = NOISE.cut(v.cover * 0.45);
+    SKY_U.csAmt.value = csAmt; SKY_U.csTh.value = csTh; SKY_U.csShift.value.copy(wx.cs); SKY_U.wTravel.value = state.travel;
+    const pz = state.travel;
+    const nHere = NOISE.sample(wx.cs.x, pz / 1638.4 + wx.cs.y) * 0.68 + NOISE.sample(wx.cs.x * 2.3 + 0.37, pz / 630.15 + wx.cs.y * 2.3 + 0.37) * 0.32;
+    const csHere = 1 - csAmt * ss(nHere, csTh, csTh + 0.09);
+    SKY_U.csHere.value = csHere; state.cloudShade = csHere;
+    SKY_U.wetK.value = wx.wet; SKY_U.snowK.value = wx.snowCover;
+
     // direct light: the sun's measured irradiance, or moonlight at night
-    const sunL = SS.lum(SS.sun), vis = THREE.MathUtils.smoothstep(sunDir.y, -0.01, 0.02);
-    const moonI = 0.05 * SS.moon;
+    const sunL = SS.lum(SS.sun);
+    const moonI = 0.05 * SS.moon * sunT;
     let sunI;
-    if (sunL * vis > moonI) {
-      sunI = sunL * vis; sun.color.setRGB(SS.sun[0] / sunL, SS.sun[1] / sunL, SS.sun[2] / sunL);
+    if (sunL * vis * sunT > moonI) {
+      sunI = sunL * vis * sunT; sun.color.setRGB(SS.sun[0] / sunL, SS.sun[1] / sunL, SS.sun[2] / sunL);
       sun.position.copy(opts.anchor).addScaledVector(sunDir, 12);
     } else {
       sunI = moonI; sun.color.setRGB(0.62, 0.72, 1.0);
@@ -527,20 +571,30 @@ export function buildWorld(scene, assets) {
     }
     sun.target.position.copy(opts.anchor);
     SKY_U.sunDirW.value.copy(sunDir);
-    SKY_U.sunColW.value.setRGB(SS.sun[0], SS.sun[1], SS.sun[2]).multiplyScalar(vis);
+    SKY_U.sunColW.value.setRGB(SS.sun[0], SS.sun[1], SS.sun[2]).multiplyScalar(vis * sunT);
     sky.material.uniforms.sunVis.value = vis;
-    // the sky's light from above, and what the fields throw back up from below
-    const skyL = Math.max(1e-5, SS.lum(SS.sky));
-    hemi.color.setRGB(SS.sky[0] / skyL, SS.sky[1] / skyL, SS.sky[2] / skyL);
-    const up = Math.max(0, sunDir.y) * sunI * vis + skyL;
+    // the sky's light from above, and what the fields (or the snow) throw back up from below
+    const skyL = Math.max(1e-5, SS.lum(skyIrr));
+    hemi.color.setRGB(skyIrr[0] / skyL, skyIrr[1] / skyL, skyIrr[2] / skyL);
+    const sunHere = sunY * sunI * (0.5 + 0.5 * csHere);
+    const up = sunHere + skyL;
     state.lightL = up;   // how much light falls on the fields (main.js sets the exposure from it)
-    hemi.groundColor.setRGB(0.11, 0.1, 0.06).multiplyScalar(up / skyL);
+    hemi.groundColor.setRGB(0.11, 0.1, 0.06).lerp(tmpCol.setRGB(0.55, 0.56, 0.6), wx.snowCover * 0.8).multiplyScalar(up / skyL);
     hemi.intensity = skyL;
-    shadeK.value = THREE.MathUtils.lerp(1, skyL / (skyL + Math.max(0, sunDir.y) * sunI * vis + 1e-4) * 0.75 + 0.25, THREE.MathUtils.smoothstep(sunDir.y, 0.02, 0.08));
+    shadeK.value = THREE.MathUtils.lerp(1, skyL / (skyL + sunY * sunI * csHere + 1e-4) * 0.75 + 0.25, ss(sunDir.y, 0.02, 0.08));
     // the fog colour stands for "the sky by the horizon" (used by the room's reflections)
-    const hz = (k) => { const b = SKY.info[k].horizon; const c = [0, 0, 0]; for (const x of b) for (let j = 0; j < 3; j++) c[j] += x[j] / b.length; return c.map((v) => v * SKY.info[k].K); };
+    const hz = (k) => { const b = SKY.info[k].horizon; const c = [0, 0, 0]; for (const x of b) for (let j = 0; j < 3; j++) c[j] += x[j] / b.length; return c.map((x) => x * SKY.info[k].K); };
     const ha = hz(SS.A), hb = hz(SS.B);
-    fog.color.setRGB(...ha.map((v, j) => THREE.MathUtils.lerp(v, hb[j], SS.w)));
+    fog.color.setRGB(...ha.map((x, j) => THREE.MathUtils.lerp(THREE.MathUtils.lerp(x, hb[j], SS.w), Eov[j] / Math.PI * 0.85, v.ovc)));
+    // haze thickens under cloud, in rain and snow, and closes right in in fog; mist lies in the fields
+    SKY_U.hazeDens.value = 0.00016 * (1 + 3 * v.ovc) + v.fog * 0.0045 + v.rain * 0.0011 + v.snow * 0.0018;
+    SKY_U.fogK.value = v.fog;
+    SKY_U.mistD.value = wx.mist * 0.026;
+    const lit = [0, 1, 2].map((j) => (skyIrr[j] + SS.sun[j] * sunY * vis * sunT) / Math.PI * 0.85);
+    SKY_U.mistCol.value.setRGB(...lit).multiplyScalar(1.15);
+    // rain shows the bright sky in each drop; a flake is lit like snow on the ground
+    precip.update(dt, t, wx, opts.speed, v.snow > v.rain ? tmpCol.setRGB(...lit) : tmpCol.copy(fog.color).multiplyScalar(1.4));
+    state.wx = wx;
     const dayK = THREE.MathUtils.smoothstep(sunDir.y, -0.04, 0.25);
     // tunnels
     let near = 1e9, inside = 0;
@@ -560,9 +614,10 @@ export function buildWorld(scene, assets) {
         lampGlow[j].position.set(TC.x + TR - 0.6, TC.y + 1.5, z); lampGlow[j].intensity = ok ? 40 * Math.max(0, 1 - Math.abs(z) / 12) : 0; }
     } else for (const l of lampGlow) l.intensity = 0;
     // in a tunnel the daylight is cut off almost entirely
-    sun.intensity = sunI * (1 - inside);
+    sun.intensity = sunI * csHere * (1 - inside);
     SKY_U.hazeDark.value = inside;
     shadeK.value = THREE.MathUtils.lerp(shadeK.value, 1, inside);
+    precip.mesh.visible = precip.mesh.visible && inside < 0.5;
     hemi.intensity *= 1 - inside * 0.97;
     sky.visible = inside < 0.999;
     terrain.visible = inside < 0.999;
