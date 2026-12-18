@@ -6,7 +6,7 @@
   const cv = $('cv'), g = cv.getContext('2d');
 
   // ---- the core ----
-  const bin = await (await fetch('still.wasm?v=1')).arrayBuffer();
+  const bin = await (await fetch('still.wasm?v=2')).arrayBuffer();
   const W = (await WebAssembly.instantiate(bin)).instance.exports;
   const NF = W.init(60), HZ = W.hz_per();
   W.seed((Math.random() * 2147483647) | 0);
@@ -34,7 +34,6 @@
   let aim = Math.min(HI, Math.max(LO, save.aim || 330));
   let bowing = false, bow = { x: 1, y: 0 }, fingers = [], dirty = true;
   let mouse = { x: -1e4, y: -1e4, down: false, on: null, moved: 0 };
-  let hint = null;          // { id, level }
   let lastFig = -1, lastFigT = 0, lastNew = false;
   Sound.muted = !!save.mute;
 
@@ -122,7 +121,7 @@
     else for (let i = 0; i < 16384; i++) out[i] = F32[a + i];
     return out;
   }
-  function engrave(c, fg, blank) {
+  function engrave(c, fg, blank, faint) {
     const S = c.width, e = c.getContext('2d');
     e.fillStyle = '#efe6d2'; e.fillRect(0, 0, S, S);
     const pad = S * 0.08, s = (S - 2 * pad) / 127;
@@ -130,7 +129,7 @@
     e.strokeRect(pad, pad, S - 2 * pad, S - 2 * pad);
     if (blank) return;
     const f = fieldOf(fg);
-    e.strokeStyle = '#3a2a18'; e.lineWidth = Math.max(1.1, S / 90); e.lineCap = 'round';
+    e.strokeStyle = faint ? 'rgba(58,42,24,0.32)' : '#3a2a18'; e.lineWidth = Math.max(1.1, S / 90); e.lineCap = 'round';
     e.beginPath();
     const at = (i, j) => f[j * 128 + i];
     const cross = (x1, y1, v1, x2, y2, v2) => { const t = v1 / (v1 - v2); return [pad + (x1 + (x2 - x1) * t) * s, pad + (y1 + (y2 - y1) * t) * s]; };
@@ -155,16 +154,35 @@
     return c;
   }
 
-  // ---- the book ----
+  // ---- the book: every figure the plate can make; one of them is the one you're making ----
   const cards = $('cards'), tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip);
+  let target = -1, marks = null, showMarks = false;
+  const hintCache = {};
+  function marksFor(id) {
+    if (!hintCache[id]) { W.hint(id); hintCache[id] = { b: [W.hint_bx(), W.hint_by()], f: W.hint_finger() ? [W.hint_fx(), W.hint_fy()] : null }; }
+    return hintCache[id];
+  }
+  function setTarget(id) {
+    target = id; W.set_target(id); dirty = true; showMarks = false; marks = id >= 0 ? marksFor(id) : null;
+    save.target = id; store();
+    for (const fg of FIGS) fg.el && fg.el.classList.toggle('making', fg.id === id);
+    const fg = byId[id];
+    if (fg) { engrave($('tEng'), fg, false); $('tName').innerHTML = 'Fig. ' + fg.n + (save.found[id] ? ' <i>(already made)</i>' : ''); $('making').style.display = ''; }
+    else $('making').style.display = 'none';
+    $('where').textContent = 'show me where';
+  }
+  function nextTarget() {
+    const i = FIGS.findIndex((f) => f.id === target);
+    for (let k = 1; k <= FIGS.length; k++) { const f = FIGS[(i + k) % FIGS.length]; if (!save.found[f.id]) return f.id; }
+    return -1;
+  }
   function buildBook() {
     cards.innerHTML = '';
     for (const fg of FIGS) {
       const d = document.createElement('div'); d.className = 'card'; fg.el = d;
       const c = document.createElement('canvas'); c.width = c.height = 108; d.appendChild(c); fg.cv = c;
-      const n = document.createElement('div'); n.className = 'n'; d.appendChild(n); fg.nEl = n;
       d.addEventListener('mouseenter', () => showTip(fg));
-      d.addEventListener('mouseleave', () => { if (!tipLocked) tip.style.display = 'none'; });
+      d.addEventListener('mouseleave', () => (tip.style.display = 'none'));
       d.addEventListener('click', () => clickCard(fg));
       cards.appendChild(d);
       paintCard(fg);
@@ -173,12 +191,10 @@
   }
   function paintCard(fg) {
     const got = !!save.found[fg.id];
-    engrave(fg.cv, fg, !got);
+    engrave(fg.cv, fg, false, !got);
     fg.el.classList.toggle('got', got);
-    fg.nEl.textContent = got ? '' : fg.n;
   }
-  function count() { $('count').textContent = Object.keys(save.found).length + ' of ' + FIGS.length; }
-  let tipLocked = false;
+  function count() { $('count').textContent = Object.keys(save.found).length + ' of ' + FIGS.length + ' made'; }
   function note(hz) {
     const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
     const m = 69 + 12 * Math.log2(hz / 440), r = Math.round(m), c = Math.round((m - r) * 100);
@@ -187,38 +203,33 @@
   function showTip(fg) {
     const r = fg.el.getBoundingClientRect();
     const got = save.found[fg.id];
-    let h;
-    if (got) h = `<b>Fig. ${fg.n}</b> · ${Math.round(fg.hz)} Hz · ${note(fg.hz)}<br><i>${fg.diag ? 'the diagonal blend of a twin voice' : (W.fam_twin(fg.fam) >= 0 ? 'one of a pair of twin voices' : 'a voice of its own')}</i><br>click to look closer`;
-    else if (hint && hint.id === fg.id) h = hintText(fg);
-    else h = `<b>Fig. ${fg.n}</b>, not yet found.<br>Click for a hint.`;
+    const h = got
+      ? `<b>Fig. ${fg.n}</b>, made · ${Math.round(fg.hz)} Hz · ${note(fg.hz)}<br>click to see your sand`
+      : `<b>Fig. ${fg.n}</b>, not made yet<br>${fg.id === target ? 'this is the one you\'re making' : 'click to make this one next'}`;
     tip.innerHTML = h; tip.style.display = 'block';
     tip.style.left = (r.right + 12) + 'px'; tip.style.top = (r.top - 4) + 'px';
   }
-  function hintText(fg) {
-    if (hint.level === 1) return `<b>Fig. ${fg.n}</b>: aim the pitch near <b>${Math.round(fg.hz / 10) * 10} Hz</b> (marked on the dial).<br>Click again to see where to bow.`;
-    const s = W.hint_finger() ? 'Bow at the glowing mark, and rest a fingertip on the dashed ring: it quiets a rival voice.' : 'Bow at the glowing mark on the edge.';
-    return `<b>Fig. ${fg.n}</b>, near ${Math.round(fg.hz / 10) * 10} Hz.<br>${s}<br>Click again to hide the hint.`;
-  }
   function clickCard(fg) {
-    if (save.found[fg.id]) { showFound(fg, false); return; }
-    for (const o of FIGS) o.el.classList.remove('hinting');
-    if (!hint || hint.id !== fg.id) hint = { id: fg.id, level: 1 };
-    else if (hint.level === 1) { hint.level = 2; W.hint(fg.id); hint.b = [W.hint_bx(), W.hint_by()]; hint.f = W.hint_finger() ? [W.hint_fx(), W.hint_fy()] : null; }
-    else hint = null;
-    if (hint) fg.el.classList.add('hinting');
+    if (save.found[fg.id]) showFound(fg, false);
+    else setTarget(fg.id);
     showTip(fg);
   }
+  $('where').addEventListener('click', () => {
+    showMarks = !showMarks;
+    $('where').textContent = showMarks ? 'hide the marks' : 'show me where';
+  });
 
-  // ---- found ----
+  // ---- made ----
   let foundTimer = 0;
-  function showFound(fg, fresh) {
+  function showFound(fg, fresh, wasTarget) {
     engrave($('fEng'), fg, false);
     const sc = $('fSand').getContext('2d'); sc.clearRect(0, 0, 240, 240);
     const src = save.found[fg.id] && save.found[fg.id].sand;
     if (src) { const im = new Image(); im.onload = () => sc.drawImage(im, 0, 0, 240, 240); im.src = src; }
-    $('fText').innerHTML = `${fresh ? 'Found: ' : ''}Fig. ${fg.n} · ${Math.round(fg.hz)} Hz · ${note(fg.hz)}<span class="sub">left, the still lines engraved; right, your sand</span>`;
+    const head = fresh ? (wasTarget ? 'Made: ' : 'Made, though not the one you were after: ') : '';
+    $('fText').innerHTML = `${head}Fig. ${fg.n} · ${Math.round(fg.hz)} Hz · ${note(fg.hz)}<span class="sub">left, the figure in the book; right, your sand</span>`;
     $('found').classList.add('on');
-    clearTimeout(foundTimer); foundTimer = setTimeout(() => $('found').classList.remove('on'), fresh ? 4200 : 6000);
+    clearTimeout(foundTimer); foundTimer = setTimeout(() => $('found').classList.remove('on'), fresh ? 4500 : 6000);
   }
   $('found').addEventListener('click', () => $('found').classList.remove('on'));
 
@@ -227,10 +238,11 @@
     if (save.found[id]) { if (lastFig !== id || !lastNew) { lastFig = id; lastNew = false; lastFigT = performance.now(); } return; }
     save.found[id] = { sand: sandShot(240).toDataURL('image/jpeg', 0.72), t: Date.now() };
     store(); paintCard(fg); count();
-    if (hint && hint.id === id) { hint = null; fg.el.classList.remove('hinting'); }
     Sound.found(fg.hz);
-    showFound(fg, true);
+    const wasTarget = id === target;
+    showFound(fg, true, wasTarget);
     lastFig = id; lastNew = true; lastFigT = performance.now();
+    if (wasTarget) setTimeout(() => { if (target === id) setTarget(nextTarget()); }, 2600);
   }
 
   // ---- input ----
@@ -250,6 +262,7 @@
   function setAim(hz) { aim = Math.max(LO, Math.min(HI, hz)); dirty = true; save.aim = aim; }
 
   cv.addEventListener('mousedown', (e) => {
+    if (performance.now() < quietUntil) return;
     Sound.start();
     mouse.down = true; mouse.moved = 0;
     const w = where(e.clientX, e.clientY); mouse.on = w.kind;
@@ -309,7 +322,8 @@
   const muteLabel = () => ($('mute').textContent = Sound.muted ? 'sound off' : 'sound on');
   $('mute').addEventListener('click', () => { Sound.start(); Sound.setMuted(!Sound.muted); save.mute = Sound.muted; store(); muteLabel(); });
   muteLabel();
-  $('begin').addEventListener('click', () => { Sound.start(); $('intro').classList.add('gone'); });
+  let quietUntil = 0;
+  $('begin').addEventListener('click', () => { Sound.start(); $('intro').classList.add('gone'); quietUntil = performance.now() + 900; });
   $('anyway').addEventListener('click', () => $('small').classList.add('dismissed'));
   if (Object.keys(save.found).length) $('intro').classList.add('gone');
 
@@ -394,8 +408,8 @@
       g.fillStyle = 'rgba(240,225,190,0.8)'; g.beginPath(); g.arc(x + (fg.diag ? 5 : -1), yAtHz(fg.hz), 2.2, 0, 7); g.fill();
     }
     // a hint's pitch
-    if (hint) {
-      const fg = byId[hint.id], y = yAtHz(fg.hz), p = 0.5 + 0.5 * Math.sin(now / 300);
+    if (marks && showMarks) {
+      const fg = byId[target], y = yAtHz(fg.hz), p = 0.5 + 0.5 * Math.sin(now / 300);
       g.strokeStyle = `rgba(255,215,150,${0.4 + 0.4 * p})`; g.lineWidth = 2; g.setLineDash([4, 4]);
       g.beginPath(); g.moveTo(x - 30, y); g.lineTo(x + 34, y); g.stroke(); g.setLineDash([]);
     }
@@ -421,18 +435,30 @@
 
   // ---- what the plate is telling you ----
   function whisper(now) {
-    const st = W.status();
-    let t = '';
-    if (st === 1) t = W.progress() > 0.05 ? 'a figure is forming…' : 'the plate is singing';
-    if (st === 2) t = 'twin voices, unevenly mixed: bow nearer a corner, or nearer the middle of a side';
-    if (st === 3) t = 'two voices at once: move the bow, or rest a fingertip where the one you don\'t want moves';
-    if (st === 4) t = 'the bow only scratches: no voice of the plate is near this pitch';
-    if (lastFig >= 0 && st === 1 && W.figure() === lastFig) t = 'Fig. ' + byId[lastFig].n + (lastNew ? ', drawn in sand' : ', already in the book');
+    const gd = W.guide(), m = !!(marks && marks.f);
+    const T = {
+      1: W.progress() > 0.05 ? 'a figure is forming…' : 'the plate is singing',
+      2: 'twin voices, unevenly mixed: bow nearer a corner, or nearer the middle of a side',
+      3: 'two voices at once: move the bow, or rest a fingertip where one of them moves',
+      4: 'the bow only scratches here',
+      10: 'the plate is singing a different figure: aim the pitch higher (scroll up)',
+      11: 'the plate is singing a different figure: aim the pitch lower (scroll down)',
+      20: 'the bow only scratches: no voice here. Aim the pitch higher (scroll up)',
+      21: 'the bow only scratches: no voice here. Aim the pitch lower (scroll down)',
+      12: 'that\'s the right note. For this figure, bow nearer a corner',
+      13: 'that\'s the right note. For this figure, bow nearer the middle of a side',
+      14: 'right note, but another voice sings along: ' + (m ? 'rest a fingertip on the dashed ring' : 'bow at the glowing mark'),
+      15: W.progress() > 0.05 ? 'that\'s it: keep bowing while the sand settles…' : 'that\'s the note: keep bowing',
+      16: 'the right note is near, but another voice answers louder from here: bow at the glowing mark' + (m ? ', fingertip on the ring' : ''),
+    };
+    let t = T[gd] || '';
+    if (lastFig >= 0 && W.figure() === lastFig && (gd === 15 || gd === 1) && lastFig !== target) t = 'Fig. ' + byId[lastFig].n + (lastNew ? ', drawn in sand' : ', already in the book');
     if (!t && !bowing && W.env() < 0.05) {
       const w = where(mouse.x, mouse.y);
       if (w.kind === 'rim') t = 'press and hold here to bow';
       else if (w.kind === 'plate') t = 'click to rest a fingertip here';
       else if (w.kind === 'dial') t = 'drag, or scroll anywhere, to aim the pitch';
+      else if (target >= 0 && !save.found[target]) t = 'bow the plate until its sand draws Fig. ' + byId[target].n;
     }
     const el = $('whisper'); if (el.textContent !== t) el.textContent = t;
   }
@@ -440,7 +466,8 @@
   // ---- the loop ----
   let last = performance.now();
   const dbg = (window.__still = { ms: 0, W });
-  function frame(now) {
+  function frame(now) { frameOnce(now); requestAnimationFrame(frame); }
+  function frameOnce(now) {
     const t0 = performance.now();
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (dirty) {
@@ -458,17 +485,27 @@
     g.drawImage(brass, cx - P / 2, cy - P / 2, P, P);
     drawSand();
     for (const f of fingers) drawFinger(f.x, f.y);
-    if (hint && hint.level === 2) {
+    const gd = W.guide();
+    if (marks && (gd === 14 || gd === 16)) showMarks = true;   // stuck on a rival: the plate shows you
+    if (marks && showMarks) {
       const p = 0.5 + 0.5 * Math.sin(now / 280);
-      const [hx, hy] = toS(hint.b[0], hint.b[1]);
+      const [hx, hy] = toS(marks.b[0], marks.b[1]);
       g.strokeStyle = `rgba(255,220,150,${0.5 + 0.5 * p})`; g.lineWidth = 2.5;
       g.beginPath(); g.arc(hx, hy, 12 + 4 * p, 0, 7); g.stroke();
-      if (hint.f) drawFinger(hint.f[0], hint.f[1], `rgba(255,220,150,${0.5 + 0.5 * p})`);
+      if (marks.f) drawFinger(marks.f[0], marks.f[1], `rgba(255,220,150,${0.5 + 0.5 * p})`);
     }
     // where the mouse would act
     if (!mouse.down) {
       const w = where(mouse.x, mouse.y);
       if (w.kind === 'rim') { const [sx, sy] = toS(w.x, w.y); g.strokeStyle = 'rgba(255,240,210,0.55)'; g.lineWidth = 1.5; g.beginPath(); g.arc(sx, sy, 9, 0, 7); g.stroke(); }
+    }
+    if (bowing && !save.bowed) { save.bowed = 1; store(); }
+    if (!save.bowed && !bowing) {
+      const p = 0.5 + 0.5 * Math.sin(now / 260), [ex, ey] = toS(1, 0.1);
+      g.strokeStyle = `rgba(255,230,180,${0.4 + 0.5 * p})`; g.lineWidth = 2;
+      g.beginPath(); g.arc(ex, ey, 10 + 5 * p, 0, 7); g.stroke();
+      g.font = 'italic 15px Georgia'; g.textAlign = 'left'; g.fillStyle = 'rgba(255,236,200,0.9)';
+      g.fillText('press and hold here', ex + 24, ey + 5);
     }
     if (bowing || W.env() > 0.02) drawBow(now, W.env());
     // a fine rule under the plate fills as a figure settles
@@ -477,11 +514,13 @@
     drawDial(now);
     whisper(now);
     dbg.ms = dbg.ms * 0.9 + (performance.now() - t0) * 0.1;
-    requestAnimationFrame(frame);
   }
 
+  // for testing in a hidden window: advance n frames by hand
+  dbg.tick = (n) => { let t = last; for (let i = 0; i < n; i++) { t += 1000 / 60; frameOnce(t); } };
   addEventListener('resize', () => { resize(); });
   resize();
   buildBook();
+  setTarget(save.target != null && byId[save.target] && !save.found[save.target] ? save.target : nextTarget());
   requestAnimationFrame(frame);
 })();
