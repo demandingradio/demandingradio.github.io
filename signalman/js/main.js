@@ -5,6 +5,7 @@ import { advice } from './sim/advice.js';
 import { Autopilot } from './sim/autopilot.js';
 import { SHIFTS, shiftById, freeShift } from './sim/shifts.js';
 import { CLASSES, cs, ceq, classByCode, CA, TES, TOS, NEIGHBOURS, LOCKING, sToX, codeMeaning } from './sim/data.js';
+import { talkLine } from './talk.js';
 import { Scene, VIEW, lightAt } from './view/scene.js';
 import { BoxView, LAYOUT, dialGeom, stripCells } from './view/box.js';
 import { W, H, FONT, plate, roundRect, wrap, shadow, noShadow, spaced, mix, rgba, wood, grain, canvas } from './view/paint.js';
@@ -52,7 +53,7 @@ function beginShift(shift) {
   const w = new World(shift, { seed: (Math.random() * 1e6) | 0, tutorial: !!shift.tutorial });
   app.w = w; app.shift = shift;
   app.tut = shift.tutorial ? makeTutorial(w) : null;
-  app.register = []; app.captions = []; app.toast = null; app.popup = null; app.overlay = null;
+  app.register = []; app.captions = []; app.talk = { west: [], east: [] }; app.lastCode = { west: {}, east: {} }; app.toast = null; app.popup = null; app.overlay = null;
   app.paused = false;
   app.speed = shift.tutorial ? 1 : save.settings.speed;
   app.screen = 'play';
@@ -121,7 +122,8 @@ function playFrame(dt) {
   const ui = playUI(w);
   scene.draw(g, w, dt * k, {});
   box.draw(g, w, ui, dt);
-  drawCaptions(w, dt);
+  if (app.tut) drawSpotlight(w);
+  drawTalk(w);
   drawToast(dt);
   if (app.tut) drawCoach(w);
   if (app.popup) drawPopup(w);
@@ -192,7 +194,7 @@ function handleEvents(w) {
       case 'arm': if (e.owner === 'hm') { const sg = w.sigs[e.id]; audio.arm(sToX(sg.line, sg.s)); } break;
       case 'whistle': audio.whistle(sToX(e.train.line, e.train.s), e.long); break;
       case 'collision': audio.crash(); break;
-      case 'say': app.captions.push({ text: e.text, side: e.side, t: app.t }); break;
+      case 'say': pushTalk(e.side, { who: w.nb[e.side].name.toUpperCase(), text: e.text.replace(w.nb[e.side].name + ' ', '').replace(/^: /, ''), note: true }); break;
       case 'breach':
         audio.breach(e.b.sev === 'major');
         reg(w, '\u2717 ' + e.b.text, true);
@@ -203,6 +205,7 @@ function handleEvents(w) {
       case 'pass': reg(w, `${e.train.C.short} passed the box`); break;
       case 'stand': if (e.train.s > -1200 && e.train.s < 400) reg(w, `${e.train.C.short} stood at your signal`, true); break;
       case 'code':
+        pushTalk(e.side, talkLine(w, app.lastCode[e.side], e.side, e.dir, e.code));
         if (e.dir === 'in') {
           if (ceq(e.code, TES)) reg(w, `${w.nb[e.side].name}: 2, train entering section`);
           else if (ceq(e.code, TOS)) reg(w, `${w.nb[e.side].name}: 2-1, out of section`);
@@ -241,19 +244,54 @@ function drawToast() {
   g.restore();
 }
 
-function drawCaptions(w) {
-  app.captions = app.captions.filter((c) => app.t - c.t < 7);
-  app.captions.slice(-2).forEach((c, i) => {
-    const age = app.t - c.t, a = Math.min(1, age * 4, (7 - age) * 1.5);
-    g.save(); g.globalAlpha = a;
-    g.font = 'italic 20px ' + FONT.plate;
-    const tw = g.measureText(c.text).width + 40;
-    const x = c.side === 'west' ? 70 : 1850 - tw, y = 96 + i * 46;
-    g.fillStyle = 'rgba(20,18,15,0.78)'; roundRect(g, x, y, tw, 36, 6); g.fill();
-    g.fillStyle = '#f4ecd6'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillText(c.text, x + 20, y + 19);
-    g.restore();
-  });
+function pushTalk(side, line) {
+  if (!app.talk) app.talk = { west: [], east: [] };
+  app.talk[side].push({ ...line, t: app.t });
+  if (app.talk[side].length > 6) app.talk[side].shift();
+}
+// what was said on each bell, in plain words, just above that box's instrument
+function drawTalk(w) {
+  if (!app.talk) return;
+  for (const side of ['west', 'east']) {
+    const list = app.talk[side].filter((c) => app.t - c.t < 11).slice(-2);
+    const ix = LAYOUT.inst[side].x, bw = LAYOUT.instW;
+    let y = LAYOUT.inst[side].y - 8;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i], age = app.t - c.t, a = Math.min(1, age * 5, (11 - age) * 1.2) * (i === list.length - 1 ? 1 : 0.75);
+      g.save(); g.globalAlpha = a;
+      g.font = 'italic 19px ' + FONT.plate;
+      const lines = wrap(g, c.text, bw - 36);
+      const bh = 30 + lines.length * 23;
+      y -= bh + 6;
+      const mine = c.who === 'YOU';
+      shadow(g, 10, 4, 0.45);
+      g.fillStyle = mine ? '#e7efe0' : c.note ? '#e9e4d6' : '#f6eed6';
+      roundRect(g, ix, y, bw, bh, 8); g.fill();
+      noShadow(g);
+      g.fillStyle = mine ? '#2c5a34' : '#6a3d16'; g.font = 'bold 13px ' + FONT.sans; g.textAlign = 'left'; g.textBaseline = 'middle';
+      spaced(g, c.who + (c.code ? '   \u00b7   ' + c.code : ''), ix + 16, y + 15, 1.5, 'left');
+      g.fillStyle = '#231a12'; g.font = 'italic 19px ' + FONT.plate;
+      lines.forEach((l, k) => g.fillText(l, ix + 16, y + 38 + k * 23));
+      g.restore();
+    }
+  }
+}
+// in the teaching shift, dim everything but what Albert is talking about
+function drawSpotlight(w) {
+  const st = app.tut.steps[app.tut.i];
+  if (!st || !st.target || w.over) return;
+  const [kind, side] = st.target.split(':');
+  let r;
+  if (kind === 'tap' || kind === 'handle') r = { x: LAYOUT.inst[side].x - 10, y: LAYOUT.inst[side].y - 10, w: LAYOUT.instW + 20, h: LAYOUT.instH + 20 };
+  else if (kind === 'lever') r = targetRect(w, 'levers');
+  else r = targetRect(w, st.target);
+  if (!r) return;
+  g.save();
+  g.fillStyle = 'rgba(6,5,4,0.64)';
+  g.beginPath(); g.rect(0, 0, W, H);
+  if (g.roundRect) g.roundRect(r.x - 8, r.y - 8, r.w + 16, r.h + 16, 12); else g.rect(r.x - 8, r.y - 8, r.w + 16, r.h + 16);
+  g.fill('evenodd');
+  g.restore();
 }
 
 function banner(title, sub) {
@@ -691,7 +729,7 @@ function drawTooltip() {
     else if (h.type === 'bell') text = `${NEIGHBOURS[h.side].name}\u2019s bell. Each box has its own note.`;
     else if (h.type === 'book') text = 'Working timetable and train register. Click to read the register in full.';
     else if (h.type === 'card') text = 'Bell codes. Click for the whole card.';
-    else if (h.type === 'diagram') text = 'The diagram: your signals and their levers. The small arms repeat the real ones, distants included.';
+    else if (h.type === 'diagram') text = 'The map of the line: you in the middle, Ellerby and Saltram at the ends. Each stretch between two boxes is a section, coloured by its block instrument: green CLEAR means a train may enter, red TRAIN ON LINE means one is in it. The dots are your signals (green = off), and the dark bars are trains.';
     else if (h.type === 'speed') text = ['Pause (Space)', 'Normal time', 'Twice as fast', 'Four times', 'Eight times'][h.i] + '. Time drops back to normal whenever a bell rings.';
     else if (h.type === 'window') {
       const tr = scene.trainAt(m.x, m.y);

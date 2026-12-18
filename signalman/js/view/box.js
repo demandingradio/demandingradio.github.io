@@ -9,7 +9,7 @@ export const LAYOUT = {
   inst: { west: { x: 124, y: 394 }, east: { x: 1396, y: 394 } },
   instW: 400, instH: 234,
   bell: { west: { x: 66, y: 566 }, east: { x: 1854, y: 566 } },
-  diagram: { x: 604, y: 466, w: 712, h: 152 },
+  diagram: { x: 584, y: 462, w: 752, h: 160 },
   card: { x: 26, y: 664, w: 498, h: 200 },
   slate: { x: 26, y: 876, w: 498, h: 190 },
   book: { x: 1398, y: 664, w: 496, h: 402 },
@@ -309,55 +309,90 @@ export class BoxView {
     g.fillText(NEIGHBOURS[side].name.toUpperCase() + ' BELL', b.x, b.y + 58);
   }
 
-  // ---------------- the diagram, with repeaters for the signals you can't see ----------------
+  // ---------------- the diagram: a live map of the line ----------------
+  // Your two neighbours' boxes sit at the ends, you in the middle. Each half of each track is a
+  // section, coloured by what the block instruments say about it, and the trains move along it.
+  diagramX(wx) {
+    const { x, w: dw } = LAYOUT.diagram;
+    const half = dw / 2 - 64;
+    const v = Math.min(1.08, Math.abs(wx) / 3200);
+    return x + dw / 2 + Math.sign(wx) * Math.pow(v, 0.6) * half;
+  }
+  sectionState(w, line, half) {
+    // half: 'rear' = the section a train enters before reaching you; 'adv' = the one after you
+    if (half === 'rear') return w.handles[line];
+    const nb = w.nb[line === 'down' ? 'east' : 'west'];
+    return nb.handle;
+  }
   drawDiagram(g, w) {
     const { x, y, w: dw, h: dh } = LAYOUT.diagram;
+    const X = (wx) => this.diagramX(wx);
     g.save();
     shadow(g, 12, 6, 0.5);
     g.fillStyle = '#f1ecdc'; roundRect(g, x, y, dw, dh, 6); g.fill();
     noShadow(g);
     g.strokeStyle = '#1e1b17'; g.lineWidth = 2.5; roundRect(g, x + 5, y + 5, dw - 10, dh - 10, 4); g.stroke();
-    const X = (wx) => x + dw / 2 + (Math.sign(wx) * Math.pow(Math.abs(wx) / 1100, 0.62) * (dw / 2 - 150));
-    const yUp = y + 58, yDown = y + 104;
-    g.strokeStyle = '#1e1b17'; g.lineWidth = 4;
-    for (const yy of [yUp, yDown]) { g.beginPath(); g.moveTo(x + 110, yy); g.lineTo(x + dw - 110, yy); g.stroke(); }
-    g.fillStyle = '#1e1b17'; g.font = 'bold 13px ' + FONT.plate; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillText('UP', x + 112, yUp - 16); g.fillText('DOWN', x + 112, yDown + 17);
-    g.textAlign = 'center'; g.font = 'bold 13px ' + FONT.plate;
-    spaced(g, 'ELLERBY', x + 62, (yUp + yDown) / 2, 1.5);
-    spaced(g, 'SALTRAM', x + dw - 62, (yUp + yDown) / 2, 1.5);
-    g.font = 'bold 15px ' + FONT.plate;
-    g.fillText('\u2190', x + 62, yUp); g.fillText('\u2192', x + 62, yDown);
-    g.fillText('\u2190', x + dw - 62, yUp); g.fillText('\u2192', x + dw - 62, yDown);
-    // the box
-    g.fillStyle = '#1e1b17'; g.fillRect(X(0) - 18, y + 72, 36, 16);
-    g.fillStyle = '#f1ecdc'; g.font = 'bold 10px ' + FONT.plate; g.fillText('BOX', X(0), y + 80.5);
+    const yUp = y + 54, yDown = y + 100;
+    const xW = X(-3000), xE = X(3000), xC = X(0);
+    // the sections, coloured by state
+    const COL = { LB: null, LC: '#3f8f4e', TOL: '#c2412f' };
+    const WORD = { LB: 'BLOCKED', LC: 'CLEAR', TOL: 'TRAIN ON LINE' };
+    const band = (x0, x1, yy, st, labelAbove) => {
+      if (COL[st]) { g.fillStyle = rgba(COL[st], 0.32); g.fillRect(Math.min(x0, x1), yy - 9, Math.abs(x1 - x0), 18); }
+      g.fillStyle = COL[st] || '#8a8170'; g.font = 'bold 11px ' + FONT.sans; g.textAlign = 'center'; g.textBaseline = 'middle';
+      spaced(g, WORD[st], x0 < xC ? x0 + (x1 - x0) * 0.26 : x0 + (x1 - x0) * 0.74, labelAbove ? yy - 17 : yy + 17, 1);
+    };
+    // Down line: Ellerby -> you (rear), you -> Saltram (adv). Up line: Saltram -> you (rear), you -> Ellerby (adv).
+    band(xW + 18, xC - 24, yDown, this.sectionState(w, 'down', 'rear'), false);
+    band(xC + 24, xE - 18, yDown, this.sectionState(w, 'down', 'adv'), false);
+    band(xC + 24, xE - 18, yUp, this.sectionState(w, 'up', 'rear'), true);
+    band(xW + 18, xC - 24, yUp, this.sectionState(w, 'up', 'adv'), true);
+    // rails
+    g.strokeStyle = '#1e1b17'; g.lineWidth = 3;
+    for (const yy of [yUp, yDown]) { g.beginPath(); g.moveTo(x + 18, yy); g.lineTo(x + dw - 18, yy); g.stroke(); }
+    g.font = 'bold 11px ' + FONT.plate; g.fillStyle = '#1e1b17'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText('\u2190 UP', x + 18, yUp - 12);
+    g.textAlign = 'right'; g.fillText('DOWN \u2192', x + dw - 18, yDown + 13);
+    // the three boxes
+    const boxAt = (bx, name, me) => {
+      g.fillStyle = me ? '#1e1b17' : '#5a5046';
+      g.fillRect(bx - (me ? 22 : 16), (yUp + yDown) / 2 - 9, me ? 44 : 32, 18);
+      g.fillStyle = '#f1ecdc'; g.font = 'bold 9px ' + FONT.sans; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(me ? 'YOU' : 'BOX', bx, (yUp + yDown) / 2 + 0.5);
+      g.fillStyle = '#1e1b17'; g.font = 'bold 12px ' + FONT.plate;
+      spaced(g, name, bx, y + 20, 1.2);
+    };
+    boxAt(xW, 'ELLERBY', false); boxAt(xE, 'SALTRAM', false); boxAt(xC, 'HARROW MOOR', true);
     // signals: on the Down line they stand below the track, on the Up line above it
     const sigs = [[1, 'down.hm.dist'], [2, 'down.hm.home'], [3, 'down.hm.start'], [6, 'up.hm.start'], [7, 'up.hm.home'], [8, 'up.hm.dist']];
     for (const [n, id] of sigs) {
       const sg = w.sigs[id];
       const wx = sg.line === 'down' ? sg.s : -sg.s;
-      const sx = X(wx), up = sg.line === 'up';
+      const px0 = X(wx), up = sg.line === 'up';
       const ty = up ? yUp : yDown;
-      const py = up ? ty - 22 : ty + 22;
-      const dirx = up ? -1 : 1; // the arm points to the left of the driver
-      g.strokeStyle = '#1e1b17'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(sx, ty); g.lineTo(sx, py); g.stroke();
-      // repeater: the arm drawn as it stands outside
-      const ang = sg.arm * 0.78 * (up ? 1 : -1);
-      g.save(); g.translate(sx, py); g.rotate(ang);
+      const py = up ? ty - 13 : ty + 13;
+      g.strokeStyle = '#1e1b17'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(px0, ty); g.lineTo(px0, py); g.stroke();
       const dist = sg.kind === 'dist';
-      g.fillStyle = dist ? '#d09a1e' : '#b5221b';
-      g.beginPath();
-      g.rect(0, -4, -dirx * 22, 8);
-      g.fill();
-      if (dist) { g.fillStyle = '#f1ecdc'; g.beginPath(); g.moveTo(-dirx * 22, -4); g.lineTo(-dirx * 16, 0); g.lineTo(-dirx * 22, 4); g.fill(); }
-      g.restore();
-      g.fillStyle = sg.off ? '#2e6b3c' : '#7a1a14';
-      g.beginPath(); g.arc(sx, py + (up ? -8 : 8), 3.5, 0, 7); g.fill();
-      g.fillStyle = '#1e1b17'; g.font = 'bold 14px ' + FONT.plate; g.textBaseline = 'middle';
-      g.fillText(String(n), sx + dirx * 12, up ? py - 12 : py + 13);
+      g.fillStyle = sg.off ? '#2e8b45' : dist ? '#d09a1e' : '#b5221b';
+      g.beginPath(); g.arc(px0, py + (up ? -5 : 5), 6.5, 0, 7); g.fill();
+      g.strokeStyle = '#1e1b17'; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#fff'; g.font = 'bold 9px ' + FONT.sans; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(n), px0, py + (up ? -5 : 5) + 0.5);
     }
+    // the trains: a dark bar from engine to tail, lamp at the front, red tail lamp at the back
+    g.save();
+    g.beginPath(); g.rect(x + 8, y + 8, dw - 16, dh - 16); g.clip();
+    for (const tr of w.trains) {
+      if (tr.gone) continue;
+      const sgn = tr.line === 'down' ? 1 : -1, yy = tr.line === 'down' ? yDown : yUp;
+      const hx = X(sgn * tr.s), tx = X(sgn * (tr.s - tr.len));
+      const x0 = Math.min(hx, tx), x1 = Math.max(hx, tx, x0 + 6);
+      g.fillStyle = '#1e1b17'; roundRect(g, x0, yy - 5, Math.max(6, x1 - x0), 10, 3); g.fill();
+      g.fillStyle = '#f6e7a8'; g.beginPath(); g.arc(hx, yy, 2.5, 0, 7); g.fill();
+      g.fillStyle = '#e03a24'; g.beginPath(); g.arc(tx, yy, 2.5, 0, 7); g.fill();
+    }
+    g.restore();
     g.restore();
   }
 
