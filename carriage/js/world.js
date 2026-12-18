@@ -52,7 +52,7 @@ function scrolled(mat, opts) {
 
 // ground photos (Poly Haven, CC0), loaded before the world is built
 export async function loadGround(base = 'tex/') {
-  const names = ['grass', 'meadow', 'soil', 'stubble', 'ballast', 'verge', 'rock'];
+  const names = ['grass', 'meadow', 'soil', 'stubble', 'ballast', 'verge', 'rock', 'turf', 'litter', 'aerial'];
   const means = await (await fetch(base + 'means.json')).json();
   const L = new THREE.TextureLoader(), tex = {};
   await Promise.all(names.map((n) => new Promise((ok, bad) => L.load(base + n + '.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; tex[n] = t; ok(); }, undefined, bad))));
@@ -99,11 +99,11 @@ export function buildWorld(scene, assets) {
       vec3 objectNormal = normalize(vec3(-(terrainH(position.x + e, zw) - hc) / e, 1.0, -(terrainH(position.x, zw + e) - hc) / e));`,
     vertex: `vec3 transformed = vec3(position.x, hc, position.z); vW = vec3(position.x, hc, zw);`,
     uniforms: {
-      blurLen, tGrass: { value: GR.tex.grass }, tMeadow: { value: GR.tex.meadow }, tSoil: { value: GR.tex.soil }, tStubble: { value: GR.tex.stubble }, tVerge: { value: GR.tex.verge }, tRock: { value: GR.tex.rock },
-      mGrass: { value: mv('grass') }, mMeadow: { value: mv('meadow') }, mSoil: { value: mv('soil') }, mStubble: { value: mv('stubble') }, mVerge: { value: mv('verge') }, mRock: { value: mv('rock') },
+      blurLen, tGrass: { value: GR.tex.grass }, tMeadow: { value: GR.tex.meadow }, tSoil: { value: GR.tex.soil }, tStubble: { value: GR.tex.stubble }, tVerge: { value: GR.tex.verge }, tRock: { value: GR.tex.rock }, tTurf: { value: GR.tex.turf }, tLitter: { value: GR.tex.litter }, tAerial: { value: GR.tex.aerial },
+      mGrass: { value: mv('grass') }, mMeadow: { value: mv('meadow') }, mSoil: { value: mv('soil') }, mStubble: { value: mv('stubble') }, mVerge: { value: mv('verge') }, mRock: { value: mv('rock') }, mTurf: { value: mv('turf') }, mLitter: { value: mv('litter') }, mAerial: { value: mv('aerial') },
     },
     fhead: `varying vec3 vW; uniform float travel; uniform float blurLen;
-      uniform sampler2D tGrass, tMeadow, tSoil, tStubble, tVerge, tRock; uniform vec3 mGrass, mMeadow, mSoil, mStubble, mVerge, mRock;
+      uniform sampler2D tGrass, tMeadow, tSoil, tStubble, tVerge, tRock, tTurf, tLitter, tAerial; uniform vec3 mGrass, mMeadow, mSoil, mStubble, mVerge, mRock, mTurf, mLitter, mAerial;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -122,6 +122,61 @@ export function buildWorld(scene, assets) {
       vec3 ph2(sampler2D t, vec3 m, vec2 p, float sc){
         vec2 q = mat2(0.8, -0.6, 0.6, 0.8) * p;
         return ph(t, m, p, sc) * mix(vec3(1.0), ph(t, m, q + 13.7, sc * 3.7), 0.45);
+      }
+      // the same photo laid with no grid: the ground is cut into hexagonal patches, each taking the photo
+      // shifted and turned at random, blended softly at the seams (after Mikkelsen's hex-tiling). The blend
+      // keeps the photo's own contrast, so the seams don't look washed out.
+      vec2 hh2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+      vec3 hexPh(sampler2D t, vec3 m, vec2 p, float sc){
+        vec2 uv = p / sc, gx = gX / sc, gy = gY / sc;
+        gx.y += bl / sc * (gx.y >= 0.0 ? 1.0 : -1.0);
+        vec2 st = uv * 1.7;
+        vec2 sk = vec2(st.x, -0.57735027 * st.x + 1.15470054 * st.y);
+        vec2 base = floor(sk); vec3 tp = vec3(fract(sk), 0.0); tp.z = 1.0 - tp.x - tp.y;
+        float s = step(0.0, -tp.z), s2 = 2.0 * s - 1.0;
+        vec3 w = vec3(-tp.z * s2, s - tp.y * s2, s - tp.x * s2);
+        vec2 v1 = base + vec2(s, s), v2 = base + vec2(s, 1.0 - s), v3 = base + vec2(1.0 - s, s);
+        w = pow(max(w, 0.0), vec3(5.0)); w /= dot(w, vec3(1.0));
+        vec3 acc = vec3(0.0);
+        for (int i = 0; i < 3; i++) {
+          vec2 v = i == 0 ? v1 : (i == 1 ? v2 : v3);
+          vec2 h = hh2(v);
+          float a = h.x * 6.2831853, ca = cos(a), sa = sin(a);
+          mat2 R = mat2(ca, -sa, sa, ca);
+          vec3 c = textureGrad(t, R * uv + h * 7.31, R * gx, R * gy).rgb / m;
+          acc += c * (i == 0 ? w.x : (i == 1 ? w.y : w.z));
+        }
+        // the plain blend of three patches is greyer than any one of them: give the contrast back
+        // (and a touch more, for the crispness the old two-layer version had)
+        float k = inversesqrt(dot(w, w)) * 1.3;
+        return max(vec3(1.0) + (acc - vec3(1.0)) * k, vec3(0.0));
+      }
+      float fbm(vec2 p){ float a = 0.5, r = 0.0; for (int i = 0; i < 4; i++) { r += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.5; } return r / 0.9375; }
+      // big changes of shade across a field, taken from a drone photo of a real hillside (90 m across),
+      // crossed with a turned copy at another scale so it never visibly repeats: lightness and warmth only
+      vec2 macroLW(vec2 p){
+        mat2 Q = mat2(0.6, -0.8, 0.8, 0.6); vec2 q = Q * p;
+        // read from a very blurred level of the photo: only its broad patches, never its stones
+        vec3 a = textureLod(tAerial, p / 90.0, 5.5).rgb;
+        vec3 b = textureLod(tAerial, q / 247.0 + 0.37, 5.0).rgb;
+        float lm = dot(mAerial, vec3(0.3, 0.6, 0.1)), wm = mAerial.r / mAerial.g;
+        float la = clamp(dot(a, vec3(0.3, 0.6, 0.1)) / lm, 0.55, 1.4), lb = clamp(dot(b, vec3(0.3, 0.6, 0.1)) / lm, 0.55, 1.4);
+        float wa = clamp(a.r / max(a.g, 1e-3) / wm, 0.7, 1.4), wb = clamp(b.r / max(b.g, 1e-3) / wm, 0.7, 1.4);
+        return vec2(sqrt(la * lb), sqrt(wa * wb));
+      }
+      // grassland: lush grass and drier tufty turf in drifts that follow no pattern
+      vec3 grassland(vec2 p, float seed, float lush){
+        vec2 wp = p + 30.0 * vec2(vn(p * 0.008 + seed), vn(p * 0.008 + seed + 4.7));
+        float d = smoothstep(0.42, 0.62, fbm(wp * 0.03 + seed * 11.0) + (0.5 - lush) * 0.5);
+        vec3 c = vec3(0.0);
+        if (d < 0.98) c += (1.0 - d) * vec3(0.058, 0.100, 0.024) * hexPh(tGrass, mGrass, p, 2.6);
+        if (d > 0.02) c += d * vec3(0.072, 0.094, 0.030) * hexPh(tTurf, mTurf, p, 3.1);
+        // mottling a few metres across (thicker and thinner grass, a damp patch): what makes a field
+        // look rich from the window once the photo's own detail is too small to see
+        float m1 = fbm(p * 0.11 + seed * 3.0), m2 = vn(p * 0.045 + seed * 5.0);
+        c *= 0.62 + 0.76 * m1;
+        c *= mix(vec3(1.0), vec3(1.18, 1.06, 0.8), smoothstep(0.55, 0.85, m2));
+        return c;
       }`,
     frag: `#include <color_fragment>
       {
@@ -136,23 +191,26 @@ export function buildWorld(scene, assets) {
         vec2 f = fract(q);
         float r = h21(id), r2 = h21(id + 7.3);
         vec3 fc;
-        if (r < 0.34)      fc = vec3(0.058, 0.100, 0.024) * ph2(tGrass, mGrass, p, 2.6);           // pasture
-        else if (r < 0.46) fc = vec3(0.080, 0.100, 0.032) * ph2(tMeadow, mMeadow, p, 3.2);          // meadow
-        else if (r < 0.64) fc = vec3(0.330, 0.255, 0.120) * ph2(tStubble, mStubble, p, 2.4)         // stubble, in rows
+        if (r < 0.34)      fc = grassland(p, r2 * 7.0, 0.65);                                       // pasture
+        else if (r < 0.46) fc = mix(grassland(p, r2 * 7.0, 0.2), vec3(0.080, 0.100, 0.032) * hexPh(tMeadow, mMeadow, p, 3.2), 0.55);   // meadow
+        else if (r < 0.64) fc = vec3(0.330, 0.255, 0.120) * hexPh(tStubble, mStubble, p, 2.4)         // stubble, in rows
                               * (0.94 + 0.06 * rowsF((vW.x * 0.6 + vW.z) * 2.6, 2.6));
-        else if (r < 0.79) fc = vec3(0.048, 0.094, 0.020) * ph2(tGrass, mGrass, p, 1.8)              // young crop, drilled rows
+        else if (r < 0.79) fc = vec3(0.048, 0.094, 0.020) * hexPh(tGrass, mGrass, p, 1.8)              // young crop, drilled rows
                               * (0.92 + 0.08 * rowsF(vW.z * 9.0 * (0.5 + r2) + r2 * 6.0, 9.0 * (0.5 + r2)));
-        else if (r < 0.95) fc = vec3(0.105, 0.068, 0.042) * ph2(tSoil, mSoil, p, 2.2)                // ploughed
+        else if (r < 0.95) fc = vec3(0.105, 0.068, 0.042) * hexPh(tSoil, mSoil, p, 2.2)                // ploughed
                               * (0.85 + 0.15 * rowsF((vW.x + vW.z * 0.15) * 3.1, 0.465));
-        else               fc = mix(vec3(0.43, 0.38, 0.035), vec3(0.06, 0.1, 0.02), 0.25) * ph(tGrass, mGrass, p, 2.0).g;   // rapeseed
+        else               fc = mix(vec3(0.43, 0.38, 0.035), vec3(0.06, 0.1, 0.02), 0.25) * hexPh(tGrass, mGrass, p, 2.0).g;   // rapeseed
         // big soft variation inside each field (wetter, thinner patches)
-        fc *= 0.78 + 0.34 * vn(p * 0.02 + r * 9.0) + 0.1 * vn(p * 0.11);
+        fc *= 0.9 + 0.2 * vn(p * 0.02 + r * 9.0);
+        { vec2 lw = macroLW(p); float k = r < 0.46 || (r >= 0.64 && r < 0.79) ? 1.0 : 0.5;
+          fc *= pow(lw.x, 0.85 * k); fc.r *= pow(lw.y, 0.6 * k); fc.b *= pow(lw.y, 0.3 * k); }
         // hedgerows and field margins
         float edge = min(min(f.x, 1.0 - f.x) * cell.x, min(f.y, 1.0 - f.y) * cell.y);
-        fc = mix(fc, vec3(0.05, 0.075, 0.02) * ph(tMeadow, mMeadow, p, 2.0), 1.0 - smoothstep(2.0, 4.5, edge));
+        // under the hedges: grass with twigs and fallen leaves
+        fc = mix(fc, vec3(0.055, 0.068, 0.026) * hexPh(tLitter, mLitter, p, 2.0), 1.0 - smoothstep(2.0, 5.0, edge + (vn(p * 0.3) - 0.5) * 2.0));
         fc = mix(fc, vec3(0.03, 0.05, 0.015), (1.0 - smoothstep(0.8, 2.4, edge)) * 0.9);
         // the line's own cutting: stony verge, then rough grass
-        fc = mix(vec3(0.085, 0.07, 0.05) * ph(tVerge, mVerge, p, 1.6), fc, smoothstep(7.0, 16.0, vW.x));
+        fc = mix(vec3(0.085, 0.07, 0.05) * hexPh(tVerge, mVerge, p, 1.6), fc, smoothstep(7.0, 16.0, vW.x));
         // higher up: rock, then snow
         float alt = vW.y;
         fc = mix(fc, vec3(0.16, 0.15, 0.13) * ph2(tRock, mRock, p, 18.0) * (0.75 + 0.5 * vn(p * 0.004)), smoothstep(90.0, 240.0, alt + vn(p * 0.01) * 50.0));
