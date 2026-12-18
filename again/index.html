@@ -35,6 +35,18 @@
   a { color: var(--lit); }
   .back { position: fixed; left: 16px; top: 12px; color: var(--dim); text-decoration: none; font-size: 12px; }
   .back:hover { color: var(--ink); }
+  .splits { margin: 0 0 18px; font-size: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .splits[hidden] { display: none; }
+  .splits h2 { font-size: 12px; font-weight: normal; letter-spacing: .2em; color: var(--lit); margin: 0 0 8px; display: flex; justify-content: space-between; }
+  .splits table { width: 100%; border-collapse: collapse; }
+  .splits td { padding: 1px 0; color: var(--dim); white-space: nowrap; }
+  .splits td:nth-child(1) { width: 24px; }
+  .splits td:nth-child(3), .splits td:nth-child(4) { text-align: right; width: 76px; }
+  .splits tr.done td { color: var(--ink); }
+  .splits tr.now td { color: var(--lit); }
+  .splits .ahead { color: var(--lit) !important; }
+  .splits .behind { color: #c98a5a !important; }
+  .splits .gold { color: #e8d27a !important; }
 </style>
 </head>
 <body>
@@ -51,13 +63,16 @@
       <span data-k="B"><b>Z</b>is B: again</span><br>
       <span data-k="select"><b>Backspace</b>is SELECT: undo</span>
       <span data-k="start"><b>Enter</b>is START: pause</span>
+      <span data-k="up down"><b>&uarr; &darr;</b>menus, letters</span>
     </div>
   </div>
   <aside>
     <h1>AGAIN</h1>
     <p>You get a few seconds. Then time runs back, and you go again beside everyone you were before.</p>
     <p>This is a <em>real Game Boy cartridge</em>: <a href="again.gb" download>again.gb</a>, 32,768 bytes, written in the processor's own assembly. It would run on the 1989 machine. This page is only an emulator.</p>
+    <p>Every level after the first has a clock and a top ten, and finishing all 24 opens a <em>single run</em>: every level from 2 to 24 in one go, against your best. The times live in the cartridge's own battery memory (here, your browser keeps it).</p>
     <p>Below is the cartridge's own memory, live. A ghost is nothing but this: <em>one byte a frame</em>, the buttons you pressed, played back through the same physics.</p>
+    <div class="splits" id="splits" hidden><h2><span>SINGLE RUN</span><span id="runtotal"></span></h2><table id="splitrows"></table></div>
     <div class="tape" id="tape"></div>
     <div class="legend"><i style="background:#9bbc0f"></i>right<i style="background:#5f7f2a"></i>left<i style="background:#e0f0a0"></i>jump</div>
     <div class="facts">
@@ -73,7 +88,8 @@
 <script src="binjgb.js"></script>
 <script>
 'use strict';
-const SYM = {"wState":55968,"wNB":55769,"wT":55781,"wLoop":55783,"wInputs":49312,"wGhosts":55770,"wLevel":55792,"wTutKey":55960};                    // addresses in the cartridge's work RAM, from the linker
+const SYM = {"wState":55968,"wNB":55769,"wT":55781,"wLoop":55783,"wInputs":49312,"wGhosts":55770,"wLevel":55792,"wTutKey":55960,"wRun":56403,"wRunSeg":56404,"wPBSeg":56500,"wHavePB":56599,"wRunClk":56395,"wLvClk":56387};                    // addresses in the cartridge's work RAM, from the linker
+const NAMES = ["HELLO","HOLD THE DOOR","STEP UP","RELAY","BOTH AT ONCE","LIFT","TOWER","SPRING","LEAPFROG","SHORT TAPE","THREE LOCKS","ALL OF YOU","FLIP","TWO JOBS","GIVE WAY","KEY","LEAVE IT","RIDE","TIMETABLE","TRAPDOORS","CLOSE BEHIND","DOWN THE WELL","RUSH HOUR","AGAIN AND AGAIN"];                // the levels' names, from levels.txt
 const SLOT = 600, TICKS = 4194304, FRAME = 70224, AUDIO_FRAMES = 4096, LATENCY = 0.1;
 const KEYS = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
@@ -153,6 +169,7 @@ function tick(ms) {
   if (M._emulator_was_ext_ram_updated(e)) { clearTimeout(saveTimer); saveTimer = setTimeout(writeSave, 500); }
   drawTape();
   lightKeys();
+  drawSplits();
 }
 // light the key the cartridge is asking for: its own tutorial says which (wTutKey), and the title and
 // intro screens always want START and A
@@ -161,7 +178,9 @@ let lit = '';
 function lightKeys() {
   const st = rd(SYM.wState), lv = rd(SYM.wLevel);
   let want = [];
-  if (st === 0) want = ['start'];
+  if (st === 0) want = ['up', 'A'];
+  else if (st === 9 || st === 11) want = ['A'];
+  else if (st === 10) want = ['up', 'A'];
   else if (st === 1) want = ['A'];
   else if (lv === 0 && (st === 2 || st === 4)) {
     const m = rd(SYM.wTutKey);
@@ -197,7 +216,7 @@ function buildTape() {
 }
 function rd(a) { return M._emulator_read_mem(e, a) & 255; }
 function drawTape() {
-  const state = rd(SYM.wState), inLevel = state >= 2 && state <= 6;
+  const state = rd(SYM.wState), inLevel = (state >= 2 && state <= 6) || state === 11;
   const nb = inLevel ? rd(SYM.wNB) : 0, t = rd(SYM.wT) | (rd(SYM.wT + 1) << 8), len = rd(SYM.wLoop) | (rd(SYM.wLoop + 1) << 8);
   const w = M._emulator_get_wram_ptr(e), bytes = view(w + (SYM.wInputs - 0xc000), SLOT * 5);
   for (let i = 0; i < 5; i++) {
@@ -219,6 +238,38 @@ function drawTape() {
     }
     T.x.putImageData(T.id, 0, 0);
   }
+}
+// the single run's splits, read from the cartridge: each level's time (3 bytes of frames), the best run's
+const FPS = 4194304 / 70224;
+function rd3(a) { return rd(a) | (rd(a + 1) << 8) | (rd(a + 2) << 16); }
+function fmt(f, sign) {
+  let cs = f + Math.floor(f * 44187 / 65536), s = '';            // the cartridge's own rounding
+  if (sign) { s = cs < 0 ? '-' : '+'; cs = Math.abs(cs); }
+  const m = Math.floor(cs / 6000), sec = Math.floor(cs / 100) % 60, c = cs % 100;
+  return s + (m ? m + ':' + String(sec).padStart(2, '0') : sec) + '.' + String(c).padStart(2, '0');
+}
+let splitKey = '';
+function drawSplits() {
+  const box = document.getElementById('splits'), run = rd(SYM.wRun);
+  if (!run) { if (!box.hidden) { box.hidden = true; splitKey = ''; } return; }
+  box.hidden = false;
+  const st = rd(SYM.wState), lv = rd(SYM.wLevel), pb = rd(SYM.wHavePB);
+  const playing = st >= 1 && st <= 6 && st !== 5;
+  let cum = 0, pcum = 0, rows = '';
+  for (let i = 1; i < NAMES.length; i++) {
+    const done = i < lv || (i === lv && !playing), now = i === lv && playing;
+    const seg = done ? rd3(SYM.wRunSeg + i * 3) : now ? rd3(SYM.wLvClk) : 0, pseg = pb ? rd3(SYM.wPBSeg + i * 3) : 0;
+    cum += seg; pcum += pseg;
+    let delta = '', cls = '';
+    if (done && pb) { const d = cum - pcum; delta = fmt(d, true); cls = seg < pseg ? 'gold' : d <= 0 ? 'ahead' : 'behind'; }
+    const time = done || now ? fmt(cum) : pb ? fmt(pcum) : '';
+    rows += `<tr class="${done ? 'done' : now ? 'now' : ''}"><td>${i + 1}</td><td>${NAMES[i]}</td><td class="${cls}">${delta}</td><td>${time}</td></tr>`;
+  }
+  const key = rows + rd3(SYM.wRunClk);
+  if (key === splitKey) return;
+  splitKey = key;
+  document.getElementById('splitrows').innerHTML = rows;
+  document.getElementById('runtotal').textContent = fmt(rd3(SYM.wRunClk));
 }
 </script>
 </body>
