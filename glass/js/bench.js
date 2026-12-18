@@ -309,11 +309,12 @@
   }
   // a faint ring with a handle, to turn a piece by dragging if there's no scroll wheel
   function radius(pc) { const K = O.KINDS[pc.kind]; if (K.seg) return K.seg / 2; return Math.max(...K.poly.map(([x, y]) => Math.hypot(x, y))); }
-  function handlePos(pc) { const r = radius(pc) + 16; return [pc.x + Math.cos(pc.a - Math.PI / 2) * r, pc.y + Math.sin(pc.a - Math.PI / 2) * r]; }
+  function handlePos(pc) { const r = radius(pc) + 22; return [pc.x + Math.cos(pc.a - Math.PI / 2) * r, pc.y + Math.sin(pc.a - Math.PI / 2) * r]; }
   function drawTurner(c, pc) {
-    const r = radius(pc) + 16, [hx, hy] = handlePos(pc);
+    const r = radius(pc) + 22, [hx, hy] = handlePos(pc);
     c.save();
-    c.setLineDash([2, 5]); c.strokeStyle = 'rgba(230,220,200,0.22)'; c.lineWidth = 1;
+    c.beginPath(); c.arc(pc.x, pc.y, r, 0, 7); c.fillStyle = 'rgba(255,245,225,0.025)'; c.fill();
+    c.setLineDash([2, 5]); c.strokeStyle = 'rgba(230,220,200,0.3)'; c.lineWidth = 1;
     c.beginPath(); c.arc(pc.x, pc.y, r, 0, 7); c.stroke(); c.setLineDash([]);
     c.beginPath(); c.arc(hx, hy, 5, 0, 7); c.fillStyle = 'rgba(235,225,205,0.8)'; c.fill();
     c.font = '11px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(230,220,200,0.55)';
@@ -377,6 +378,18 @@
     }
     return null;
   }
+  // the ring drawn round a piece is its reach: inside it you can turn it, grab it or put it back.
+  // The piece you're already on stays yours while you're inside its ring, so a small slip of the
+  // mouse mid-turn doesn't drop it.
+  function reachAt(x, y) {
+    const on = pieceAt(x, y);
+    if (on) return on;
+    const inRing = (pc) => !pc.fixed && Math.hypot(x - pc.x, y - pc.y) < radius(pc) + 22;
+    if (hover && !hover.isLamp && pieces.includes(hover) && inRing(hover)) return hover;
+    let best = null, bd = Infinity;
+    for (const pc of pieces) { if (!inRing(pc)) continue; const d = Math.hypot(x - pc.x, y - pc.y) - radius(pc); if (d < bd) { bd = d; best = pc; } }
+    return best;
+  }
   function lampAt(x, y) { if (!free()) return null; for (const s of sources) { const dx = x - s.x, dy = y - s.y; const u = dx * Math.cos(s.a) + dy * Math.sin(s.a), v = -dx * Math.sin(s.a) + dy * Math.cos(s.a); if (u > -40 && u < 20 && Math.abs(v) < Math.max(16, s.w / 2 + 8)) return s; } return null; }
   function onHandle(pc, x, y) { const [hx, hy] = handlePos(pc); return Math.hypot(x - hx, y - hy) < 10; }
 
@@ -393,7 +406,7 @@
     if (!plate) return;
     Sound.resume(); setMouse(e);
     const x = mouse.tx, y = mouse.ty;
-    if (e.button === 2) { const pc = pieceAt(x, y); if (pc && !pc.fixed) putBack(pc); return; }
+    if (e.button === 2) { const pc = reachAt(x, y); if (pc && !pc.fixed) putBack(pc); return; }
     if (e.button !== 0) return;
     cv.setPointerCapture(e.pointerId);
     const sl = slotAt(mouse.x, mouse.y);
@@ -403,7 +416,7 @@
       drag = { pc, dx: 0, dy: 0, fresh: true }; dirty = true; Sound.tink(true); return;
     }
     if (hover && !hover.isLamp && !hover.fixed && onHandle(hover, x, y)) { drag = { pc: hover, rot: true, a0: hover.a, m0: Math.atan2(y - hover.y, x - hover.x) }; return; }
-    const pc = pieceAt(x, y);
+    const pc = reachAt(x, y);
     if (pc && !pc.fixed) { pieces.splice(pieces.indexOf(pc), 1); pieces.push(pc); drag = { pc, dx: pc.x - x, dy: pc.y - y, from: [pc.x, pc.y, pc.a] }; dirty = true; return; }
     const lamp = lampAt(x, y);
     if (lamp) { drag = { lampSrc: lamp, dx: lamp.x - x, dy: lamp.y - y }; }
@@ -430,7 +443,7 @@
       if (s.x < 50 || s.y < 30 || s.x > TW - 30 || s.y > TH - 30 || pieces.some((q) => overlap(lampShape(s), shapeOf(q)))) { s.x = ox; s.y = oy; }
       dirty = true; return;
     }
-    const h = pieceAt(x, y) || lampAt(x, y);
+    const h = reachAt(x, y) || lampAt(x, y);
     const keep = hover && !hover.isLamp && !hover.fixed && onHandle(hover, x, y);
     if (!keep) hover = h;
     cv.style.cursor = keep ? 'grab' : h && !h.fixed ? 'grab' : slotAt(mouse.x, mouse.y) ? 'pointer' : 'default';
@@ -445,7 +458,7 @@
         else { [d.pc.x, d.pc.y, d.pc.a] = d.from; Sound.tink(true); }
       } else Sound.tink(false);
     }
-    hover = pieceAt(mouse.tx, mouse.ty) || hover;
+    hover = reachAt(mouse.tx, mouse.ty) || hover;
     dirty = true; keepWork();
   }
   cv.addEventListener('pointerup', endDrag);
@@ -465,7 +478,7 @@
   cv.addEventListener('wheel', (e) => {
     if (!plate) return;
     e.preventDefault(); setMouse(e);
-    const pc = (drag && drag.pc) || (drag && drag.lampSrc) || pieceAt(mouse.tx, mouse.ty) || lampAt(mouse.tx, mouse.ty);
+    const pc = (drag && drag.pc) || (drag && drag.lampSrc) || reachAt(mouse.tx, mouse.ty) || lampAt(mouse.tx, mouse.ty);
     if (!pc || pc.fixed) return;
     const dlt = e.deltaY || e.deltaX, fine = e.shiftKey || e.altKey;
     // a notch is 5°; spinning the wheel quickly turns faster; shift (or alt) is half a degree
