@@ -1,7 +1,7 @@
 // Again '26: everything you see. Reads snapshots from the simulation; never changes it.
 import * as THREE from '../vendor/three.module.js';
-import { Post } from './post.js';
-import { R, H, CRUMT } from './sim.js';
+import { Post } from './post.js?v=4';
+import { R, H, CRUMT } from './sim.js?v=4';
 
 export const KIND_COL = [0xffa23a, 0x3fd0ff, 0xff4fc8];            // plates, doors, levers: a b c
 export const GHOST_COL = [0x5fe8ff, 0xa58bff, 0x63ffa8, 0xffd66b];  // ghosts by take
@@ -50,16 +50,20 @@ function crackTexture() {
 // holographic material for ghosts: a bright rim, travelling scan lines, see-through middle
 function ghostMaterial(color) {
   return new THREE.ShaderMaterial({
-    uniforms: { col: { value: new THREE.Color(color) }, time: { value: 0 }, fade: { value: 1 } },
+    uniforms: { col: { value: new THREE.Color(color) }, time: { value: 0 }, fade: { value: 1 }, glitch: { value: 0 } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vW;
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
+    vertexShader: `uniform float time, glitch; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0);
+        // off script: bands of the body tear sideways
+        float band = step(0.7, fract(sin(floor(w.y * 7.0 + floor(time * 18.0) * 3.1)) * 43758.5));
+        w.x += glitch * band * 0.16 * sin(time * 71.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
         vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 col; uniform float time, fade; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+    fragmentShader: `uniform vec3 col; uniform float time, fade, glitch; varying vec3 vN; varying vec3 vV; varying vec3 vW;
       void main(){ float rim = pow(1.0 - abs(dot(normalize(vN), vV)), 2.2);
         float scan = 0.65 + 0.35 * sin(vW.y * 38.0 - time * 7.0);
         float a = (0.16 + rim * 1.25) * scan * fade;
-        gl_FragColor = vec4(col * a * 1.7, 1.0); }`,
+        float fl = glitch * step(0.5, fract(time * 13.0 + vW.y * 2.0));
+        gl_FragColor = vec4(mix(col, vec3(1.0, 0.42, 0.32), fl * 0.7) * a * (1.7 + fl), 1.0); }`,
   });
 }
 
@@ -195,6 +199,7 @@ export class View {
 
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
+    this.vw = w; this.vh = h;
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
@@ -412,16 +417,41 @@ export class View {
     this.fitCamera(true);
   }
 
+  // Fit the room into the part of the screen the HUD leaves free (title band on top, tape at the bottom):
+  // the camera's centre is shifted into that band with a view offset, then the distance is found by projecting the room's corners.
+  setMargins(top, bottom) { this.margins = { top, bottom }; this.fitCamera(true); }
   fitCamera(snap) {
     if (!this.world) return;
-    const W = this.world.W, D = this.world.D;
-    const c = this.cam;
-    c.tx = W / 2; c.ty = 1.5; c.tz = D / 2 + 0.3;
-    const vfov = this.camera.fov * Math.PI / 180;
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect);
-    const needW = (W * 0.5 + 1.2) / Math.tan(hfov / 2);
-    const needD = (D * 0.5 + 3.5) / Math.tan(vfov / 2);
-    c.baseDist = Math.max(needW, needD, 12) * 1.08;
+    const W = this.world.W, D = this.world.D, c = this.cam, cam = this.camera;
+    const w = this.vw || 1280, h = this.vh || 720, m = this.margins || { top: 100, bottom: 150 };
+    const top = Math.min(m.top, h * 0.2), bot = Math.min(m.bottom, h * 0.32), side = Math.max(16, w * 0.02);
+    const s = (bot - top) / 2;
+    if (Math.abs(s) > 0.5) cam.setViewOffset(w, h + 2 * Math.abs(s), 0, s > 0 ? 2 * s : 0, w, h); else cam.clearViewOffset();
+    const yTop = Math.min(this.cutY || 4, 9);
+    const corners = [];
+    for (const x of [0, W]) for (const z of [0, D + 0.4]) for (const y of [0, yTop]) corners.push(new THREE.Vector3(x, y, z));
+    const v = new THREE.Vector3();
+    const bounds = (dist, tx, tz) => {
+      const pitch = 1.0, cp = Math.cos(pitch), sp = Math.sin(pitch);
+      cam.position.set(tx, 1.5 + sp * dist, tz + cp * dist); cam.lookAt(tx, 1.5, tz); cam.updateMatrixWorld();
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const p of corners) { v.copy(p).project(cam); const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+      return { x0, x1, y0, y1 };
+    };
+    const fits = (b) => b.x0 >= side && b.x1 <= w - side && b.y0 >= top && b.y1 <= h - bot;
+    let tx = W / 2, tz = D / 2 + 0.3, dist = 20;
+    for (let it = 0; it < 4; it++) {
+      let lo = 4, hi = 300;
+      for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (fits(bounds(mid, tx, tz))) hi = mid; else lo = mid; }
+      dist = Math.max(hi * 1.03, 12);
+      // centre the room in the free band
+      const b = bounds(dist, tx, tz), b2 = bounds(dist, tx + 1, tz + 1);
+      const ex = (side + w - side) / 2 - (b.x0 + b.x1) / 2, ey = (top + h - bot) / 2 - (b.y0 + b.y1) / 2;
+      const gx = ((b2.x0 + b2.x1) - (b.x0 + b.x1)) / 2, gy = ((b2.y0 + b2.y1) - (b.y0 + b.y1)) / 2;
+      if (Math.abs(gx) > 1e-3) tx += ex / gx; if (Math.abs(gy) > 1e-3) tz += ey / gy;
+    }
+    c.tx = tx; c.ty = 1.5; c.tz = tz;
+    c.baseDist = dist;
     if (snap) { c.distT = c.baseDist; c.dist = c.baseDist; c.yaw = c.yawT; c.pitch = c.pitchT; }
   }
   resetCamera() { const c = this.cam; c.yawT = 0; c.pitchT = 1.0; c.distT = c.baseDist; }
@@ -487,6 +517,7 @@ export class View {
       if (!u.live) {
         const gm = this.ghostMats[i % 4];
         gm.uniforms.fade.value = o.ghostFade ?? 1;
+        gm.uniforms.glitch.value = (o.glitch && o.glitch[i]) || 0;
       }
     }
     // plates

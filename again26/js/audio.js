@@ -78,6 +78,7 @@ export function sfx(name, o = {}) {
     case 'err': tone(hz(-2), 0.12, { type: 'square', gain: 0.06, wet: 0 }); tone(hz(-3), 0.14, { type: 'square', gain: 0.06, when: 0.1, wet: 0 }); break;
     case 'tick': tone(hz(24), 0.04, { type: 'sine', gain: 0.07, wet: 0 }); break;
     case 'ui': tone(hz(19), 0.06, { type: 'sine', gain: 0.08, wet: 0.1 }); break;
+    case 'glitch': [0, 0.045, 0.09].forEach((w, i) => tone(hz(31 - i * 7), 0.05, { type: 'square', gain: 0.045, wet: 0.05, when: w })); noise(0.12, { gain: 0.05, freq: 5000, q: 4 }); break;
     case 'forget': tone(hz(14), 0.3, { type: 'sine', gain: 0.12, slide: 0.6 }); break;
   }
 }
