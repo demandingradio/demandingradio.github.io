@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>glass thumb</title>
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #0c0b0a; } canvas { display: block; }</style>
+</head><body>
+<canvas id="c" width="960" height="540"></canvas>
+<script src="../../glass/js/optics.js"></script>
+<script>
+  // The light table: a thin white beam into a prism, the spectrum folded by a mirror and fanning
+  // across the breadboard. Drawn with the game's own optics.
+  const O = Optics, c = document.getElementById('c'), g = c.getContext('2d');
+  const S = 960 / 1280;
+  g.fillStyle = '#1b1d20'; g.fillRect(0, 0, 960, 540);
+  g.save(); g.scale(S, S);
+  for (let y = 22.5; y < 720; y += 25) for (let x = 15; x < 1280; x += 25) { g.beginPath(); g.arc(x, y, 2.9, 0, 7); g.fillStyle = '#0b0c0d'; g.fill(); }
+  const sources = [{ x: 150, y: 170, a: 0, w: 8 }];
+  const t67 = Math.tan(67 * Math.PI / 180);
+  const pieces = [
+    { kind: 'prism', x: 360, y: 170, a: Math.PI - 0.585 },
+    { kind: 'mirror', x: 360 + 250 / t67, y: 420, a: 0.586 },
+  ];
+  const r = O.trace({ w: 1280, h: 720, sources, pieces, walls: [], targets: [] }, { rays: 41 });
+  const L = document.createElement('canvas'); L.width = 960; L.height = 540; const lg = L.getContext('2d');
+  lg.scale(S, S); lg.globalCompositeOperation = 'lighter'; lg.lineWidth = 1.2;
+  for (let i = 0; i < r.segs.length; i += 6) {
+    const v = r.vis[i / 6] * 41 * 0.14; if (v < 0.002) continue; const h = O.HUE[r.segs[i + 4]];
+    lg.strokeStyle = `rgb(${Math.min(255, h[0] * v * 255) | 0},${Math.min(255, h[1] * v * 255) | 0},${Math.min(255, h[2] * v * 255) | 0})`;
+    lg.beginPath(); lg.moveTo(r.segs[i], r.segs[i + 1]); lg.lineTo(r.segs[i + 2], r.segs[i + 3]); lg.stroke();
+  }
+  g.restore();
+  // glow, then the light through the same tone curve the game uses
+  g.globalCompositeOperation = 'lighter';
+  g.filter = 'blur(7px)'; g.globalAlpha = 0.6; g.drawImage(L, 0, 0); g.filter = 'none'; g.globalAlpha = 1;
+  g.drawImage(L, 0, 0);
+  g.globalCompositeOperation = 'screen'; g.drawImage(L, 0, 0); g.drawImage(L, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  // the glass and the lamp
+  g.save(); g.scale(S, S);
+  for (const pc of pieces) {
+    const we = O.worldEdges(pc);
+    if (O.KINDS[pc.kind].seg) { g.strokeStyle = '#dfe6ec'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(...we.pts[0]); g.lineTo(...we.pts[1]); g.stroke(); continue; }
+    g.beginPath(); we.pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    g.fillStyle = 'rgba(170,215,235,0.08)'; g.fill(); g.strokeStyle = 'rgba(200,230,245,0.55)'; g.lineWidth = 1.4; g.stroke();
+  }
+  const s = sources[0]; g.translate(s.x, s.y);
+  g.beginPath(); g.moveTo(-34, 0); g.bezierCurveTo(-60, 4, -64, 26, -110, 34); g.strokeStyle = '#111'; g.lineWidth = 4; g.stroke();
+  g.fillStyle = '#3a3631'; g.beginPath(); g.roundRect(-36, -13, 52, 26, 5); g.fill();
+  g.fillStyle = '#fff8e8'; g.fillRect(14, -4, 4, 8);
+  g.restore();
+  const v = g.createRadialGradient(480, 220, 120, 480, 270, 620); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.fillStyle = v; g.fillRect(0, 0, 960, 540);
+</script>
+</body></html>
