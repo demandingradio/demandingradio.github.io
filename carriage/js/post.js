@@ -1,6 +1,7 @@
 // Carriage: the camera's own look. HDR scene -> (when you hold the Game Boy: the room goes soft
 // behind it) -> bloom -> lens (vignette, slight fringe, grain) -> tone map.
 import * as THREE from '../vendor/three.module.js';
+import { WX_U } from './weather.js';
 
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const HDR = { type: THREE.HalfFloatType };
@@ -10,6 +11,8 @@ export class Post {
     this.r = renderer;
     this.rtRoom = new THREE.WebGLRenderTarget(4, 4, { ...HDR, samples: 4 });
     this.rtMain = new THREE.WebGLRenderTarget(4, 4, { ...HDR, samples: 4 });
+    // the outside on its own, so the drops on the window can show it bent
+    this.rtOut = new THREE.WebGLRenderTarget(4, 4, { ...HDR, samples: 4 }); WX_U.tOut.value = this.rtOut.texture;
     this.half = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...HDR, depthBuffer: false }));
     this.bl = [0, 1, 2, 3, 4].map(() => new THREE.WebGLRenderTarget(4, 4, { ...HDR, depthBuffer: false }));
     this.bl2 = [0, 1, 2, 3, 4].map(() => new THREE.WebGLRenderTarget(4, 4, { ...HDR, depthBuffer: false }));
@@ -61,7 +64,7 @@ export class Post {
   setSize(w, h, pr) {
     const W = Math.max(1, Math.floor(w * pr)), H = Math.max(1, Math.floor(h * pr));
     this.W = W; this.H = H;
-    this.rtRoom.setSize(W, H); this.rtMain.setSize(W, H);
+    this.rtRoom.setSize(W, H); this.rtMain.setSize(W, H); this.rtOut.setSize(W, H); WX_U.res.value.set(W, H);
     for (const t of this.half) t.setSize(W >> 1, H >> 1);
     this.bl.forEach((t, i) => t.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
     this.bl2.forEach((t, i) => t.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
@@ -73,12 +76,15 @@ export class Post {
   // near camera (so neither the Game Boy up close nor the mountains far off lose depth precision)
   room(scene, cam, farCam, target, withHand) {
     const r = this.r;
-    r.setRenderTarget(target); r.clear();
+    r.setRenderTarget(this.rtOut); r.clear();
     r.shadowMap.autoUpdate = false;
     // the outside has no use for the compartment's reflections
     const env = scene.environment; scene.environment = null;
     farCam.layers.set(2); r.render(scene, farCam);
     scene.environment = env;
+    this.copy.uniforms.a.value = this.copy.uniforms.b.value = this.rtOut.texture; this.copy.uniforms.k.value = 0;
+    this.pass(this.copy, target);
+    r.setRenderTarget(target);
     r.autoClear = false; r.clearDepth();
     r.shadowMap.autoUpdate = true;
     cam.layers.set(0); if (withHand) cam.layers.enable(1);

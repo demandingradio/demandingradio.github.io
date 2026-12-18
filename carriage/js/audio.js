@@ -38,7 +38,19 @@ export class Sound {
     // the Game Boy's speaker
     this.gbP = this.panner(); this.gbG = gain(0.55); this.gbG.connect(this.gbP).connect(this.master);
     this.gbOut = a.createGain(); this.gbTone = filt('highpass', 160); this.gbOut.connect(this.gbTone).connect(this.gbG);
+    // rain: a hiss on the glass, a soft drumming on the roof, and single drops ticking on the window
+    this.rainG = gain(0); src(1.05).connect(filt('bandpass', 2600, 0.45)).connect(this.rainG).connect(this.bus);
+    this.rainLow = gain(0); src(0.8).connect(filt('lowpass', 520)).connect(filt('highpass', 110)).connect(this.rainLow).connect(this.bus);
+    this.winP = this.panner(); this.winG = gain(1); this.winG.connect(this.winP).connect(this.master);
+    this.dripAcc = 0;
     this.lastAhead = null;
+  }
+  drip() {
+    const a = this.a, t = a.currentTime + Math.random() * 0.03, s = a.createBufferSource(); s.buffer = this.noise;
+    const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 2200 + Math.random() * 3800; b.Q.value = 2.5;
+    const e = a.createGain(), v = 0.02 + Math.random() * 0.05;
+    e.gain.setValueAtTime(v, t); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.02 + Math.random() * 0.03);
+    s.connect(b).connect(e).connect(this.winG); s.start(t, Math.random() * 3); s.stop(t + 0.06);
   }
   panner() { const p = this.a.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 0.4; p.rolloffFactor = 1.2; return p; }
   // a rail-joint knock: the wheel dropping over the gap is a deep thud falling in pitch, the frame
@@ -71,7 +83,12 @@ export class Sound {
     const set = (p, x) => p.setTargetAtTime(x, t, 0.15);
     set(this.rumble.gain, (0.5 + 0.25 * tun) * k);
     set(this.roar.gain, (0.07 + 0.2 * tun) * k);
-    set(this.wind.gain, (0.008 + 0.022 * tun) * k);
+    const rain = o.rain || 0, snow = o.snow || 0;
+    set(this.wind.gain, (0.008 + 0.022 * tun + rain * 0.006) * k * (1 - snow * 0.35));
+    set(this.rainG.gain, rain * 0.045 * (1 - tun));
+    set(this.rainLow.gain, rain * 0.07 * (1 - tun * 0.7));
+    this.dripAcc += dt * (o.glass || 0) * 16 * (1 - tun);
+    while (this.dripAcc > 1) { this.dripAcc -= 1 + Math.random() * 0.6; this.drip(); }
     set(this.echo.gain, tun * 0.6);
     // rail joints every 25 m; axles at fixed places along the train relative to this compartment
     const AX = [[-13.75, 0.35], [-11.25, 0.35], [5.25, 1], [7.75, 1], [21.25, 0.25], [23.75, 0.25]];
@@ -91,7 +108,7 @@ export class Sound {
     if (L.positionX) { L.positionX.value = c.x; L.positionY.value = c.y; L.positionZ.value = c.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = u.x; L.upY.value = u.y; L.upZ.value = u.z; }
     else { L.setPosition(c.x, c.y, c.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
     const pp = (p, v3) => { if (p.positionX) { p.positionX.value = v3.x; p.positionY.value = v3.y; p.positionZ.value = v3.z; } else p.setPosition(v3.x, v3.y, v3.z); };
-    pp(this.gbP, o.gbPos); pp(this.showerP, o.showerPos);
+    pp(this.gbP, o.gbPos); pp(this.showerP, o.showerPos); pp(this.winP, { x: 1.35, y: 1.3, z: c.z + 0.3 });
     set(this.showerG.gain, o.shower ? 0.5 : 0);
   }
   // small one-off noises
