@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>big bang thumb</title>
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #07080c; } canvas { display: block; }</style>
+</head><body>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+  // Running the film backwards: a warm glow at the left, a stretching grid, galaxies
+  // streaming away with arrows that grow with distance.
+  const c = document.getElementById('c'), g = c.getContext('2d'), TAU = Math.PI * 2;
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#07080c'; g.fillRect(0, 0, 960, 540);
+  const ox = 170, oy = 300;
+  // stretching grid: spacing grows with distance from the glow
+  g.strokeStyle = 'rgba(88,196,221,.13)'; g.lineWidth = 1.2;
+  for (let k = 1; k < 30; k++) { const r = 18 * k * (1 + k * 0.09); g.beginPath(); g.arc(ox, oy, r, -1.2, 1.2); g.stroke(); }
+  for (let k = -9; k <= 9; k++) { const a = k * 0.13; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + Math.cos(a) * 1200, oy + Math.sin(a) * 1200); g.stroke(); }
+  // glow
+  const gl = g.createRadialGradient(ox, oy, 0, ox, oy, 260);
+  gl.addColorStop(0, 'rgba(255,250,225,1)'); gl.addColorStop(.18, 'rgba(255,214,130,.9)'); gl.addColorStop(.5, 'rgba(240,120,60,.35)'); gl.addColorStop(1, 'rgba(200,60,30,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(ox, oy, 260, 0, TAU); g.fill();
+  // galaxies
+  const cols = ['#cfe6ff', '#ffe6b8', '#ffffff', '#a8d8ff', '#ffd2a0'];
+  for (let i = 0; i < 70; i++) {
+    const a = (rnd() - .5) * 2.1, d = 170 + Math.pow(rnd(), .8) * 760;
+    const x = ox + Math.cos(a) * d, y = oy + Math.sin(a) * d * .78;
+    if (x > 950 || y < 10 || y > 530) continue;
+    const L = d * 0.09, ux = Math.cos(a), uy = Math.sin(a) * .78;
+    g.strokeStyle = 'rgba(92,208,179,.6)'; g.fillStyle = 'rgba(92,208,179,.6)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x + ux * 9, y + uy * 9); g.lineTo(x + ux * (9 + L), y + uy * (9 + L)); g.stroke();
+    const hx = x + ux * (13 + L), hy = y + uy * (13 + L), an = Math.atan2(uy, ux);
+    g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - 9 * Math.cos(an - .45), hy - 9 * Math.sin(an - .45)); g.lineTo(hx - 9 * Math.cos(an + .45), hy - 9 * Math.sin(an + .45)); g.fill();
+    const s = 2.5 + rnd() * 3.5, col = cols[Math.floor(rnd() * 5)];
+    g.save(); g.translate(x, y); g.rotate(rnd() * Math.PI); g.scale(1, .4 + rnd() * .5);
+    g.globalAlpha = .25; g.fillStyle = col; g.beginPath(); g.arc(0, 0, s * 2.6, 0, TAU); g.fill();
+    g.globalAlpha = 1; g.beginPath(); g.arc(0, 0, s, 0, TAU); g.fill(); g.restore();
+  }
+  const v = g.createRadialGradient(480, 270, 200, 480, 270, 640); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
+  g.fillStyle = v; g.fillRect(0, 0, 960, 540);
+</script>
+</body></html>

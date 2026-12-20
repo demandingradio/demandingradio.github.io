@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Missing Pipe - Monday Jeffrey</title>
+<meta name="description" content="Quantum entanglement and Bell's theorem, worked out from dials and lights: what the experiments force you to give up, with every sum on the page.">
+<meta name="claude:search" content="An interactive scroll-through explainer on quantum entanglement and Bell's theorem, in the style of a math animation video. Readers twist polarizer dials, fire simulated photon pairs, build hidden-variable instruction sheets and compute the CHSH number S to see why no local story can match quantum mechanics. Dark chalkboard look with blue and gold diagrams, worked steps in handwriting, and asides from a plumber.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0e1013;--pan:#15181d;--pan2:#1b1f25;--ink:#ece8df;--mut:#a3a8b0;--line:#2b3038;--blue:#58c4dd;--gold:#f0ac5f;--yel:#ffe066;--red:#fc6255;--teal:#5cd0b3;--cu:#d08a52}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.62 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:KaTeX_Main,"Latin Modern Roman","CMU Serif",Georgia,serif;font-weight:400;line-height:1.08;margin:0 0 .55em;color:var(--ink)}
+h1{font-size:clamp(40px,6vw,52px);margin-bottom:.3em}
+h2{font-size:clamp(28px,3.6vw,40px)}
+h3{font-size:24px;margin-top:1.4em}
+p{margin:0 0 1em}
+a{color:var(--blue)}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-top:1px solid var(--line)}
+.in{max-width:1120px;margin:0 auto}
+.prose{max-width:68ch}
+.lede{font-size:clamp(18px,2vw,21px);color:#d9d5cc;max-width:60ch}
+.mut{color:var(--mut)}
+.A{color:var(--blue)}.B{color:var(--gold)}.Y{color:var(--yel)}.R{color:var(--red)}.T{color:var(--teal)}
+b.A,b.B,b.Y{font-weight:600}
+.scroll{overflow-x:auto;display:flex;gap:6px;padding:4px 0 2px;margin-top:18px}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:9px 15px;font-size:15px;background:var(--pan)}
+.scroll a:hover,.scroll a:focus-visible{border-color:var(--blue);color:var(--blue)}
+header.band{border-top:0;padding-bottom:18px}
+.series{display:inline-block;margin-bottom:14px;font-size:15px;color:var(--mut);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+.series:hover{color:var(--blue);border-color:var(--blue)}
+.told{background:#000;border:1px solid #2b2f35;border-radius:16px;padding:clamp(18px,3vw,28px);margin:0 0 30px;max-width:820px}
+.told p{margin:.4em 0}
+.told .q{font-family:KaTeX_Main,Georgia,serif;font-size:clamp(21px,2.6vw,26px);line-height:1.3}
+@media(max-width:520px){.katex-display .katex{font-size:.9em}}
+#heroWrap{padding:0 max(2vw,8px) 8px}
+canvas{display:block;width:100%}
+#hero{height:clamp(300px,52vh,520px)}
+.heroCap{max-width:1120px;margin:6px auto 0;padding:0 max(3vw,8px);color:var(--mut);font-size:15px}
+
+/* widgets */
+.wid{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2.4vw,24px);margin:30px 0}
+.wgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:760px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;gap:14px}
+.ctl label{display:grid;gap:2px;font-size:15px;color:var(--mut)}
+.ctl label span b{color:var(--ink);font-weight:600}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue);background:transparent;cursor:pointer}
+input.gold{accent-color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px "Source Sans 3",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;background:var(--pan2);color:var(--ink);border:1px solid #3a414b;cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+button.pri{background:#203540;border-color:var(--blue)}
+.read{font-size:16px;line-height:1.5}
+.big{font-family:KaTeX_Main,Georgia,serif;font-size:clamp(30px,4vw,42px);line-height:1.1}
+.meter{height:12px;background:#0b0d10;border-radius:6px;overflow:hidden;margin:6px 0 4px}
+.meter i{display:block;height:100%;background:var(--yel);width:0}
+.strip{display:flex;flex-wrap:wrap;gap:4px;min-height:14px;margin-top:6px}
+.d{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--yel);display:inline-block}
+.d.on{background:var(--yel)}
+#plog{display:flex;gap:3px;overflow:hidden;min-height:52px;margin-top:6px}
+.pc{display:grid;gap:6px;padding:5px 2px;border-radius:5px;flex:none}
+.pc.s{background:rgba(92,208,179,.18)}.pc.x{background:rgba(252,98,85,.2)}
+.pc i{width:10px;height:10px;border-radius:50%;display:block;border:1.5px solid}
+.pc i.a{border-color:var(--blue)}.pc i.b{border-color:var(--gold)}
+.pc i.a.on{background:var(--blue)}.pc i.b.on{background:var(--gold)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.stat{background:#0f1216;border-radius:10px;padding:10px 12px}
+.stat small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
+.stat b{font-size:22px;font-weight:600}
+#pplot{height:280px}
+#filt{height:330px}
+#fac{height:290px}
+#chc{height:280px}
+#lineplot{height:280px}
+#nsig{height:230px}
+
+/* chalkboard */
+.board{background:#050505;border:1px solid #23262b;border-radius:16px;padding:clamp(18px,3vw,30px);margin:30px 0;font:clamp(18px,2.1vw,22px)/1.6 Kalam,"Comic Sans MS",cursive;color:#f1f1f1;max-width:820px}
+.board h4{font:700 clamp(21px,2.4vw,26px)/1.2 Kalam,cursive;margin:0 0 .6em;color:#fff;display:inline-block;border-bottom:2px solid var(--yel);padding-bottom:2px}
+.board p{margin:.35em 0}
+.board .n{color:var(--mut);margin-right:.5em}
+.board .box{border:2px solid var(--yel);border-radius:10px;padding:2px 12px;display:inline-block}
+.board .sub{font-size:.85em;color:#bdbdbd}
+
+/* plumber */
+.col{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;background:#1a1511;border:1.5px dashed #6e4c30;border-radius:14px;padding:16px 18px;margin:28px 0;max-width:760px;color:#eadccb}
+.col svg{width:52px;height:52px}
+.col p{margin:0}
+.col .who{display:block;color:var(--cu);font-weight:700;font-size:15px;margin-top:6px}
+
+/* sheets */
+.sheetBtns button{min-width:120px}
+.sheetBtns button.on{background:#203540;border-color:var(--blue)}
+.sheetBtns button.off{background:#2c1d1b;border-color:var(--red)}
+table.g9{border-collapse:separate;border-spacing:4px;font-size:15px;margin-top:6px}
+.g9 th{color:var(--mut);font-weight:600;padding:2px 6px}
+.g9 td{width:54px;height:44px;text-align:center;border-radius:8px;font-weight:700}
+.g9 td.s{background:rgba(92,208,179,.25);color:var(--teal)}
+.g9 td.x{background:rgba(252,98,85,.2);color:var(--red)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:10px}
+.chips button{display:grid;place-items:center;padding:6px;min-height:58px;line-height:1.2}
+.chips button small{font-weight:400;color:var(--mut)}
+.chips button.sel{border-color:var(--yel);background:#2a2716}
+.bars{display:grid;gap:10px;margin-top:12px}
+.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:15px}
+.trk{position:relative;height:22px;background:#0b0d10;border-radius:6px}
+.trk i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--blue)}
+.trk.q i{background:var(--yel)}
+.trk::after{content:"";position:absolute;left:55.56%;top:-5px;bottom:-5px;border-left:2px dashed var(--red)}
+.bar b{text-align:right;font-weight:600}
+@media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr) 4em}.bar span{grid-column:1/-1}}
+
+/* chsh */
+.terms{display:grid;gap:8px}
+.term{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.8em;gap:10px;align-items:center;font-size:15px}
+.ztrk{position:relative;height:18px;background:#0b0d10;border-radius:5px}
+.ztrk::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid #555}
+.ztrk i{position:absolute;top:0;bottom:0;border-radius:4px}
+.term b{text-align:right;font-weight:600}
+.strk{position:relative;height:26px;background:#0b0d10;border-radius:6px;margin:8px 0 26px}
+.strk i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--yel)}
+.strk .tk{position:absolute;top:-5px;bottom:-5px;border-left:2px dashed}
+.strk .tk span{position:absolute;top:32px;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+.strat{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px;margin-top:12px}
+.strat div{background:#0f1216;border-radius:8px;padding:6px 10px;font-size:15px;display:flex;justify-content:space-between;gap:6px}
+.strat div b{color:var(--yel)}
+
+/* verdict */
+.steps{display:grid;gap:0;margin:24px 0;max-width:820px}
+.step{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.step b{font-family:KaTeX_Main,Georgia,serif;font-size:22px;color:var(--yel);font-weight:400}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:24px 0}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 .4em;font-size:22px}
+.card p{margin:0;font-size:16px}
+.card .who{display:block;margin-top:10px;font-size:14px;color:var(--mut)}
+.recap{background:#000;border:1px solid #2b2f35;border-radius:16px;padding:clamp(20px,3vw,34px);margin:30px 0;max-width:860px}
+.recap ol{margin:0;padding-left:1.3em;font-size:18px}
+.recap li{margin:.5em 0}
+.key{font-family:KaTeX_Main,Georgia,serif;font-size:clamp(24px,3vw,32px);line-height:1.25;color:var(--yel);margin:24px 0;max-width:30ch}
+.katex{font-size:1.08em}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+footer.band{color:var(--mut);font-size:15px}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="in">
+  <a class="series" href="/why/">← But why?</a>
+  <h1>The missing pipe</h1>
+  <p class="lede">Quantum entanglement, the one conclusion it forces on you, and the few lines of arithmetic that do the forcing.</p>
+  <nav class="scroll" aria-label="Sections">
+   <a href="#setup">The setup</a><a href="#one">One photon</a><a href="#pair">The pair</a><a href="#math">What the math says</a><a href="#sheets">Instruction sheets</a><a href="#chsh">Two versus 2√2</a><a href="#verdict">The verdict</a>
+  </nav>
+ </div>
+</header>
+
+<div id="heroWrap">
+ <canvas id="hero" aria-label="Animation: a glowing source in the middle sends pairs of photons left to Alice and right to Bob. Each passes through a rotating polarizing filter; a lamp lights when a photon gets through. A strip along the bottom records each pair, shaded green when the two results matched and red when they did not."></canvas>
+ <p class="heroCap">A source sends pairs of photons to <b class="A">Alice</b> and <b class="B">Bob</b>. Each twists a filter and notes whether their photon got through. Along the bottom, every pair: green when they matched, red when they didn't. That's the entire experiment. Everything on this page is about those two columns of dots.</p>
+</div>
+
+<!-- 1 -->
+<section class="band" id="setup">
+ <div class="in">
+  <div class="told">
+   <p class="mut">What you were probably told:</p>
+   <p class="q">"Measure one particle and its entangled partner, billions of light-years away, instantly changes."</p>
+   <p>That's the most dramatic reading of the maths, handed over without the working. It's also misleading: nothing you can detect changes over there, and nothing travels. What the evidence actually forces on you is stranger, and more precise. Let's work backwards to it.</p>
+  </div>
+  <div class="prose">
+  <h2>Treat it as a black box: a valve in, a light out</h2>
+  <p>Here's the plan. I want you to end this page understanding not just <em>that</em> entanglement is strange, but exactly which assumption about the world it breaks, and to have done the arithmetic that breaks it yourself. It's not much arithmetic. That's the shocking part.</p>
+  <p>Let's set the experiment up the way a tradesperson would: by ignoring everything we can't see. In the middle sits a source. Every so often it fires off two photons, one towards Alice and one towards Bob. They can be in different rooms or different cities; in one famous 2015 experiment the two labs were 1.3 km apart.</p>
+  <p>Each of them holds a polarizing filter that can be twisted to any angle. A photon either gets through or it doesn't. We'll write a pass as \(+1\) and a block as \(-1\). Two knobs, two lights, a long list of results. Nothing else.</p>
+  <p>It's tempting to start with what a photon "really is": a wave, a particle, a little spinning arrow. We won't. Every argument below uses only <em>the knob settings</em> and <em>the list of results</em>. Keep an eye on that, because it's where all the power comes from. Whatever is going on inside the box, it has to produce these numbers, and we'll find that no sensible machinery can.</p>
+  </div>
+  <div class="col">
+   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
+   <p>I don't need to see inside the wall to know what's going on with the pipes. Turn the valve, see what comes out the tap. Same deal here: two valves, two taps, write down what comes out. Don't let anyone tell you what's in the wall until you've looked at the taps.<span class="who">Col, plumber, 31 years in the trade</span></p>
+  </div>
+ </div>
+</section>
+
+<!-- 2 -->
+<section class="band" id="one">
+ <div class="in">
+  <div class="prose">
+  <h2>One photon, one filter: the probability is the area of a square</h2>
+  <p>Before pairs, we need exactly one rule. A photon polarized at angle \(\varphi\) meets a filter set to angle \(\theta\). Quantum mechanics says it gets through with probability</p>
+  \[P(\text{pass}) = \cos^2(\theta - \varphi).\]
+  <p>Here's a way to see where that comes from. Picture the polarization as an arrow of length 1. The filter only "listens" to the part of the arrow that lies along its axis: the projection, which has length \(\cos(\theta-\varphi)\). That length is called the <em>amplitude</em>. The probability is the amplitude squared, and squaring a length gives you the area of a square. So the chance of getting through is literally the yellow square's area, as a fraction of the dashed unit square.</p>
+  </div>
+  <div class="wid wgrid">
+   <canvas id="filt" aria-label="Diagram: a blue arrow for the photon's polarization, a gold line for the filter axis, the arrow's shadow on that axis, and a yellow square built on the shadow whose area is the pass probability."></canvas>
+   <div class="ctl">
+    <label for="phi"><span>Photon polarization \(\varphi\) = <b id="phiV">30°</b></span><input type="range" id="phi" min="0" max="180" value="30"></label>
+    <label for="theta"><span>Filter angle \(\theta\) = <b id="thetaV">0°</b></span><input type="range" id="theta" class="gold" min="0" max="180" value="0"></label>
+    <div class="read" id="fread"></div>
+    <div class="meter"><i id="fbar"></i></div>
+    <div class="row"><button id="f1" class="pri">Fire 1 photon</button><button id="f100">Fire 100</button><button id="fclr">Clear</button></div>
+    <div class="read mut" id="ftally">No photons fired yet.</div>
+    <div class="strip" id="fstrip" aria-label="Recent photons: filled means it passed"></div>
+   </div>
+  </div>
+  <div class="prose">
+  <p>Play with it for a moment. Line the arrow up with the filter: certain to pass. At right angles: certain to be blocked. At 45°: a fair coin. In between, every individual photon still does one thing or the other; it's only the <em>fraction</em> that follows the square. And a photon that passes comes out polarized along the filter, whatever it was before.</p>
+  <p class="mut">The squaring step is called the Born rule. We won't derive it; it's simply what nature is measured to do, to many decimal places. Everything that follows leans on it.</p>
+  </div>
+ </div>
+</section>
+
+<!-- 3 -->
+<section class="band" id="pair">
+ <div class="in">
+  <div class="prose">
+  <h2>Entangled pairs always match when the dials match, at any angle</h2>
+  <p>Now the source sends pairs, prepared in a particular joint state:</p>
+  \[|\Phi^+\rangle = \tfrac{1}{\sqrt{2}}\Big(\,|H\rangle_{A}\,|H\rangle_{B} \;+\; |V\rangle_{A}\,|V\rangle_{B}\Big)\]
+  <p>Read it aloud as "both horizontal, or both vertical, with equal weight". Rather than tell you what this does, let me hand you the dials. Set them equal and fire a few hundred. Then set them 30° apart. Then 45°. Then try equal again, but at some odd angle like 37°.</p>
+  </div>
+  <div class="wid">
+   <div class="wgrid">
+    <div>
+     <canvas id="pplot" aria-label="Chart of how often the two results agree, against the angle between the dials, from 0 to 90 degrees. A yellow curve shows the prediction cos squared; green dots show the simulated results so far."></canvas>
+     <p class="mut" style="font-size:14px;margin:6px 0 0">Up: how often Alice and Bob agree. Across: the angle between their dials. Dots are your runs.</p>
+    </div>
+    <div class="ctl">
+     <label for="al"><span><b class="A">Alice's</b> dial \(\alpha\) = <b id="alV">0°</b></span><input type="range" id="al" min="0" max="180" value="0"></label>
+     <label for="be"><span><b class="B">Bob's</b> dial \(\beta\) = <b id="beV">30°</b></span><input type="range" id="be" class="gold" min="0" max="180" value="30"></label>
+     <div class="row"><button id="p1" class="pri">Fire 1 pair</button><button id="p100">Fire 100</button><button id="psweep">Fill the chart</button><button id="pclr">Clear</button></div>
+     <div id="plog" aria-label="Recent pairs: top dot Alice, bottom dot Bob, filled means passed"></div>
+    </div>
+   </div>
+   <div class="stats" id="pstats"></div>
+  </div>
+  <div class="prose">
+  <p>Here's what you should be seeing:</p>
+  <p><b>Alone, each side is a perfect coin.</b> Alice's photon gets through half the time, whatever her dial says. So does Bob's. Neither of them, looking only at their own lamp, sees anything but noise.</p>
+  <p><b>Together, they agree with probability \(\cos^2(\alpha-\beta)\).</b> Same angle, they <em>always</em> agree. And "same angle" means any same angle: 0° and 0°, but also 37° and 37°, or 151° and 151°. There's no preferred direction built into the pair.</p>
+  </div>
+  <div class="board">
+   <h4>Let's work out why it's cos²(α − β)</h4>
+   <p><span class="n">1.</span>The trick: this state looks the same from every direction. For <span class="y">any</span> angle θ,</p>
+   <p style="padding-left:1.6em"><span class="b">(HH + VV)/√2</span> = <span class="g">(θθ + θ⊥θ⊥)/√2</span></p>
+   <p class="sub" style="padding-left:1.6em">check: put in θ = cosθ·H + sinθ·V and θ⊥ = −sinθ·H + cosθ·V, multiply out, and the cross terms cancel. You're left with (cos²θ + sin²θ)(HH + VV). And cos² + sin² = 1. </p>
+   <p><span class="n">2.</span>So write the state in <span class="b">Alice's</span> direction, θ = α. Two equal terms, so half the time her photon passes, half the time it's blocked.</p>
+   <p><span class="n">3.</span>If hers passed, the state has collapsed onto the αα term: <span class="g">Bob's</span> photon is now polarized along α. If hers was blocked, Bob's is along α⊥.</p>
+   <p><span class="n">4.</span>Bob's filter is at β. From the last section, his photon does the same thing as hers with chance <span class="y">cos²(α − β)</span>.</p>
+   <p><span class="n">5.</span>So &nbsp;<span class="box">P(agree) = cos²(α − β)</span> &nbsp; and &nbsp; P(disagree) = sin²(α − β).</p>
+  </div>
+  <div class="prose">
+  <p>Now, the question that actually matters. Is any of this strange?</p>
+  </div>
+  <div class="col">
+   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
+   <p>Two taps off the same hot water service run hot at the same time. Nobody calls that spooky. Same water, left the same tank. Course they match.<span class="who">Col</span></p>
+  </div>
+  <div class="prose">
+  <p>That is, more or less, exactly what Einstein thought, with Podolsky and Rosen in 1935. Mail a pair of gloves in two boxes to two cities. Open yours, find a left glove, and you instantly know the other box holds a right. Nothing travelled. The answer was sitting in the boxes all along.</p>
+  <p>Maybe the photons are like that. Maybe each one leaves the source carrying a set of instructions ("if you meet a filter at 37°, go through"), and the quantum state is just a summary of our ignorance about which instructions it got. Nothing we've seen so far rules that out. Hold that thought, because it's about to be put on trial.</p>
+  </div>
+ </div>
+</section>
+
+<!-- 4 -->
+<section class="band" id="math">
+ <div class="in">
+  <div class="prose">
+  <h2>There's no such thing as "the state of photon A"</h2>
+  <p>First, what makes \(|\Phi^+\rangle\) <em>entangled</em>, in the math? Take two photons that have nothing to do with each other: one polarized at \(\varphi_A\), the other at \(\varphi_B\). Their joint state is a <em>product</em>:</p>
+  \[\big(a|H\rangle + b|V\rangle\big)\otimes\big(c|H\rangle + d|V\rangle\big) \;=\; ac\,|HH\rangle + ad\,|HV\rangle + bc\,|VH\rangle + bd\,|VV\rangle\]
+  <p>Four amplitudes, one for each pair of outcomes. Lay them in a 2-by-2 grid, rows for photon A, columns for photon B, and something lovely happens: the grid is always a column times a row. Each square below has area equal to the probability of that outcome. Twist the two photons and try to make the left grid look like the right one.</p>
+  </div>
+  <div class="wid wgrid">
+   <canvas id="fac" aria-label="Two 2 by 2 grids of squares. Left: the four outcome probabilities for two independent photons. Right: the entangled pair, which has weight only on the diagonal, HH and VV."></canvas>
+   <div class="ctl">
+    <label for="fa"><span>Photon A at \(\varphi_A\) = <b id="faV">0°</b></span><input type="range" id="fa" min="0" max="180" value="0"></label>
+    <label for="fb"><span>Photon B at \(\varphi_B\) = <b id="fbV">0°</b></span><input type="range" id="fb" class="gold" min="0" max="180" value="0"></label>
+    <div class="read" id="facread"></div>
+   </div>
+  </div>
+  <div class="board">
+   <h4>Let's try to factor it anyway</h4>
+   <p><span class="n">1.</span>We want <span class="b">(a·H + b·V)</span> × <span class="g">(c·H + d·V)</span> to equal (HH + VV)/√2.</p>
+   <p><span class="n">2.</span>Multiply out: ac·HH + <span class="r">ad·HV</span> + <span class="r">bc·VH</span> + bd·VV</p>
+   <p><span class="n">3.</span>Match up: ac = 1/√2, &nbsp;bd = 1/√2, &nbsp;<span class="r">ad = 0</span>, &nbsp;<span class="r">bc = 0</span>.</p>
+   <p><span class="n">4.</span>ad = 0 means a = 0 or d = 0. But a = 0 kills ac, and d = 0 kills bd. Stuck.</p>
+   <p><span class="n">5.</span>A quicker test. For any product grid: (top-left)(bottom-right) − (top-right)(bottom-left) = ac·bd − ad·bc = <span class="y">0</span>. Always.</p>
+   <p><span class="n">6.</span>For our pair: (1/√2)(1/√2) − 0·0 = <span class="box">½, not 0</span> &nbsp;So it can't be a product. That's what "entangled" means.</p>
+   <p class="sub">(If that quantity looks familiar, it's the determinant. Product states are exactly the grids with determinant zero.)</p>
+  </div>
+  <div class="prose">
+  <p>So the pair has a perfectly definite joint state, but neither photon has a state of its own. The information isn't in photon A, and it isn't in photon B. It's in the relationship. Even the best impostor, two independent photons lined up as well as possible, overlaps with \(|\Phi^+\rangle\) only 50%.</p>
+  <p>But careful. "The math has no state for photon A" is a statement about the math. Einstein's whole point was that the math might be <em>incomplete</em>: maybe there's a deeper description, with instructions, that quantum mechanics just doesn't know about. To answer him you need an argument that doesn't trust quantum mechanics at all, one that uses nothing but knobs and lights. John Bell found one in 1964. Here's a version you can count on your fingers.</p>
+  </div>
+ </div>
+</section>
+
+<!-- 5 -->
+<section class="band" id="sheets">
+ <div class="in">
+  <div class="prose">
+  <h2>Any instruction sheet agrees at least 5 times in 9. Nature agrees 4½.</h2>
+  <p>Let's give Einstein's idea its very best shot. This version is due to David Mermin. Restrict each dial to three positions: 0°, 60° and 120°. On every run, Alice and Bob each pick a position at random, <em>after</em> the photons have left the source, so there's no time for news of one dial to reach the other photon.</p>
+  <p>If photons carry instructions, then each photon carries a little sheet answering three questions: at 0°, pass or block? At 60°? At 120°?</p>
+  <p><b>Fact one: both photons must carry the same sheet.</b> Why? Suppose the sheets differed at 60°. Then whenever both dials happened to land on 60°, the results would disagree. But we saw that at matching angles they <em>never</em> disagree. So: one sheet, two copies.</p>
+  <p>Three entries, each pass or block, gives \(2^3 = 8\) possible sheets. Write one. The grid shows all nine equally likely ways the two dials can land, and whether your sheet makes the photons agree.</p>
+  </div>
+  <div class="wid">
+   <div class="wgrid">
+    <div>
+     <p style="margin:0 0 8px" class="mut">Your instruction sheet (tap to flip):</p>
+     <div class="row sheetBtns" id="sbtns"><button id="s0"></button><button id="s1"></button><button id="s2"></button></div>
+     <table class="g9" id="sgrid" aria-label="Nine dial combinations"></table>
+     <p class="read" id="scount" style="margin-top:10px"></p>
+    </div>
+    <div>
+     <p style="margin:0" class="mut">All eight possible sheets:</p>
+     <div class="chips" id="schips"></div>
+    </div>
+   </div>
+   <div class="bars" id="sbars">
+    <div class="bar"><span>Your sheet, counted</span><div class="trk"><i id="bS"></i></div><b id="bSv"></b></div>
+    <div class="bar"><span>Quantum, counted</span><div class="trk q"><i style="width:50%"></i></div><b>50.0%</b></div>
+    <div class="bar"><span>Your sheet, simulated</span><div class="trk"><i id="mS"></i></div><b id="mSv">–</b></div>
+    <div class="bar"><span>Quantum, simulated</span><div class="trk q"><i id="mQ"></i></div><b id="mQv">–</b></div>
+   </div>
+   <p class="mut" style="font-size:14px;margin:8px 0 12px">Dashed red line: 5/9 ≈ 55.6%, the floor for every sheet.</p>
+   <div class="row"><button id="srun" class="pri">Run 3,000 pairs with this sheet</button><button id="srand">Run 3,000 with a random sheet each time</button></div>
+  </div>
+  <div class="board">
+   <h4>Let's count, carefully</h4>
+   <p><span class="n">1.</span>Nine equally likely dial pairs: 3 choices for Alice × 3 for Bob.</p>
+   <p><span class="n">2.</span>Case one, all the same (P P P or B B B): every pair agrees. <span class="t">9 out of 9.</span></p>
+   <p><span class="n">3.</span>Case two, two of one kind and one of the other, like P P B. They agree when both dials land on the P's (2 × 2 = 4 ways) or both on the B (1 way). 4 + 1 = <span class="t">5 out of 9.</span></p>
+   <p><span class="n">4.</span>There is no case three. So <span class="box">every sheet agrees at least 5/9 ≈ 55.6% of the time</span></p>
+   <p><span class="n">5.</span>What if the source uses a different sheet each time, at random? Then the agreement is an average of numbers that are all at least 5/9. An average can't be lower than everything it averages. Still ≥ 5/9.</p>
+   <p><span class="n">6.</span>Now quantum. 3 of the 9 pairs have equal dials: agree 100%. The other 6 differ by 60° or 120°, and cos²(60°) = cos²(120°) = ¼.</p>
+   <p style="padding-left:1.6em">(3 × 1 + 6 × ¼) / 9 = 4.5 / 9 = <span class="y">½ = 50%</span></p>
+   <p><span class="n">7.</span>50% is less than 55.6%. <span class="r">No sheet can do it.</span></p>
+  </div>
+  <div class="prose">
+  <p>Sit with how little that used. We assumed nothing about photons, waves or spin. We assumed only that <b>the result at Alice's end is settled by things at Alice's end</b> (her dial, and whatever her photon brought with it), not by Bob's dial; and that <b>the dials are chosen independently of the photons</b>. From that alone: at least 5 in 9. Nature, when you actually run it, says 1 in 2.</p>
+  </div>
+  <div class="col">
+   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
+   <p>Had a lady once swear her upstairs shower went cold every time the kitchen tap ran. She was right. Shared line, pressure drop. There's always a pipe. Thing is, these blokes checked for the pipe. Dials get picked after the photons leave, no time for anything to get across. And it's still fifty-fifty. Never had a job like it.<span class="who">Col</span></p>
+  </div>
+ </div>
+</section>
+
+<!-- 6 -->
+<section class="band" id="chsh">
+ <div class="in">
+  <div class="prose">
+  <h2>No local story can push past 2. Quantum mechanics reaches 2√2.</h2>
+  <p>The counting argument has a weak spot: it needs the pairs to agree <em>perfectly</em> at equal dials. Real detectors miss photons and real sources are imperfect, so perfect never happens. In 1969 Clauser, Horne, Shimony and Holt wrote a version that survives noise, and it's the one experiments actually test.</p>
+  <p>Alice now chooses between two settings, \(a\) or \(a'\). Bob between \(b\) or \(b'\). For each combination we measure the <em>correlation</em>:</p>
+  \[E(\alpha,\beta) = P(\text{agree}) - P(\text{disagree})\]
+  <p>It's \(+1\) for always agree, \(-1\) for always disagree, and 0 for no relationship. From the pair section, \(E = \cos^2\!\Delta - \sin^2\!\Delta = \cos 2\Delta\), where \(\Delta\) is the angle between the dials. Now combine four of them:</p>
+  \[S = E(a,b) + E(a,b') + E(a',b) - E(a',b')\]
+  </div>
+  <div class="board">
+   <h4>Why instructions can't beat 2</h4>
+   <p><span class="n">1.</span>On one run, the photons carry answers to every question: <span class="b">A</span> = Alice's ±1 at a, <span class="b">A′</span> at a′; <span class="g">B</span> = Bob's at b, <span class="g">B′</span> at b′.</p>
+   <p><span class="n">2.</span><span class="y">Locality lives here:</span> A doesn't care whether Bob picked b or b′. So the A in AB and the A in AB′ are <em>the same number</em>.</p>
+   <p><span class="n">3.</span>So for that run: AB + AB′ + A′B − A′B′ = <span class="b">A</span>(<span class="g">B + B′</span>) + <span class="b">A′</span>(<span class="g">B − B′</span>)</p>
+   <p><span class="n">4.</span>B and B′ are each +1 or −1. Either they're equal, so B − B′ = 0 and B + B′ = ±2. Or they're opposite, so B + B′ = 0 and B − B′ = ±2.</p>
+   <p><span class="n">5.</span>One bracket is 0, the other is ±2. Times ±1: the whole thing is <span class="box">exactly +2 or −2, on every run</span></p>
+   <p><span class="n">6.</span><span class="y">Free choice lives here:</span> the dials are picked independently of the photons, so each E is an average over the same population of runs. An average of things that are each ±2 lands between −2 and 2.</p>
+   <p><span class="n">7.</span>So <span class="box">−2 ≤ S ≤ 2</span> &nbsp;That's Bell's inequality, in the CHSH form.</p>
+  </div>
+  <div class="prose">
+  <p>Don't take step 5 on trust. Here are all sixteen ways to fill in \(A, A', B, B'\). Every single one gives \(\pm 2\).</p>
+  </div>
+  <div class="strat" id="strat" aria-label="All sixteen deterministic strategies and their S value"></div>
+  <div class="prose" style="margin-top:28px">
+  <p>Now let quantum mechanics play. Each term is \(\cos 2\Delta\) for its pair of dials. Find angles that push \(S\) past the dashed line.</p>
+  </div>
+  <div class="wid">
+   <div class="wgrid">
+    <canvas id="chc" aria-label="Circle showing the four dial directions: a and a prime in blue, b and b prime in gold."></canvas>
+    <div class="ctl">
+     <label for="ca"><span><b class="A">a</b> = <b id="caV"></b></span><input type="range" id="ca" min="0" max="180" step="0.5" value="0"></label>
+     <label for="cap"><span><b class="A">a′</b> = <b id="capV"></b></span><input type="range" id="cap" min="0" max="180" step="0.5" value="45"></label>
+     <label for="cb"><span><b class="B">b</b> = <b id="cbV"></b></span><input type="range" id="cb" class="gold" min="0" max="180" step="0.5" value="22.5"></label>
+     <label for="cbp"><span><b class="B">b′</b> = <b id="cbpV"></b></span><input type="range" id="cbp" class="gold" min="0" max="180" step="0.5" value="157.5"></label>
+     <div class="row"><button id="cbest">Best angles</button><button id="czero">All at 0°</button><button id="crand">Random</button></div>
+    </div>
+   </div>
+   <div class="terms" id="terms" style="margin-top:18px"></div>
+   <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:18px"><span class="big">S = <span id="sval"></span></span><span id="sverd" class="read"></span></div>
+   <div class="strk"><i id="sfill"></i><div class="tk" style="left:50%;border-color:var(--red)"><span class="R">2: best any instruction sheet can do</span></div><div class="tk" style="left:70.71%;border-color:var(--yel)"><span class="Y" style="top:auto;bottom:32px">2√2 ≈ 2.83</span></div></div>
+   <div class="row"><button id="crun" class="pri">Run 4,000 pairs at these settings</button></div>
+   <p class="read" id="cres" style="margin-top:8px"></p>
+  </div>
+  <div class="prose">
+  <p>The best angles put the four pairs of dials 22.5°, 22.5°, 22.5° and 67.5° apart. Each term is then \(\cos 45^\circ = 1/\sqrt2\) (the last one is \(-1/\sqrt2\), subtracted), so</p>
+  \[S = 4 \cdot \tfrac{1}{\sqrt{2}} = 2\sqrt{2} \approx 2.83.\]
+  <p>That's the biggest value quantum mechanics allows, a ceiling found by Boris Tsirelson in 1980. You can see why those angles work by plotting agreement against angle for both stories. The simplest instruction model (each pair carries a shared hidden arrow, and each photon passes if its filter is within 45° of the arrow) gives a straight line. Quantum mechanics gives a curve that bows above the line at small angles and below it at large ones. CHSH picks three pairs at 22.5°, where the curve wins, and one at 67.5°, where the curve loses on purpose, because that term is subtracted.</p>
+  </div>
+  <div class="wid">
+   <canvas id="lineplot" aria-label="Chart of agreement against angle. The hidden-arrow model is a straight line from 100 percent at 0 degrees to 0 at 90. The quantum curve, cos squared, sits above the line at 22.5 degrees (85 versus 75 percent) and below it at 67.5 degrees (15 versus 25 percent)."></canvas>
+  </div>
+ </div>
+</section>
+
+<!-- 7 -->
+<section class="band" id="verdict">
+ <div class="in">
+  <div class="prose">
+  <h2>Experiments side with quantum mechanics, so something on Einstein's list has to go</h2>
+  <p>This stopped being philosophy the moment Bell wrote down a number. People went and measured it.</p>
+  </div>
+  <div class="steps" id="steps"></div>
+  <p class="key">Whatever the world is made of, it is not separate things, each carrying its own local instructions.</p>
+  <div class="prose">
+  <p>That's the conclusion entanglement forces. Not a mood, not an interpretation: a measured number bigger than 2. But a conclusion like "not this" leaves a choice of what to give up, and the proof showed you exactly which assumptions it used. Every serious view of quantum mechanics drops at least one of them:</p>
+  </div>
+  <div class="cards">
+   <div class="card"><h3>Locality</h3><p>Alice's result really can depend on Bob's dial, instantly, across any distance.</p><span class="who">The road taken by Bohmian mechanics</span></div>
+   <div class="card"><h3>One outcome</h3><p>Every result happens; you just find yourself in one branch. Step 1 of the proof quietly assumed each run has single answers.</p><span class="who">The road taken by many-worlds</span></div>
+   <div class="card"><h3>Answers waiting to be read</h3><p>There was no fact about what Alice <em>would</em> have got at a′. Results are made by measuring, not uncovered.</p><span class="who">Roughly the Copenhagen and QBist roads</span></div>
+   <div class="card"><h3>Free dials</h3><p>The dial choices and the photons were correlated all along, from the start of the universe.</p><span class="who">Superdeterminism; few physicists accept the price</span></div>
+  </div>
+  <div class="prose">
+  <h3>What it does not let you do: send a message</h3>
+  <p>Before anyone gets excited about faster-than-light phones: Bob can't use this to talk to Alice. Below, Alice's dial is fixed at 0°. Twist Bob's dial and watch her lamp. Her pass rate stays a fair coin no matter what he does. The pattern only appears in the <em>agreement</em>, and you can only compute agreement by bringing both notebooks together, which happens at the speed of light or slower.</p>
+  </div>
+  <div class="wid wgrid">
+   <canvas id="nsig" aria-label="Live chart over time. Blue line: Alice's own pass rate, which stays at 50 percent. Yellow line: how often Alice and Bob agree, which moves when Bob turns his dial."></canvas>
+   <div class="ctl">
+    <label for="nb"><span><b class="B">Bob's</b> dial = <b id="nbV">0°</b></span><input type="range" id="nb" class="gold" min="0" max="90" value="0"></label>
+    <div class="read" id="nread"></div>
+   </div>
+  </div>
+  <div class="recap">
+   <h3 style="margin-top:0">The whole argument, on one card</h3>
+   <ol>
+    <li>At matching dials, entangled photons always agree. So if they carry instructions, they carry the same instructions.</li>
+    <li>Any shared instructions, with dials chosen freely and results settled locally, give \(S\) between −2 and 2. Four lines of arithmetic.</li>
+    <li>Quantum mechanics predicts \(2\sqrt2\). Experiments, with the dials chosen too late for any signal, measure well above 2.</li>
+    <li>So: no local instructions. And still no messages.</li>
+   </ol>
+  </div>
+  <div class="col">
+   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
+   <p>Thirty-one years, and the rule's always been: if two taps across town go hot and cold together, there's a pipe between 'em. Find the pipe. This is the first job where there's no pipe, nothing coming down it, and the logbooks still match. I've made my peace with it. Mostly. I still check the taps.<span class="who">Col</span></p>
+  </div>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="in prose">
+  <p>Further reading: J. S. Bell, "On the Einstein Podolsky Rosen paradox" (1964); Clauser, Horne, Shimony and Holt (1969); N. D. Mermin, "Bringing home the atomic world: quantum mysteries for anybody" (1981); Hensen et al., Nature 526 (2015). The simulations on this page use quantum mechanics' predictions with a random number generator; the experiments cited are real. Col is made up.</p>
+  <p><a href="/why/">← But why?</a> &nbsp;·&nbsp; <a href="/why/big-bang/">Next: the Big Bang</a> &nbsp;·&nbsp; <a href="/">mondayjeffrey.com</a></p>
+ </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+const D=Math.PI/180,TAU=Math.PI*2;
+const C={ink:'#ece8df',mut:'#a3a8b0',line:'#2b3038',blue:'#58c4dd',gold:'#f0ac5f',yel:'#ffe066',red:'#fc6255',teal:'#5cd0b3'};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const FONT='"Source Sans 3",system-ui,sans-serif';
+const cos2=d=>Math.cos(d*D)**2;
+const pct=v=>(v*100).toFixed(1)+'%';
+const deg=v=>(+v).toFixed(String(v).includes('.')&&+v%1?1:0)+'°';
+
+try{renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});}catch(e){}
+
+function fit(cv){
+ const r=cv.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+ const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));
+ const W=Math.round(w*dpr),H=Math.round(h*dpr);
+ if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+ const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+ return{x,w,h};
+}
+function ln(x,a,b,c,d){x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke();}
+function dot(x,a,b,r){x.beginPath();x.arc(a,b,r,0,TAU);x.fill();}
+function ring(x,a,b,r){x.beginPath();x.arc(a,b,r,0,TAU);x.stroke();}
+function txt(x,s,a,b,col,size,align,bold){x.fillStyle=col;x.font=`${bold?'600 ':''}${size||14}px ${FONT}`;x.textAlign=align||'left';x.textBaseline='middle';x.fillText(s,a,b);}
+function poly(x,pts){x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();}
+function arrow(x,a,b,c,d,col,wd){
+ x.strokeStyle=col;x.fillStyle=col;x.lineWidth=wd||3;
+ const ang=Math.atan2(d-b,c-a),hl=12;
+ ln(x,a,b,c-Math.cos(ang)*hl*.7,d-Math.sin(ang)*hl*.7);
+ poly(x,[[c,d],[c-hl*Math.cos(ang-.4),d-hl*Math.sin(ang-.4)],[c-hl*Math.cos(ang+.4),d-hl*Math.sin(ang+.4)]]);x.fill();
+}
+
+const scenes=[];
+function scene(id,draw,anim){const s={cv:$(id),draw,anim,vis:false,dirty:true};scenes.push(s);return s;}
+
+/* ---------- hero ---------- */
+const hv={t:0,next:.2,pairs:[],hist:[],lA:0,lB:0};
+function polar(x,px,py,R,dg,col){
+ x.save();
+ x.beginPath();x.arc(px,py,R,0,TAU);
+ const g=x.createLinearGradient(px-R,py-R,px+R,py+R);g.addColorStop(0,'rgba(120,150,175,.16)');g.addColorStop(1,'rgba(30,38,48,.35)');
+ x.fillStyle=g;x.fill();x.clip();
+ const th=dg*D,ux=Math.cos(th),uy=-Math.sin(th),nx=-uy,ny=ux;
+ x.strokeStyle='rgba(236,232,223,.2)';x.lineWidth=1;
+ for(let k=-6;k<=6;k++){const o=k*R/6.5;ln(x,px+nx*o-ux*R,py+ny*o-uy*R,px+nx*o+ux*R,py+ny*o+uy*R);}
+ x.restore();
+ x.strokeStyle=col;x.lineWidth=2;ring(x,px,py,R);
+ x.lineWidth=3.5;ln(x,px-ux*R*1.18,py-uy*R*1.18,px+ux*R*1.18,py+uy*R*1.18);
+}
+function lamp(x,px,py,r,col,v){
+ x.fillStyle='#1b1f25';dot(x,px,py,r);x.strokeStyle='#3a414b';x.lineWidth=1.5;ring(x,px,py,r);
+ if(v>0){const g=x.createRadialGradient(px,py,0,px,py,r*3.2);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=Math.min(1,v);x.fillStyle=g;dot(x,px,py,r*3.2);x.fillStyle=col;dot(x,px,py,r*.8);x.globalAlpha=1;}
+}
+function heroDraw(dt){
+ const {x,w,h}=fit(hv.cv);
+ const run=!RM;if(run)hv.t+=dt;
+ const t=hv.t+6;
+ const al=(30+t*7)%180,be=((al+58*Math.sin(t*.17))%180+180)%180;
+ const narrow=w<560;
+ const cy=h*.4,cx=w/2,R=Math.max(24,Math.min(h*.17,w*.09));
+ const pA=w*(narrow?.27:.24),pB=w-pA,lA=Math.max(R*.6,w*.075),lB=w-lA;
+ x.strokeStyle='rgba(255,255,255,.07)';x.lineWidth=1;ln(x,lA,cy,lB,cy);
+ if(run){hv.next-=dt;if(hv.next<=0){hv.next=.6;hv.pairs.push({d:0,rec:false,lit:false});}}
+ const L=cx-pA,Ld=cx-lA,sp=L/1.25;
+ for(const p of hv.pairs){
+  if(run)p.d+=sp*dt;
+  if(!p.rec&&p.d>=L){p.rec=true;p.a=Math.random()<.5;p.b=Math.random()<cos2(al-be)?p.a:!p.a;hv.hist.push([p.a,p.b]);if(hv.hist.length>200)hv.hist.shift();}
+  if(p.rec&&!p.lit&&p.d>=Ld){p.lit=true;if(p.a)hv.lA=1;if(p.b)hv.lB=1;}
+  for(const s of[-1,1]){
+   const pass=s<0?p.a:p.b;
+   if(p.rec&&!pass&&p.d>L+14)continue;
+   if(p.d>Ld)continue;
+   const px=cx+s*p.d,col=s<0?C.blue:C.gold;
+   x.strokeStyle=col;x.lineWidth=2;x.globalAlpha=p.rec&&!pass?Math.max(0,1-(p.d-L)/14):1;
+   x.beginPath();
+   for(let i=0;i<=18;i++){const xx=px-s*i*1.8,yy=cy+Math.sin(xx*.32-t*9)*5*(1-i/18);i?x.lineTo(xx,yy):x.moveTo(xx,yy);}
+   x.stroke();x.fillStyle='#fff';dot(x,px,cy,2.6);x.globalAlpha=1;
+  }
+ }
+ hv.pairs=hv.pairs.filter(p=>p.d<Ld+4);
+ if(run){hv.lA=Math.max(0,hv.lA-dt*2.2);hv.lB=Math.max(0,hv.lB-dt*2.2);}
+ // source
+ const g=x.createRadialGradient(cx,cy,0,cx,cy,R*1.1);g.addColorStop(0,'#fffbe0');g.addColorStop(.25,'rgba(255,224,102,.85)');g.addColorStop(1,'rgba(255,224,102,0)');
+ x.fillStyle=g;dot(x,cx,cy,R*1.1);
+ polar(x,pA,cy,R,al,C.blue);polar(x,pB,cy,R,be,C.gold);
+ lamp(x,lA,cy,R*.34,C.blue,hv.lA);lamp(x,lB,cy,R*.34,C.gold,hv.lB);
+ const fs=narrow?14:16;
+ txt(x,'Alice',pA,cy+R+24,C.blue,fs+2,'center',true);txt(x,`dial ${Math.round(al)}°`,pA,cy+R+46,C.mut,fs,'center');
+ txt(x,'Bob',pB,cy+R+24,C.gold,fs+2,'center',true);txt(x,`dial ${Math.round(be)}°`,pB,cy+R+46,C.mut,fs,'center');
+ txt(x,'source',cx,cy+R+24,C.mut,fs,'center');
+ if(!narrow)txt(x,`chance of a match right now: ${Math.round(cos2(al-be)*100)}%`,cx,cy-R-22,C.ink,fs,'center');
+ // history strip
+ const step=13,N=Math.max(4,Math.floor((w-40)/step)),hs=hv.hist.slice(-N),x0=(w-N*step)/2,y0=h-50;
+ hs.forEach((p,i)=>{
+  const xx=x0+i*step+step/2;
+  x.fillStyle=p[0]===p[1]?'rgba(92,208,179,.22)':'rgba(252,98,85,.26)';
+  x.fillRect(xx-5.5,y0-10,11,38);
+  for(const [k,col,yy] of [[0,C.blue,y0],[1,C.gold,y0+18]]){x.strokeStyle=col;x.fillStyle=col;x.lineWidth=1.5;if(p[k])dot(x,xx,yy,4);else ring(x,xx,yy,3.6);}
+ });
+}
+hv.cv=$('hero');scene('hero',heroDraw,true);
+
+/* ---------- one filter ---------- */
+const F={n:0,k:0,log:[]};
+function filtDraw(){
+ const {x,w,h}=fit($('filt'));
+ const ph=+$('phi').value,th=+$('theta').value;
+ const cx=w/2,cy=h/2,r=Math.min(w*.36,h*.4);
+ const S=(X,Y)=>[cx+X*r,cy-Y*r];
+ x.strokeStyle=C.line;x.lineWidth=1;ring(x,cx,cy,r);
+ const u=[Math.cos(th*D),Math.sin(th*D)],v=[Math.cos(ph*D),Math.sin(ph*D)];
+ const c=u[0]*v[0]+u[1]*v[1],k=Math.abs(c),sg=c<0?-1:1,uu=[u[0]*sg,u[1]*sg];
+ let n=[-uu[1],uu[0]];if(n[0]*v[0]+n[1]*v[1]>0)n=[-n[0],-n[1]];
+ poly(x,[[0,0],uu,[uu[0]+n[0],uu[1]+n[1]],n].map(p=>S(p[0],p[1])));
+ x.strokeStyle='rgba(255,224,102,.4)';x.lineWidth=1.2;x.setLineDash([5,5]);x.stroke();x.setLineDash([]);
+ poly(x,[[0,0],[uu[0]*k,uu[1]*k],[uu[0]*k+n[0]*k,uu[1]*k+n[1]*k],[n[0]*k,n[1]*k]].map(p=>S(p[0],p[1])));
+ x.fillStyle='rgba(255,224,102,.32)';x.fill();x.strokeStyle=C.yel;x.lineWidth=1.5;x.stroke();
+ const [a1,b1]=S(-u[0]*1.2,-u[1]*1.2),[a2,b2]=S(u[0]*1.2,u[1]*1.2);
+ x.strokeStyle=C.gold;x.lineWidth=3;ln(x,a1,b1,a2,b2);
+ const [tx,ty]=S(v[0],v[1]),[fx,fy]=S(u[0]*c,u[1]*c),[ox,oy]=S(0,0);
+ x.strokeStyle='rgba(236,232,223,.55)';x.lineWidth=1.3;x.setLineDash([4,4]);ln(x,tx,ty,fx,fy);x.setLineDash([]);
+ x.strokeStyle=C.yel;x.lineWidth=5;ln(x,ox,oy,fx,fy);
+ arrow(x,ox,oy,tx,ty,C.blue,3.5);
+ const [lx,ly]=S(v[0]*1.14,v[1]*1.14);txt(x,'photon',lx,ly,C.blue,14,'center',true);
+ const [gx,gy]=S(u[0]*1.32,u[1]*1.32);txt(x,'filter',gx,gy,C.gold,14,'center',true);
+}
+scene('filt',filtDraw,false);
+function filtUI(){
+ const ph=+$('phi').value,th=+$('theta').value,P=cos2(th-ph);
+ $('phiV').textContent=ph+'°';$('thetaV').textContent=th+'°';
+ $('fread').innerHTML=`Shadow length: cos(${th}° − ${ph}°) = <b>${Math.cos((th-ph)*D).toFixed(3)}</b><br>Square's area: <b class="Y">${P.toFixed(3)}</b>, so ${pct(P)} of photons get through.`;
+ $('fbar').style.width=(P*100)+'%';
+ $('ftally').textContent=F.n?`At these angles: ${F.k} of ${F.n} passed (${pct(F.k/F.n)}).`:'No photons fired yet.';
+ $('fstrip').innerHTML=F.log.map(o=>`<span class="d${o?' on':''}"></span>`).join('');
+ sc.filt.dirty=true;
+}
+function fireF(m){const P=cos2(+$('theta').value-+$('phi').value);for(let i=0;i<m;i++){const o=Math.random()<P;F.n++;if(o)F.k++;F.log.push(o);}F.log=F.log.slice(-60);filtUI();}
+for(const id of['phi','theta'])$(id).addEventListener('input',()=>{F.n=0;F.k=0;F.log=[];filtUI();});
+$('f1').onclick=()=>fireF(1);$('f100').onclick=()=>fireF(100);$('fclr').onclick=()=>{F.n=0;F.k=0;F.log=[];filtUI();};
+
+/* ---------- the pair ---------- */
+const P3={n:0,ag:0,aP:0,bP:0,log:[],bins:Array.from({length:19},()=>({n:0,k:0,sd:0}))};
+const dif=(a,b)=>{let d=Math.abs(a-b)%180;return d>90?180-d:d;};
+function pair(al,be,rec){
+ const a=Math.random()<.5,s=Math.random()<cos2(al-be),b=s?a:!a,d=dif(al,be),bi=P3.bins[Math.round(d/5)];
+ bi.n++;bi.sd+=d;if(s)bi.k++;
+ if(rec){P3.n++;if(s)P3.ag++;if(a)P3.aP++;if(b)P3.bP++;P3.log.push([a,b]);if(P3.log.length>60)P3.log.shift();}
+}
+function plotAxes(x,w,h,opt){
+ const L=46,Rr=16,T=16,B=46,W=w-L-Rr,H=h-T-B;
+ const X=d=>L+d/90*W,Y=p=>T+(1-p)*H;
+ x.strokeStyle=C.line;x.lineWidth=1;
+ for(const p of[0,.25,.5,.75,1]){ln(x,L,Y(p),L+W,Y(p));txt(x,Math.round(p*100)+'%',L-8,Y(p),C.mut,13,'right');}
+ for(let d=0;d<=90;d+=15){txt(x,d+'°',X(d),T+H+16,C.mut,13,'center');}
+ txt(x,'angle between the dials',L+W/2,h-6,C.mut,13,'center');
+ x.strokeStyle=C.yel;x.lineWidth=3;x.beginPath();for(let d=0;d<=90;d+=1){const xx=X(d),yy=Y(cos2(d));d?x.lineTo(xx,yy):x.moveTo(xx,yy);}x.stroke();
+ return{X,Y,L,W,T,H};
+}
+function pplotDraw(){
+ const {x,w,h}=fit($('pplot'));
+ const {X,Y,T,H}=plotAxes(x,w,h);
+ txt(x,'cos²(α − β)',X(40)+8,Y(cos2(40))-14,C.yel,14,'left',true);
+ const d=dif(+$('al').value,+$('be').value);
+ x.strokeStyle='rgba(236,232,223,.5)';x.lineWidth=1.2;x.setLineDash([4,4]);ln(x,X(d),T,X(d),T+H);x.setLineDash([]);
+ x.fillStyle=C.teal;
+ for(const b of P3.bins)if(b.n)dot(x,X(b.sd/b.n),Y(b.k/b.n),3+Math.min(5,Math.sqrt(b.n)/4));
+}
+scene('pplot',pplotDraw,false);
+function pairUI(){
+ const al=+$('al').value,be=+$('be').value;
+ $('alV').textContent=al+'°';$('beV').textContent=be+'°';
+ $('plog').innerHTML=P3.log.slice(-40).map(p=>`<span class="pc ${p[0]===p[1]?'s':'x'}"><i class="a${p[0]?' on':''}"></i><i class="b${p[1]?' on':''}"></i></span>`).join('');
+ const n=P3.n,f=v=>n?pct(v/n):'–';
+ $('pstats').innerHTML=[
+  ['They agreed',n?`${P3.ag} / ${n}`:'–','T'],
+  ['Prediction, cos²(α − β)',pct(cos2(al-be)),'Y'],
+  ['Alice\'s photon passed',f(P3.aP),'A'],
+  ['Bob\'s photon passed',f(P3.bP),'B']
+ ].map(s=>`<div class="stat"><small>${s[0]}</small><b class="${s[2]}">${s[1]}</b></div>`).join('');
+ sc.pplot.dirty=true;
+}
+function fireP(m){const al=+$('al').value,be=+$('be').value;for(let i=0;i<m;i++)pair(al,be,true);pairUI();}
+for(const id of['al','be'])$(id).addEventListener('input',()=>{P3.n=P3.ag=P3.aP=P3.bP=0;P3.log=[];pairUI();});
+$('p1').onclick=()=>fireP(1);$('p100').onclick=()=>fireP(100);
+$('psweep').onclick=()=>{for(let i=0;i<4000;i++){const a=Math.random()*180,d=Math.round(Math.random()*18)*5;pair(a,a+d,false);}pairUI();};
+$('pclr').onclick=()=>{P3.bins.forEach(b=>{b.n=b.k=b.sd=0;});P3.n=P3.ag=P3.aP=P3.bP=0;P3.log=[];pairUI();};
+
+/* ---------- factoring ---------- */
+function facDraw(){
+ const {x,w,h}=fit($('fac'));
+ const fa=+$('fa').value*D,fb=+$('fb').value*D;
+ const a=Math.cos(fa),b=Math.sin(fa),c=Math.cos(fb),d=Math.sin(fb),s=Math.SQRT1_2;
+ const G=[[[a*c,a*d],[b*c,b*d]],[[s,0],[0,s]]];
+ const gap=w>520?50:22,lab=30,cell=Math.max(34,Math.min((w-gap-2*lab-8)/4,(h-78)/2));
+ const tot=2*(lab+2*cell)+gap,x0=(w-tot)/2,y0=58;
+ ['Two separate photons','The entangled pair'].forEach((title,gi)=>{
+  const gx=x0+lab+gi*(2*cell+gap+lab);
+  txt(x,title,gx+cell,18,gi?C.yel:C.ink,15,'center',true);
+  ['H','V'].forEach((l,i)=>{txt(x,l,gx+cell*i+cell/2,y0-12,C.gold,14,'center',true);txt(x,l,gx-14,y0+cell*i+cell/2,C.blue,14,'center',true);});
+  for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+   const v=G[gi][i][j],cx=gx+j*cell+cell/2,cy=y0+i*cell+cell/2,sd=Math.abs(v)*cell*.94;
+   x.strokeStyle=C.line;x.lineWidth=1;x.strokeRect(gx+j*cell,y0+i*cell,cell,cell);
+   if(sd>.5){x.fillStyle=v>=0?'rgba(88,196,221,.85)':'rgba(252,98,85,.85)';x.fillRect(cx-sd/2,cy-sd/2,sd,sd);}
+  }
+ });
+ txt(x,'rows: photon A   ·   columns: photon B',w/2,h-10,C.mut,13,'center');
+}
+scene('fac',facDraw,false);
+function facUI(){
+ const fa=+$('fa').value,fb=+$('fb').value,a=Math.cos(fa*D),b=Math.sin(fa*D),c=Math.cos(fb*D),d=Math.sin(fb*D);
+ $('faV').textContent=fa+'°';$('fbV').textContent=fb+'°';
+ const det=a*c*b*d-a*d*b*c,ov=(a*c+b*d)**2/2;
+ $('facread').innerHTML=`Separate photons: (top-left)(bottom-right) − (top-right)(bottom-left) = <b class="Y">${Math.abs(det)<1e-9?'0.000':det.toFixed(3)}</b><br>Entangled pair: <b class="Y">0.500</b><br><br>Overlap of your two photons with the entangled pair: <b>${pct(ov)}</b> <span class="mut">(it never gets past 50%)</span>`;
+ sc.fac.dirty=true;
+}
+for(const id of['fa','fb'])$(id).addEventListener('input',facUI);
+
+/* ---------- instruction sheets ---------- */
+let sheet=[1,1,0];const ANG=[0,60,120];
+const agreeCount=s=>{let k=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(s[i]===s[j])k++;return k;};
+const lab=s=>s.map(v=>v?'P':'B').join(' ');
+function sheetUI(){
+ sheet.forEach((v,i)=>{const b=$('s'+i);b.textContent=`${ANG[i]}°: ${v?'pass':'block'}`;b.className=v?'on':'off';b.setAttribute('aria-pressed',v?'true':'false');});
+ let g='<tr><th></th><th colspan="3" class="B">Bob\'s dial</th></tr><tr><th class="A">Alice</th>'+ANG.map(a=>`<th class="B">${a}°</th>`).join('')+'</tr>';
+ g+=ANG.map((a,i)=>`<tr><th class="A">${a}°</th>`+ANG.map((b,j)=>sheet[i]===sheet[j]?'<td class="s">same</td>':'<td class="x">diff</td>').join('')+'</tr>').join('');
+ $('sgrid').innerHTML=g;
+ const k=agreeCount(sheet);
+ $('scount').innerHTML=`<b>${k} of 9</b> dial pairs agree: <b>${pct(k/9)}</b>`;
+ const all=[];for(let m=0;m<8;m++)all.push([m>>2&1,m>>1&1,m&1]);
+ $('schips').innerHTML=all.map(s=>`<button data-s="${s.join('')}" class="${s.join('')===sheet.join('')?'sel':''}">${lab(s)}<small>${agreeCount(s)}/9 agree</small></button>`).join('');
+ $('bS').style.width=(k/9*100)+'%';$('bSv').textContent=pct(k/9);
+}
+[0,1,2].forEach(i=>$('s'+i).onclick=()=>{sheet[i]=1-sheet[i];sheetUI();});
+$('schips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){sheet=b.dataset.s.split('').map(Number);sheetUI();}});
+function simSheets(rand){
+ const N=3000;let ks=0,kq=0;
+ for(let r=0;r<N;r++){
+  const s=rand?[Math.random()<.5?1:0,Math.random()<.5?1:0,Math.random()<.5?1:0]:sheet;
+  const i=Math.floor(Math.random()*3),j=Math.floor(Math.random()*3);
+  if(s[i]===s[j])ks++;
+  if(i===j||Math.random()<.25)kq++;
+ }
+ $('mS').style.width=(ks/N*100)+'%';$('mSv').textContent=pct(ks/N);
+ $('mQ').style.width=(kq/N*100)+'%';$('mQv').textContent=pct(kq/N);
+ document.querySelector('#sbars .bar:nth-child(3) span').textContent=rand?'Random sheets, simulated':'Your sheet, simulated';
+}
+$('srun').onclick=()=>simSheets(false);$('srand').onclick=()=>simSheets(true);
+
+/* ---------- CHSH ---------- */
+const CH=['ca','cap','cb','cbp'];
+const E=(p,q)=>Math.cos(2*(p-q)*D);
+{
+ const rows=[];for(const A of[1,-1])for(const Ap of[1,-1])for(const B of[1,-1])for(const Bp of[1,-1]){const v=A*B+A*Bp+Ap*B-Ap*Bp;const sg=n=>n>0?'+':'−';rows.push(`<div><span>${sg(A)} ${sg(Ap)} ${sg(B)} ${sg(Bp)}</span><b>${v>0?'+2':'−2'}</b></div>`);}
+ $('strat').innerHTML='<div style="background:none"><span class="mut">A A′ B B′</span><b class="mut">S</b></div>'+rows.join('');
+}
+function chDraw(){
+ const {x,w,h}=fit($('chc'));
+ const v=CH.map(id=>+$(id).value),cx=w/2,cy=h/2,r=Math.min(w*.38,h*.4);
+ x.strokeStyle=C.line;x.lineWidth=1;ring(x,cx,cy,r);ln(x,cx-r-8,cy,cx+r+8,cy);
+ const lb=['a','a′','b','b′'],cl=[C.blue,C.blue,C.gold,C.gold];
+ v.forEach((dg,i)=>{
+  const ux=Math.cos(dg*D),uy=-Math.sin(dg*D);
+  x.strokeStyle=cl[i];x.lineWidth=3;x.setLineDash(i%2?[7,5]:[]);ln(x,cx-ux*r,cy-uy*r,cx+ux*r,cy+uy*r);x.setLineDash([]);
+  x.fillStyle=cl[i];dot(x,cx+ux*r,cy+uy*r,4);
+  txt(x,lb[i],cx+ux*(r+18),cy+uy*(r+18),cl[i],16,'center',true);
+ });
+}
+scene('chc',chDraw,false);
+function chUI(){
+ const [a,ap,b,bp]=CH.map(id=>+$(id).value);
+ CH.forEach(id=>$(id+'V').textContent=deg($(id).value));
+ const t=[E(a,b),E(a,bp),E(ap,b),-E(ap,bp)],names=['E(a, b)','E(a, b′)','E(a′, b)','− E(a′, b′)'];
+ const S=t.reduce((p,q)=>p+q,0);
+ $('terms').innerHTML=t.map((v,i)=>`<div class="term"><span>${names[i]}</span><div class="ztrk"><i style="left:${v>=0?50:50+v*50}%;width:${Math.abs(v)*50}%;background:${v>=0?'var(--teal)':'var(--red)'}"></i></div><b>${v>=0?'+':'−'}${Math.abs(v).toFixed(3)}</b></div>`).join('');
+ $('sval').textContent=S.toFixed(3);
+ const over=Math.abs(S)>2.0005;
+ $('sval').className=over?'Y':'';
+ $('sverd').innerHTML=over?'<b class="Y">Past 2.</b> No instruction sheet can do this.':'Within ±2. A local instruction sheet could fake this.';
+ $('sfill').style.width=Math.min(100,Math.abs(S)/4*100)+'%';
+ $('sfill').style.background=over?'var(--yel)':'#6b7078';
+ sc.chc.dirty=true;
+}
+CH.forEach(id=>$(id).addEventListener('input',()=>{$('cres').textContent='';chUI();}));
+const setCH=v=>{CH.forEach((id,i)=>$(id).value=v[i]);$('cres').textContent='';chUI();};
+$('cbest').onclick=()=>setCH([0,45,22.5,157.5]);
+$('czero').onclick=()=>setCH([0,0,0,0]);
+$('crand').onclick=()=>setCH(CH.map(()=>Math.round(Math.random()*360)/2));
+$('crun').onclick=()=>{
+ const v=CH.map(id=>+$(id).value),pr=[[0,2],[0,3],[1,2],[1,3]],sum=[0,0,0,0],n=[0,0,0,0];
+ for(let r=0;r<4000;r++){const k=Math.floor(Math.random()*4),[i,j]=pr[k];const A=Math.random()<.5?1:-1,B=Math.random()<cos2(v[i]-v[j])?A:-A;sum[k]+=A*B;n[k]++;}
+ const e=sum.map((s,k)=>s/Math.max(1,n[k])),S=e[0]+e[1]+e[2]-e[3];
+ const err=Math.sqrt(e.reduce((p,q,k)=>p+(1-q*q)/Math.max(1,n[k]),0));
+ $('cres').innerHTML=`Measured from 4,000 simulated pairs: <b class="${Math.abs(S)-2>2*err?'Y':''}">S = ${S.toFixed(2)} ± ${err.toFixed(2)}</b>${Math.abs(S)-2>2*err?', clearly past 2.':'.'}`;
+};
+function linePlotDraw(){
+ const {x,w,h}=fit($('lineplot'));
+ const {X,Y}=plotAxes(x,w,h);
+ x.strokeStyle=C.ink;x.lineWidth=2.5;x.setLineDash([8,6]);ln(x,X(0),Y(1),X(90),Y(0));x.setLineDash([]);
+ txt(x,'quantum: cos²',X(36)+8,Y(cos2(36))-16,C.yel,14,'left',true);
+ txt(x,'hidden arrow: straight line',X(52)+10,Y(1-52/90)-16,C.ink,14,'left',true);
+ for(const d of[22.5,67.5]){
+  const q=cos2(d),l=1-d/90,qa=q>l;
+  x.strokeStyle='rgba(236,232,223,.35)';x.lineWidth=1;ln(x,X(d),Y(Math.max(q,l)),X(d),Y(Math.min(q,l)));
+  x.fillStyle=C.yel;dot(x,X(d),Y(q),5);x.fillStyle=C.ink;dot(x,X(d),Y(l),4.5);
+  txt(x,`${Math.round(q*100)}%`,X(d)-10,Y(q)+(qa?-12:14),C.yel,14,'right',true);
+  txt(x,`${Math.round(l*100)}%`,X(d)-10,Y(l)+(qa?14:-12),C.ink,14,'right',true);
+ }
+}
+scene('lineplot',linePlotDraw,false);
+
+/* ---------- verdict ---------- */
+$('steps').innerHTML=[
+ ['1935','Einstein, Podolsky and Rosen argue that quantum mechanics must be incomplete: the correlations must come from something the theory leaves out.'],
+ ['1964','John Bell shows that "something left out", if it is local, makes predictions that disagree with quantum mechanics. The question becomes an experiment.'],
+ ['1972','Stuart Freedman and John Clauser, at Berkeley, see the first violation, using photon pairs from calcium atoms.'],
+ ['1982','Alain Aspect\'s group in Paris measures S ≈ 2.70, past 2 by about 40 standard errors, then repeats the test with the settings switched while the photons are in flight.'],
+ ['2015','The first tests that close the main loopholes at once: Delft (electron spins 1.3 km apart, S = 2.42 ± 0.20), then Vienna and NIST with photons.'],
+ ['2022','Nobel Prize in Physics to Aspect, Clauser and Anton Zeilinger, "for experiments with entangled photons, establishing the violation of Bell inequalities".']
+].map(s=>`<div class="step"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+
+const NS={win:[],sA:[],sG:[],acc:0,marks:[],cnt:0};
+function nsPairs(m){const be=+$('nb').value;for(let i=0;i<m;i++){const a=Math.random()<.5,s=Math.random()<cos2(be);NS.win.push([a,s]);}if(NS.win.length>600)NS.win.splice(0,NS.win.length-600);}
+function nsPoint(){const n=NS.win.length||1;let a=0,s=0;for(const p of NS.win){if(p[0])a++;if(p[1])s++;}NS.sA.push(a/n);NS.sG.push(s/n);NS.cnt++;if(NS.sA.length>220){NS.sA.shift();NS.sG.shift();}NS.marks=NS.marks.filter(m=>m>NS.cnt-220);}
+function nsDraw(dt){
+ if(!RM){NS.acc+=dt;while(NS.acc>.06){NS.acc-=.06;nsPairs(12);nsPoint();}}
+ const {x,w,h}=fit($('nsig'));
+ const L=44,Rr=12,T=12,B=12,W=w-L-Rr,H=h-T-B,Y=p=>T+(1-p)*H,X=i=>L+i/219*W;
+ x.strokeStyle=C.line;x.lineWidth=1;
+ for(const p of[0,.5,1]){ln(x,L,Y(p),L+W,Y(p));txt(x,Math.round(p*100)+'%',L-8,Y(p),C.mut,13,'right');}
+ const off=220-NS.sA.length;
+ x.strokeStyle='rgba(240,172,95,.5)';x.setLineDash([3,4]);
+ for(const m of NS.marks){const i=m-(NS.cnt-NS.sA.length)+off;if(i>=0)ln(x,X(i),T,X(i),T+H);}
+ x.setLineDash([]);
+ for(const [arr,col] of[[NS.sG,C.yel],[NS.sA,C.blue]]){x.strokeStyle=col;x.lineWidth=2.5;x.beginPath();arr.forEach((v,i)=>{const xx=X(i+off),yy=Y(v);i?x.lineTo(xx,yy):x.moveTo(xx,yy);});x.stroke();}
+ const la=NS.sA[NS.sA.length-1],lg=NS.sG[NS.sG.length-1];
+ if(la!=null){
+  let ya=Y(la)-12,yg=Y(lg)-12;if(Math.abs(ya-yg)<18){if(lg>la){yg=ya-18;}else{yg=ya+30;}}
+  txt(x,'Alice alone',L+6,ya,C.blue,14,'left',true);txt(x,'agreement',L+6,Math.max(T+8,Math.min(T+H-8,yg)),C.yel,14,'left',true);
+  $('nread').innerHTML=`<b class="A">Alice's lamp</b> lights ${pct(la)} of the time.<br><b class="Y">Agreement</b> (needs both notebooks): ${pct(lg)}. Prediction: ${pct(cos2(+$('nb').value))}.`;
+ }
+}
+scene('nsig',nsDraw,true);
+$('nb').addEventListener('input',()=>{$('nbV').textContent=$('nb').value+'°';NS.marks.push(NS.cnt);if(RM){for(let i=0;i<30;i++){nsPairs(20);nsPoint();}sc.nsig.dirty=true;}});
+nsPairs(600);for(let i=0;i<220;i++){nsPairs(12);nsPoint();}
+
+/* ---------- loop ---------- */
+const sc={};scenes.forEach(s=>sc[s.cv.id]=s);
+const vio=new IntersectionObserver(es=>{for(const e of es){const s=sc[e.target.id];if(s){s.vis=e.isIntersecting;s.dirty=true;}}},{rootMargin:'100px'});
+const rso=new ResizeObserver(es=>{for(const e of es){const s=sc[e.target.id];if(s)s.dirty=true;}});
+scenes.forEach(s=>{vio.observe(s.cv);rso.observe(s.cv);});
+let last=performance.now();
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ for(const s of scenes)if(s.vis&&(s.dirty||(s.anim&&!RM))){s.dirty=false;try{s.draw(dt);}catch(e){console.error(e);}}
+ requestAnimationFrame(loop);
+}
+filtUI();pairUI();facUI();sheetUI();chUI();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>scenes.forEach(s=>s.dirty=true));
+requestAnimationFrame(loop);
+
+/* keep slider positions across a page reload */
+const hot=window.claude&&window.claude.hot,ranges=[...document.querySelectorAll('input[type=range]')];
+const boot=d=>{if(!d)return;for(const r of ranges)if(d[r.id]!=null&&d[r.id]!==r.value){r.value=d[r.id];r.dispatchEvent(new Event('input'));}};
+if(hot){try{hot.snapshot(()=>Object.fromEntries(ranges.map(r=>[r.id,r.value])));hot.ready?hot.ready(boot):boot(hot.data);}catch(e){}}
+}
+</script>
+</body>
+</html>
