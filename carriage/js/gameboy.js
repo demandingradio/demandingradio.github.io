@@ -9,6 +9,7 @@ export const CARTS = [
   { id: 'freight', title: 'FREIGHT', file: 'carts/freight.gb', save: 'freight_sram', label: labelFreight },
   { id: 'sandboxx', title: 'SANDBOXX', file: 'carts/sandboxx.gb', save: 'sandboxx_sram', label: labelSandboxx },
   { id: 'lamplight', title: 'LAMPLIGHT', file: 'carts/lamplight.gb', save: 'lamplight_sram', label: labelLamplight },
+  { id: 'longway', title: 'THE LONG WAY ROUND', file: 'carts/longway.gb', save: 'longway_sram', label: labelLongWay },
 ];
 const W = 0.09, H = 0.148, D = 0.03;
 
@@ -88,6 +89,23 @@ function labelLamplight() {
   g.fillStyle = '#0c0906'; g.fillRect(0, 0, 400, 124);
   g.fillStyle = '#f2c46b'; g.font = 'bold 58px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('LAMPLIGHT', 200, 70);
   g.font = '20px "Courier New", monospace'; g.fillStyle = '#b8894a'; g.fillText('down, before the oil runs out', 200, 106);
+  return c;
+}
+
+function labelLongWay() {
+  const { c, g } = labelBase('#16243a');
+  // dusk over the sea: a sloop under sail, islands, and a far lantern lit on the horizon
+  const sky = g.createLinearGradient(0, 0, 0, 230); sky.addColorStop(0, '#1b2b48'); sky.addColorStop(0.55, '#a25a4a'); sky.addColorStop(1, '#e9a35c');
+  g.fillStyle = sky; g.fillRect(0, 0, 400, 230);
+  const sea = g.createLinearGradient(0, 230, 0, 320); sea.addColorStop(0, '#2c4a66'); sea.addColorStop(1, '#0f1c2c'); g.fillStyle = sea; g.fillRect(0, 230, 400, 90);
+  g.fillStyle = 'rgba(255,214,150,0.5)'; for (let y = 236; y < 320; y += 7) { const w = 8 + (y - 236) * 0.6; g.fillRect(338 - w / 2, y, w, 2); }
+  g.fillStyle = '#1a2436'; g.beginPath(); g.moveTo(0, 232); g.quadraticCurveTo(60, 196, 130, 232); g.fill();
+  g.beginPath(); g.moveTo(250, 232); g.quadraticCurveTo(290, 214, 320, 232); g.fill();
+  g.fillStyle = '#1a2436'; g.fillRect(335, 196, 6, 36); g.fillStyle = '#ffe2a0'; g.fillRect(334, 190, 8, 7);
+  const lamp = g.createRadialGradient(338, 193, 2, 338, 193, 60); lamp.addColorStop(0, 'rgba(255,226,160,0.8)'); lamp.addColorStop(1, 'rgba(255,226,160,0)'); g.fillStyle = lamp; g.fillRect(270, 130, 140, 130);
+  pix(g, ['....a.......', '....ab......', '....abb.....', '....abbb....', '....abbbb...', '....abbbbb..', '....abbbbbb.', '....a.......', 'cccccccccccc', '.cccccccccc.', '..cccccccc..'], 150, 196, 6, { a: '#2a1c12', b: '#f1e4c6', c: '#3a2416' });
+  g.fillStyle = '#f6e3b4'; g.font = 'bold 40px Georgia, serif'; g.textAlign = 'center'; g.fillText('THE LONG', 200, 56); g.fillText('WAY ROUND', 200, 98);
+  g.font = 'italic 19px Georgia, serif'; g.fillStyle = '#f0c98a'; g.fillText('a voyage in eight harbours', 200, 130);
   return c;
 }
 
@@ -192,16 +210,16 @@ export function buildCart(def) {
   return g;
 }
 
-// the walnut case on the table: four upright slots, label side towards the armchair
+// the walnut case on the table: an upright slot for each cartridge, label side towards the armchair
 export function buildCase() {
   const g = new THREE.Group();
   const wal = T.maps(T.walnut(256, 256, [0.24, 0.12, 0.06]), [1, 1]);
   const m = new THREE.MeshPhysicalMaterial({ ...wal, clearcoat: 0.7, clearcoatRoughness: 0.15 });
   const felt = new THREE.MeshStandardMaterial({ color: 0x2a0c12, roughness: 1 });
-  const L = 0.27, Dp = 0.05, Hh = 0.03;
+  const N = CARTS.length, L = 0.07 + (N - 1) * 0.0667, Dp = 0.05, Hh = 0.03;
   const base = new THREE.Mesh(roundedBox(L, Hh, Dp, 0.004), m); base.position.y = Hh / 2; base.castShadow = base.receiveShadow = true; g.add(base);
   const slots = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < N; i++) {
     const x = -L / 2 + 0.035 + i * 0.0667;
     const f = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.001, 0.012), felt); f.position.set(x, Hh + 0.0006, 0); g.add(f);
     slots.push(new THREE.Matrix4().compose(new THREE.Vector3(x, Hh + 0.0325 - 0.012, 0), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), new THREE.Vector3(1, 1, 1)));
