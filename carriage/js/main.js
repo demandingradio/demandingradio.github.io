@@ -10,6 +10,7 @@ import { Sound } from './audio.js';
 import { PS1, PSKEY, buildTV, buildConsole, buildPad, buildCable } from './ps1.js';
 import { Post } from './post.js';
 import { Library } from './library.js';
+import { addWife } from './people.js';
 import { buildUse } from './use.js';
 import { Weather, WX_U, STATES } from './weather.js';
 import { clamp, damp, lerp } from './util.js';
@@ -46,6 +47,7 @@ function setLayer(o, l) { o.traverse((m) => m.layers.set(l)); }
 let room, train, world, gb, cartObjs = [], caseObj, emu, snd, roms = {};
 let use = null;          // everything else on the train you can use: doors, blinds, seats, food, games (use.js)
 let lib = null;          // the library car's books (library.js): lib.reading while one is open in your hands
+let wife = null;         // your wife, standing in the compartment (people.js)
 // the games car's console: ps runs the emulator; PSM.on while you sit at its TV
 let ps = null, tvObj = null, conObj = null; const PSM = { on: false, k: 0 };
 const ledMats = {}; const ledOnMat = () => ledMats.on || (ledMats.on = new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 2 })); const ledOffMat = () => ledMats.off || (ledMats.off = new THREE.MeshStandardMaterial({ color: 0x102010, roughness: 0.4 }));
@@ -396,6 +398,8 @@ async function boot() {
     lib.toast = (a, b) => toast(a, b); lib.sfx = (k) => snd && snd.sfx(k); lib.onChange = () => updateHelp();
     await lib.load();
   } catch (err) { console.warn('the library stays shut:', err.message); if (lib && !lib.mesh) lib = null; }
+  status('your wife is getting ready'); await nextFrame();
+  try { wife = await addWife(room); } catch (err) { console.warn('she missed the train:', err.message); }
   status('laying the line'); await nextFrame();
   status('fetching the sky'); await nextFrame();
   const assets = { sky: await loadSky(), ground: await loadGround(), trees: await loadTrees() };
@@ -577,4 +581,4 @@ function frame(ms) {
 }
 boot().catch((e) => { $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
 // a handle for testing from the console
-window.CARRIAGE = { step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; }, get ps() { return ps; }, sitTV, leaveTV, PSM, get lib() { return lib; }, get use() { return use; } };
+window.CARRIAGE = { step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; }, get ps() { return ps; }, sitTV, leaveTV, PSM, get lib() { return lib; }, get use() { return use; }, get wife() { return wife; } };
