@@ -8,6 +8,7 @@ export const CARTS = [
   { id: 'again', title: 'AGAIN', file: 'carts/again.gb', save: 'again_sram', label: labelAgain },
   { id: 'freight', title: 'FREIGHT', file: 'carts/freight.gb', save: 'freight_sram', label: labelFreight },
   { id: 'sandboxx', title: 'SANDBOXX', file: 'carts/sandboxx.gb', save: 'sandboxx_sram', label: labelSandboxx },
+  { id: 'lamplight', title: 'LAMPLIGHT', file: 'carts/lamplight.gb', save: 'lamplight_sram', label: labelLamplight },
 ];
 const W = 0.09, H = 0.148, D = 0.03;
 
@@ -64,6 +65,29 @@ function labelSandboxx() {
   pix(g, ['.bb.', '.bb.', 'bbbb', '.bb.', 'b..b'], 262, 160, 5, { b: '#14141a' });
   g.fillStyle = '#ffffff'; g.font = 'bold 60px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('SANDBOXX', 200, 70);
   g.font = '20px "Courier New", monospace'; g.fillStyle = '#1c2a40'; g.fillText('everything does something', 200, 104);
+  return c;
+}
+function labelLamplight() {
+  const { c, g } = labelBase('#0c0906');
+  // a stone corridor going off into the dark, lit from the near end by a lamp
+  const vx = 200, vy = 214, poly = (pts, fill) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = fill; g.fill(); };
+  const lin = (x0, x1, a, b) => { const q = g.createLinearGradient(x0, 0, x1, 0); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
+  poly([[0, 130], [vx - 34, vy - 26], [vx - 34, vy + 26], [0, 320]], lin(0, vx - 34, '#8a6a3e', '#140e08'));
+  poly([[400, 130], [vx + 34, vy - 26], [vx + 34, vy + 26], [400, 320]], lin(400, vx + 34, '#7a5c34', '#140e08'));
+  const fl = g.createLinearGradient(0, 320, 0, vy + 26); fl.addColorStop(0, '#4a3820'); fl.addColorStop(1, '#0c0906');
+  poly([[0, 320], [vx - 34, vy + 26], [vx + 34, vy + 26], [400, 320]], fl);
+  poly([[vx - 34, vy - 26], [vx + 34, vy - 26], [vx + 34, vy + 26], [vx - 34, vy + 26]], '#080604');
+  // block seams on the walls, closer together into the distance
+  g.strokeStyle = 'rgba(10,6,3,0.75)'; g.lineWidth = 3;
+  for (let i = 0; i < 6; i++) { const t = 1 - Math.pow(0.62, i + 0.6), xl = t * (vx - 34), yt = 130 + t * (vy - 26 - 130), yb = 320 + t * (vy + 26 - 320); g.beginPath(); g.moveTo(xl, yt); g.lineTo(xl, yb); g.moveTo(400 - xl, yt); g.lineTo(400 - xl, yb); g.stroke(); }
+  // the way down: stripes, faint, at the far end
+  g.fillStyle = 'rgba(242,196,107,0.35)'; for (let y = vy - 22; y < vy + 24; y += 6) g.fillRect(vx - 26, y, 52, 2);
+  // an oil can on the floor, and the lamp's glow over everything
+  pix(g, ['..aa...', '.a..a..', '.bbbbc.', 'bbbbbbc', 'bdddbb.', 'bbbbbb.'], 248, 262, 6, { a: '#3a2a16', b: '#c99a52', c: '#3a2a16', d: '#6b4a24' });
+  const glow = g.createRadialGradient(200, 300, 10, 200, 300, 300); glow.addColorStop(0, 'rgba(255,200,110,0.30)'); glow.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = glow; g.fillRect(0, 0, 400, 320);
+  g.fillStyle = '#0c0906'; g.fillRect(0, 0, 400, 124);
+  g.fillStyle = '#f2c46b'; g.font = 'bold 58px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('LAMPLIGHT', 200, 70);
+  g.font = '20px "Courier New", monospace'; g.fillStyle = '#b8894a'; g.fillText('down, before the oil runs out', 200, 106);
   return c;
 }
 
