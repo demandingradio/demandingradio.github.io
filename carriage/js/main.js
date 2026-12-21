@@ -451,8 +451,10 @@ function frame(ms) {
   const pzRel = P.z - (16 - carAt(P.z)) * PITCH;
   for (const ax0 of [5.25, 7.75, -11.25, -13.75]) { const ax = ax0 - pzRel, ph = ((travelAbs + ax) % 25 + 25) % 25; j += Math.exp(-ph / (speed * 0.05)) * (ax > 0 ? 1 : 0.4); }
   shake.x = Math.sin(t * 0.83) * 0.004 + Math.sin(t * 2.1) * 0.0015; shake.z = Math.sin(t * 0.61 + 1) * 0.003;
-  const jolt = { y: -j * 0.0025, p: j * 0.0012 };
-  placeCamera(dt, jolt, shake.x * 0.6);
+  // holding the handheld to play, the view keeps still (the knocks are still heard)
+  const still = 1 - holdK;
+  const jolt = { y: -j * 0.0025 * still, p: j * 0.0012 * still };
+  placeCamera(dt, jolt, shake.x * 0.6 * still);
   // in the compartment the sun's shadows are drawn tight round it; elsewhere a wider box follows you
   const inRoom = P.x > -1.34 && Math.abs(P.z) < 2.64;
   const ws = world.update(dt, t, { speed, hours, wx: weather, anchor: inRoom ? tmpV.set(0.3, 1.0, 0) : tmpV.set(CX, 1.0, P.z), pz: P.z, shadowR: inRoom ? 3.8 : 6.5 });
