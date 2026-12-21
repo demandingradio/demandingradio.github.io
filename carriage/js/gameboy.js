@@ -7,6 +7,7 @@ import { roundedBox, slab } from './util.js';
 export const CARTS = [
   { id: 'again', title: 'AGAIN', file: 'carts/again.gb', save: 'again_sram', label: labelAgain },
   { id: 'freight', title: 'FREIGHT', file: 'carts/freight.gb', save: 'freight_sram', label: labelFreight },
+  { id: 'sandboxx', title: 'SANDBOXX', file: 'carts/sandboxx.gb', save: 'sandboxx_sram', label: labelSandboxx },
 ];
 const W = 0.09, H = 0.148, D = 0.03;
 
@@ -39,6 +40,30 @@ function labelFreight() {
   g.fillStyle = '#2a1408'; g.fillRect(80, 222, 240, 12); for (const x of [110, 290]) { g.beginPath(); g.arc(x, 244, 13, 0, 7); g.fill(); }
   g.fillStyle = '#fff1d0'; g.font = 'bold 66px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('FREIGHT', 200, 90);
   g.font = '20px "Courier New", monospace'; g.fillStyle = '#ffe2b0'; g.fillText('stack it, ship it', 200, 128);
+  return c;
+}
+function labelSandboxx() {
+  const { c, g } = labelBase('#20304a');
+  const grd = g.createLinearGradient(0, 0, 0, 150); grd.addColorStop(0, '#5a86b8'); grd.addColorStop(1, '#a9c6de'); g.fillStyle = grd; g.fillRect(0, 0, 400, 150);
+  // a slice of ground: grass, dirt, stone with ore, a cave, water and a lamp on a wire
+  const s = 20, cols = { g: '#5f9a3a', d: '#8a5a32', s: '#6d6f76', o: '#c27a45', w: '#3b74c4', a: '#1c1a22', l: '#f2d36b', r: '#b5651d', t: '#5a3a1e', f: '#2f6b2a' };
+  const rows = [
+    '.......ff...........',
+    '......ffff..........',
+    '.......t............',
+    'gggg...t...ggggggggg',
+    'ddddgggggggdddddwwww',
+    'ddddddddddddddddwwww',
+    'ssssdddssssssssswwww',
+    'ssosssssssaaasssssss',
+    'sssssrrrrrrlassssoss',
+    'ssssssssssaaasssssss',
+  ];
+  pix(g, rows, 0, 120, s, cols);
+  // the one in the middle of it all
+  pix(g, ['.bb.', '.bb.', 'bbbb', '.bb.', 'b..b'], 262, 160, 5, { b: '#14141a' });
+  g.fillStyle = '#ffffff'; g.font = 'bold 60px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('SANDBOXX', 200, 70);
+  g.font = '20px "Courier New", monospace'; g.fillStyle = '#1c2a40'; g.fillText('everything does something', 200, 104);
   return c;
 }
 
@@ -193,7 +218,7 @@ export class Emu {
   }
   eject() {
     if (!this.e) return;
-    clearTimeout(this.saveTimer);
+    clearTimeout(this.saveTimer); this.saveTimer = 0;
     this.save();
     this.e = 0; this.cart = null;
   }
@@ -224,7 +249,9 @@ export class Emu {
       if (ev & 2) this.pushAudio();
       if (ev & 4) break;
     }
-    if (M._emulator_was_ext_ram_updated(e)) { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.save(), 500); }
+    // battery memory changed: save soon. A throttle, not a debounce: a cartridge whose memory changes
+    // every frame (Sandboxx keeps its whole world there) still gets saved every couple of seconds.
+    if (M._emulator_was_ext_ram_updated(e) && !this.saveTimer) this.saveTimer = setTimeout(() => { this.saveTimer = 0; this.save(); }, 1500);
     return drew;
   }
   pushAudio() {
