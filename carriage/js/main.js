@@ -7,6 +7,7 @@ import { buildTrain, carAt, CX, PITCH } from './train.js';
 import { loadSky } from './sky.js';
 import { buildHandheld, buildCart, buildCase, CARTS, CART_IN, CART_OUT, Emu } from './gameboy.js';
 import { Sound } from './audio.js';
+import { PS1, PSKEY, buildTV, buildConsole, buildPad, buildCable } from './ps1.js';
 import { Post } from './post.js';
 import { Weather, WX_U, STATES } from './weather.js';
 import { clamp, damp, lerp } from './util.js';
@@ -41,6 +42,9 @@ const L_ROOM = 0, L_HAND = 1, L_OUT = 2;
 function setLayer(o, l) { o.traverse((m) => m.layers.set(l)); }
 
 let room, train, world, gb, cartObjs = [], caseObj, emu, snd, roms = {};
+// the games car's console: ps runs the emulator; PSM.on while you sit at its TV
+let ps = null, tvObj = null, conObj = null; const PSM = { on: false, k: 0 };
+const ledMats = {}; const ledOnMat = () => ledMats.on || (ledMats.on = new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 2 })); const ledOffMat = () => ledMats.off || (ledMats.off = new THREE.MeshStandardMaterial({ color: 0x102010, roughness: 0.4 }));
 const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3();
 
 // ---------- the interior's reflections: a rough model of the room, lit as it is now ----------
@@ -134,6 +138,13 @@ function registerActs() {
     scene.add(m);
     acts.push({ obj: m, reach: 1.9, label: () => P.mode === 'sit' ? null : (s.name === 'daybed' ? 'sit on the daybed' : 'sit in the armchair'), use: () => sitDown(s) });
   }
+  if (tvObj) {
+    const tvAct = { label: () => P.mode === 'sit' ? null : 'play HEAVENBREAK on the console', use: () => sitTV() };
+    // the TV, and an invisible box round its armchair (the chair itself is part of the car's merged meshes)
+    const seat = train.tv.seat, chairBox = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.1, 0.74), new THREE.MeshBasicMaterial({ visible: false }));
+    chairBox.position.set(seat.near.x, 0.55, seat.near.z); scene.add(chairBox);
+    acts.push({ ...tvAct, obj: tvObj, reach: 2.6 }, { ...tvAct, obj: chairBox, reach: 1.9 });
+  }
   acts.push({ obj: gb, reach: 1.6, label: () => G.at === 'table' ? 'pick up the Game Boy' : null, use: () => pickUp() });
   C.forEach((c, i) => acts.push({ obj: c.obj, reach: 1.7, label: () => {
     if (G.at !== 'table' || G.swap) return null;
@@ -184,6 +195,17 @@ function power(on) {
   snd && snd.sfx('power');
   if (!on) emu.eject();
   else { const c = C[G.cart]; try { emu.insert(c.def, roms[c.def.id]); } catch (err) { console.error(err); toast('The Game Boy won\'t start.', err.message); G.power = 0; } }
+}
+// the console: sit in the armchair in front of its TV, and the keys go to the game until you get up
+function sitTV() {
+  if (G.at !== 'table' || !train.tv) return;
+  sitDown(train.tv.seat); PSM.on = true; ps.boot(); updateHelp();
+  if (!ps.ready) toast('the console is warming up', 'a moment while it starts');
+}
+function leaveTV() {
+  ps.releaseAll(); PSM.on = false; standUp();
+  P.x = train.tv.seat.eye.x - 0.5; collide();            // up and out behind the armchair, into the aisle
+  updateHelp();
 }
 // in your hands: turn it round, slide the cartridge out, choose, slide one in, turn back
 function startSwap() {
@@ -236,6 +258,11 @@ addEventListener('keydown', (e) => {
   if (e.repeat) { keys.add(e.code); return; }
   keys.add(e.code);
   if (snd) snd.a.resume();
+  if (PSM.on) {
+    if (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Space') leaveTV();
+    else if (PSKEY[e.code]) ps.press(PSKEY[e.code], true);
+    return;
+  }
   if (G.swap && G.swap.phase === 'choose') {
     if (['ArrowLeft', 'KeyA'].includes(e.code)) chooseCart(-1);
     else if (['ArrowRight', 'KeyD'].includes(e.code)) chooseCart(1);
@@ -253,8 +280,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && focus) { const r = focus.use(); if (r === 'door') snd.sfx('blind'); else if (focus.obj && focus.obj.parent === room.group && !room.seats.includes(focus)) snd.sfx(focus.label().includes('blind') ? 'blind' : 'switch'); }
   else if ((e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyQ') && P.mode === 'sit') standUp();
 });
-addEventListener('keyup', (e) => { keys.delete(e.code); });
-addEventListener('blur', () => keys.clear());
+addEventListener('keyup', (e) => { keys.delete(e.code); if (ps && PSKEY[e.code]) ps.press(PSKEY[e.code], false); });
+addEventListener('blur', () => { keys.clear(); if (ps) ps.releaseAll(); });
 addEventListener('mousemove', (e) => {
   if (!locked) return;
   const s = 0.0022;
@@ -271,7 +298,8 @@ $('paused').addEventListener('click', () => canvas.requestPointerLock());
 
 function updateHelp() {
   let h;
-  if (G.swap && G.swap.phase === 'choose') h = '<b>← →</b> choose a cartridge &nbsp; <b>Enter</b> put it in &nbsp; <b>Tab</b> keep the one you had';
+  if (PSM.on) h = '<b>arrows</b> move &nbsp; <b>U</b> <b>I</b> <b>O</b> punch light, medium, heavy &nbsp; <b>J</b> <b>K</b> <b>L</b> kick &nbsp; <b>Enter</b> START<br><b>J</b> choose &nbsp; <b>K</b> back &nbsp; <b>E</b> get up';
+  else if (G.swap && G.swap.phase === 'choose') h = '<b>← →</b> choose a cartridge &nbsp; <b>Enter</b> put it in &nbsp; <b>Tab</b> keep the one you had';
   else if (G.swap) h = '';
   else if (G.at === 'hand') h = '<b>arrows</b> or <b>WASD</b> d-pad &nbsp; <b>X</b> A &nbsp; <b>Z</b> B &nbsp; <b>Enter</b> START &nbsp; <b>Backspace</b> SELECT<br><b>E</b> put it down &nbsp; <b>Tab</b> change cartridge &nbsp; <b>wheel</b> closer / further';
   else h = '<b>WASD</b> walk &nbsp; <b>mouse</b> look &nbsp; <b>E</b> use &nbsp; <b>Space</b> stand up &nbsp; <b>hold T</b> let the hours pass';
@@ -303,7 +331,7 @@ function move(dt) {
     // keep the head turned roughly the way the seat faces
     let dy = ((P.yaw - s.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     P.yaw = s.yaw + clamp(dy, -1.9, 1.9);
-    if (G.at === 'table' && (keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD')) && P.sit >= 1) standUp();
+    if (G.at === 'table' && !PSM.on && (keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD')) && P.sit >= 1) standUp();
     return;
   }
   P.eye = damp(P.eye, 1.62, 6, dt);
@@ -337,6 +365,15 @@ async function boot() {
   scene.updateMatrixWorld(true); for (const l of room.roomLights) scene.attach(l);
   room.lampLight.shadow.camera.far = 6;
   train = buildTrain(scene, room.M, status); await nextFrame();
+  if (train.tv) {
+    const T = train.tv, zu = (u) => T.z - (u - 11.2);          // z a little further along the car, in its own measure u
+    ps = new PS1();
+    tvObj = buildTV(ps.tex); tvObj.position.set(T.x, T.top, T.z); tvObj.rotation.y = T.face; scene.add(tvObj);
+    conObj = buildConsole(); conObj.position.set(T.x + 0.02, T.top, zu(11.66)); conObj.rotation.y = T.face; scene.add(conObj);
+    const pad = buildPad(); pad.position.set(1.02, T.top, zu(11.99)); pad.rotation.y = T.face + 0.5; scene.add(pad);
+    scene.add(buildCable([new THREE.Vector3(1.04, T.top + 0.022, zu(11.72)), new THREE.Vector3(1.0, T.top + 0.008, zu(11.76)), new THREE.Vector3(0.985, T.top + 0.003, zu(11.86)), new THREE.Vector3(1.0, T.top + 0.004, zu(11.94)), new THREE.Vector3(1.03, T.top + 0.012, zu(11.965))]));
+    tvObj.userData.parts = [conObj, pad];
+  }
   status('laying the line'); await nextFrame();
   status('fetching the sky'); await nextFrame();
   const assets = { sky: await loadSky(), ground: await loadGround(), trees: await loadTrees() };
@@ -400,7 +437,7 @@ function placeCamera(dt, jolt, sway) {
 }
 function frame(ms) {
   requestAnimationFrame(frame);
-  const dt = last ? Math.min((ms - last) / 1000, 0.05) : 0.016; last = ms; t += dt;
+  const dt = last ? clamp((ms - last) / 1000, 0, 0.05) : 0.016; last = ms; t += dt;
   if (!room) return;
   // the train: steady, with a slow breathing in speed
   speed = speedHold !== null ? speedHold : 31 + Math.sin(t * 0.021) * 2.5;
@@ -462,6 +499,20 @@ function frame(ms) {
     const dayK = THREE.MathUtils.smoothstep(ws.sunDir.y, -0.05, 0.3) * (1 - ws.inTunnel);
     gb.userData.sm.uniforms.ambient.value = 0.25 + dayK * 0.35 + (room.lights.lamp ? 0.15 : 0) + (room.lights.ceiling ? 0.15 : 0);
   }
+  // the games car's console: loads as you come near, runs while the car is in sight, louder as you get close
+  if (ps) {
+    const near = train.visible(12);
+    tvObj.visible = near; for (const o of tvObj.userData.parts) o.visible = near;
+    if (near && started && ps.state === 'off') ps.boot();
+    const d = Math.hypot(P.x - tvObj.position.x, P.z - tvObj.position.z);
+    ps.update(near && started, d);
+    const u = tvObj.userData.screen.material.uniforms, on = ps.state === 'loading' || ps.state === 'on';
+    u.power.value = on ? 1 : 0; u.live.value = damp(u.live.value, ps.ready ? 1 : 0, 3, dt); u.time.value = t;
+    tvObj.userData.led.material = on ? ledOnMat() : ledOffMat(); conObj.userData.led.material = tvObj.userData.led.material;
+    PSM.k = damp(PSM.k, PSM.on && P.sit >= 1 ? 1 : 0, 3, dt);
+    const fov = 52 - PSM.k * 17;
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = farCam.fov = fov; cam.updateProjectionMatrix(); farCam.updateProjectionMatrix(); }
+  }
   // reflections refresh every couple of seconds (and at once when a light changes)
   const dayK = THREE.MathUtils.smoothstep(ws.sunDir.y, -0.08, 0.3);
   const lightKey = (room.lights.lamp ? 1 : 0) + (room.lights.ceiling ? 2 : 0) + (ws.inTunnel > 0.5 ? 4 : 0);
@@ -470,12 +521,12 @@ function frame(ms) {
     glassMat.emissive.copy(out).multiplyScalar(0.22 * (1 - ws.inTunnel)).addScalar(sunOn * 0.02); }
   if (t - envAt > 2 || lightKey !== refreshEnv.key) { envAt = t; refreshEnv.key = lightKey; refreshEnv(dayK, world.fog.color.clone().lerp(skyCol.setRGB(0.5, 0.65, 0.9), 0.3 * dayK), ws.inTunnel); }
   // what you are looking at
-  if (started && locked && G.at === 'table' && !G.swap) {
+  if (started && locked && G.at === 'table' && !G.swap && !PSM.on) {
     focus = findAct();
     $('prompt').innerHTML = focus ? `<b>E</b> ${focus.label()}` : '';
     $('dot').classList.toggle('hot', !!focus);
   } else { focus = null; $('prompt').innerHTML = P.mode === 'sit' && G.at === 'table' && started ? '' : ''; }
-  $('dot').classList.toggle('hidden', G.at !== 'table');
+  $('dot').classList.toggle('hidden', G.at !== 'table' || PSM.on);
   // sound
   if (snd) {
     cam.getWorldDirection(fwd); up.set(0, 1, 0).applyQuaternion(cam.quaternion);
@@ -495,4 +546,4 @@ function frame(ms) {
 }
 boot().catch((e) => { $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
 // a handle for testing from the console
-window.CARRIAGE = { step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; } };
+window.CARRIAGE = { step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; }, get ps() { return ps; }, sitTV, leaveTV, PSM };

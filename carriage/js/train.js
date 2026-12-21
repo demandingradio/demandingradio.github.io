@@ -741,7 +741,8 @@ export function buildTrain(scene, R, status) {
   }
   cars.push(c);
 
-  // ---- 12: the games car: a card room, board games, a six-metre shuffleboard ----
+  // ---- 12: the games car: a card room, board games (and a console wired to a TV), a six-metre shuffleboard ----
+  let tvSpot = null;
   status('shuffling the cards');
   startCar(12, 'social');
   {
@@ -761,7 +762,11 @@ export function buildTrain(scene, R, status) {
       table(-1.25, 13.15, 1.15, 0.95, 0.74, M.mWalnut); const jg = mesh(BOX(0.9, 0.005, 0.68), M.jigsaw, -1.25, 0.743, 13.15); chair(-0.42, 13.15, F_COR);
       const r = rng(4); box(0.34, 0.8, 5.6, M.mWalnut, XW - 0.17, 0.4, (P1 + P2) / 2); for (const y of [0.3, 0.6]) box(0.3, 0.02, 5.5, M.mWalnutDark, XW - 0.17, y, (P1 + P2) / 2);
       for (let u = P1 + 0.7; u < P2 - 0.6; u += 0.26) for (const y of [0.04, 0.32, 0.62]) if (r() > 0.25) rbox(0.26, 0.06 + r() * 0.12, 0.22, 0.008, [M.flower, M.blanket, M.cushion, M.velvet, M.white][Math.floor(r() * 5)], XW - 0.18, y + 0.08, u);
-      solid(XW - 0.36, P1 + 0.3, XW, P2 - 0.3); for (const u of [9.1, 11.05, 13.15]) dome(-1.45, u, 0.7); dome(0.5, 11.2, 0.6); }
+      solid(XW - 0.36, P1 + 0.3, XW, P2 - 0.3); for (const u of [9.1, 11.05, 13.15]) dome(-1.45, u, 0.7); dome(0.5, 11.2, 0.6);
+      // between the windows, on the shelves: a TV and the console (main.js puts them there, from js/ps1.js), and an armchair facing it
+      armchair(0.2, 11.2, F_WIN);
+      tvSpot = { top: 0.8, x: XW - 0.2, z: c.Z(11.2), face: F_COR,      // further back along the car (u) is lower z
+        seat: { name: 'tv', eye: new THREE.Vector3(0.15, 1.13, c.Z(11.2)), yaw: -Math.PI / 2, pitch: -0.16, near: new THREE.Vector3(0.2, 0.5, c.Z(11.2)) } }; }
     // the shuffleboard
     { const u0 = P2 + 0.55, u1 = u0 + 6.0, uc = (u0 + u1) / 2;
       box(0.62, 0.78, 6.0, M.mWalnut, -1.55, 0.39, uc); box(0.5, 0.03, 5.9, M.oak, -1.55, 0.795, uc);
@@ -991,7 +996,7 @@ export function buildTrain(scene, R, status) {
     for (const car of cars) if (Math.abs(car.k - kp) <= 1) { for (const b of car.solids) out.push(b); for (const d of car.doors) if (d.k < 0.85) out.push(d.box); }
     return out;
   }
-  return { cars, update, solidsNear, drops, fill, pool, visible: (k) => Math.abs(k - kp) <= 1, get car() { return kp; } };
+  return { cars, update, solidsNear, drops, fill, pool, tv: tvSpot, visible: (k) => Math.abs(k - kp) <= 1, get car() { return kp; } };
 }
 
 function mergeCar(car) {
