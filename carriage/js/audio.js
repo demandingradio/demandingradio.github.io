@@ -126,6 +126,7 @@ export class Sound {
     else if (kind === 'cartin') { hiss(0.1, 900, 0.2, 1); hiss(0.04, 2800, 0.5, 4, 0.1); tone(220, 0.05, 0.1, 'triangle'); }
     else if (kind === 'power') { hiss(0.03, 3500, 0.35, 3); }
     else if (kind === 'sit') { hiss(0.35, 260, 0.5, 0.8); hiss(0.2, 1200, 0.08, 1, 0.1); }
+    else if (kind === 'page') { hiss(0.28, 2600, 0.12, 0.6); hiss(0.12, 1100, 0.08, 0.8, 0.16); }
     else if (kind === 'step') { hiss(0.09, 160 + Math.random() * 60, 0.25, 1.2); }
   }
 }

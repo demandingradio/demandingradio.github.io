@@ -9,6 +9,8 @@ import { buildHandheld, buildCart, buildCase, CARTS, CART_IN, CART_OUT, Emu } fr
 import { Sound } from './audio.js';
 import { PS1, PSKEY, buildTV, buildConsole, buildPad, buildCable } from './ps1.js';
 import { Post } from './post.js';
+import { Library } from './library.js';
+import { buildUse } from './use.js';
 import { Weather, WX_U, STATES } from './weather.js';
 import { clamp, damp, lerp } from './util.js';
 
@@ -42,6 +44,8 @@ const L_ROOM = 0, L_HAND = 1, L_OUT = 2;
 function setLayer(o, l) { o.traverse((m) => m.layers.set(l)); }
 
 let room, train, world, gb, cartObjs = [], caseObj, emu, snd, roms = {};
+let use = null;          // everything else on the train you can use: doors, blinds, seats, food, games (use.js)
+let lib = null;          // the library car's books (library.js): lib.reading while one is open in your hands
 // the games car's console: ps runs the emulator; PSM.on while you sit at its TV
 let ps = null, tvObj = null, conObj = null; const PSM = { on: false, k: 0 };
 const ledMats = {}; const ledOnMat = () => ledMats.on || (ledMats.on = new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 2 })); const ledOffMat = () => ledMats.off || (ledMats.off = new THREE.MeshStandardMaterial({ color: 0x102010, roughness: 0.4 }));
@@ -145,6 +149,8 @@ function registerActs() {
     chairBox.position.set(seat.near.x, 0.55, seat.near.z); scene.add(chairBox);
     acts.push({ ...tvAct, obj: tvObj, reach: 2.6 }, { ...tvAct, obj: chairBox, reach: 1.9 });
   }
+  if (lib) acts.push(...lib.acts);
+  if (use) acts.push(...use.acts);
   acts.push({ obj: gb, reach: 1.6, label: () => G.at === 'table' ? 'pick up the Game Boy' : null, use: () => pickUp() });
   C.forEach((c, i) => acts.push({ obj: c.obj, reach: 1.7, label: () => {
     if (G.at !== 'table' || G.swap) return null;
@@ -155,12 +161,12 @@ function registerActs() {
 }
 function findAct() {
   ray.setFromCamera({ x: 0, y: 0 }, cam); ray.far = 2.2;
-  const hits = ray.intersectObjects([room.group, gb, caseObj, ...C.map((c) => c.obj), ...acts.filter((a) => !a.obj.parent || a.obj.parent === scene).map((a) => a.obj)], true);
+  const hits = ray.intersectObjects([room.group, gb, caseObj, ...C.map((c) => c.obj), ...acts.filter((a) => !a.obj.parent || a.obj.parent === scene).map((a) => a.obj), ...(use ? use.targets() : [])], true);
   for (const h of hits) {
-    if (h.object.material && h.object.material.transparent && (h.object.material.opacity < 0.3 || h.object.material.blending === THREE.AdditiveBlending) && !actMap.has(h.object)) continue;   // look through glass
     let o = h.object;
     while (o && !actMap.has(o)) o = o.parent;
-    if (o) { const a = actMap.get(o); if (h.distance <= a.reach && a.label()) return a; }
+    if (h.object.material && h.object.material.transparent && (h.object.material.opacity < 0.3 || h.object.material.blending === THREE.AdditiveBlending) && !o) continue;   // look through glass (but not a glass you can pick up)
+    if (o) { const a = actMap.get(o); if (a.pick) a.pick(h); if (h.distance <= a.reach && !(a.occl && use.occluded(h.point)) && a.label()) return a; }
     // seats' boxes are invisible: let a hit on furniture fall through to the box behind it
     if (!h.object.material || h.object.material.visible !== false) { if (!o) { const box = hits.find((q) => actMap.has(q.object) && q.distance - h.distance < 0.5); if (box) { const a = actMap.get(box.object); if (box.distance <= a.reach && a.label()) return a; } return null; } }
   }
@@ -175,10 +181,12 @@ function standUp() {
   const s = P.seat; P.mode = 'walk';
   // stand up a step in front of the seat
   const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
-  P.x = s.eye.x + fx * 0.45; P.z = s.eye.z + fz * 0.45; P.eye = s.eye.y; collide();
+  if (s.stand) { P.x = s.stand.x; P.z = s.stand.z; } else { P.x = s.eye.x + fx * 0.45; P.z = s.eye.z + fz * 0.45; }       // (a machine or a bed says where you get off)
+  P.eye = s.eye.y; collide();
   P.seat = null; snd && snd.sfx('sit');
 }
 function pickUp() {
+  if (use) use.freeHands();
   G.at = 'hand'; unlock(gb); setLayer(gb, L_HAND);
   for (const c of C) if (c.where === 'gb') setLayer(c.obj, L_HAND);
   snd && snd.sfx('pickup'); updateHelp();
@@ -254,10 +262,12 @@ function swapTableStep() {
 const GBKEY = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyX: 'A', KeyK: 'A', Space: 'A', KeyZ: 'B', KeyJ: 'B', Enter: 'start', Backspace: 'select', ShiftLeft: 'select', ShiftRight: 'select' };
 addEventListener('keydown', (e) => {
   if (!started) return;
+  if (use && use.key(e)) { if (snd) snd.a.resume(); return; }        // a menu open, the piano, shuffleboard, a sip
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code)) e.preventDefault();
   if (e.repeat) { keys.add(e.code); return; }
   keys.add(e.code);
   if (snd) snd.a.resume();
+  if (lib && lib.key(e.code)) { updateHelp(); return; }          // a book open in your hands (or R to open the one you carry)
   if (PSM.on) {
     if (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Space') leaveTV();
     else if (PSKEY[e.code]) ps.press(PSKEY[e.code], true);
@@ -280,10 +290,11 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && focus) { const r = focus.use(); if (r === 'door') snd.sfx('blind'); else if (focus.obj && focus.obj.parent === room.group && !room.seats.includes(focus)) snd.sfx(focus.label().includes('blind') ? 'blind' : 'switch'); }
   else if ((e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyQ') && P.mode === 'sit') standUp();
 });
-addEventListener('keyup', (e) => { keys.delete(e.code); if (ps && PSKEY[e.code]) ps.press(PSKEY[e.code], false); });
+addEventListener('keyup', (e) => { keys.delete(e.code); if (use) use.keyUp(e); if (ps && PSKEY[e.code]) ps.press(PSKEY[e.code], false); });
 addEventListener('blur', () => { keys.clear(); if (ps) ps.releaseAll(); });
 addEventListener('mousemove', (e) => {
   if (!locked) return;
+  if (use && use.mouse(e)) return;           // the pointer on a menu, or aiming a puck
   const s = 0.0022;
   P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s, -1.45, 1.45);
   if (G.at !== 'table') { view.x = clamp(view.x + e.movementX * 0.002, -1, 1); view.y = clamp(view.y - e.movementY * 0.002, -1, 1); }
@@ -298,11 +309,14 @@ $('paused').addEventListener('click', () => canvas.requestPointerLock());
 
 function updateHelp() {
   let h;
-  if (PSM.on) h = '<b>arrows</b> move &nbsp; <b>U</b> <b>I</b> <b>O</b> punch light, medium, heavy &nbsp; <b>J</b> <b>K</b> <b>L</b> kick &nbsp; <b>Enter</b> START<br><b>J</b> choose &nbsp; <b>K</b> back &nbsp; <b>E</b> get up';
+  if (lib && lib.reading) h = lib.help();
+  else if (PSM.on) h = '<b>arrows</b> move &nbsp; <b>U</b> <b>I</b> <b>O</b> punch light, medium, heavy &nbsp; <b>J</b> <b>K</b> <b>L</b> kick &nbsp; <b>Enter</b> START<br><b>J</b> choose &nbsp; <b>K</b> back &nbsp; <b>E</b> get up';
   else if (G.swap && G.swap.phase === 'choose') h = '<b>← →</b> choose a cartridge &nbsp; <b>Enter</b> put it in &nbsp; <b>Tab</b> keep the one you had';
   else if (G.swap) h = '';
+  else if (G.at === 'table' && use && use.helpNow() !== null) h = use.helpNow();
   else if (G.at === 'hand') h = '<b>arrows</b> or <b>WASD</b> d-pad &nbsp; <b>X</b> A &nbsp; <b>Z</b> B &nbsp; <b>Enter</b> START &nbsp; <b>Backspace</b> SELECT<br><b>E</b> put it down &nbsp; <b>Tab</b> change cartridge &nbsp; <b>wheel</b> closer / further';
-  else h = '<b>WASD</b> walk &nbsp; <b>mouse</b> look &nbsp; <b>E</b> use &nbsp; <b>Space</b> stand up &nbsp; <b>hold T</b> let the hours pass';
+  else h = '<b>WASD</b> walk &nbsp; <b>mouse</b> look &nbsp; <b>E</b> use &nbsp; <b>Space</b> stand up &nbsp; <b>hold C</b> crouch &nbsp; <b>hold T</b> let the hours pass';
+  if (lib && lib.carrying && !lib.reading && G.at === 'table' && !PSM.on) h = (h ? h + '<br>' : '') + lib.carryHelp();
   $('help').innerHTML = h;
 }
 
@@ -311,6 +325,7 @@ function collide() {
   const r = 0.22;
   const boxes = [...train.solidsNear(P.z), ...(Math.abs(P.z) < 12 ? room.solid : [])];
   if (room.door.k < 0.85) boxes.push(room.door.box);
+  if (use) boxes.push(...use.solids());
   for (const [a, b, c, d] of boxes) {
     const nx = clamp(P.x, a, c), nz = clamp(P.z, b, d), dx = P.x - nx, dz = P.z - nz, l = Math.hypot(dx, dz);
     if (l < r) {
@@ -331,11 +346,12 @@ function move(dt) {
     // keep the head turned roughly the way the seat faces
     let dy = ((P.yaw - s.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     P.yaw = s.yaw + clamp(dy, -1.9, 1.9);
-    if (G.at === 'table' && !PSM.on && (keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD')) && P.sit >= 1) standUp();
+    if (G.at === 'table' && !PSM.on && (keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD')) && P.sit >= 1 && !P.seat.keep && !(lib && lib.reading)) standUp();
     return;
   }
-  P.eye = damp(P.eye, 1.62, 6, dt);
-  if (G.at !== 'table') return;
+  const crouch = keys.has('KeyC') && G.at === 'table';         // hold C to crouch: the low shelves, under tables
+  P.eye = damp(P.eye, crouch ? 1.0 : 1.62, 7, dt);
+  if (G.at !== 'table' || (lib && lib.reading) || (use && use.busy())) return;
   let fx = 0, fz = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) fz -= 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) fz += 1;
@@ -344,7 +360,7 @@ function move(dt) {
   const l = Math.hypot(fx, fz);
   if (l > 0) {
     fx /= l; fz /= l;
-    const sp = 1.35 * dt, c = Math.cos(P.yaw), s = Math.sin(P.yaw);
+    const sp = (crouch ? 0.6 : 1.35) * dt, c = Math.cos(P.yaw), s = Math.sin(P.yaw);
     const ox = P.x, oz = P.z;
     P.x += (fx * c + fz * s) * sp; P.z += (-fx * s + fz * c) * sp;
     collide();
@@ -374,6 +390,12 @@ async function boot() {
     scene.add(buildCable([new THREE.Vector3(1.04, T.top + 0.022, zu(11.72)), new THREE.Vector3(1.0, T.top + 0.008, zu(11.76)), new THREE.Vector3(0.985, T.top + 0.003, zu(11.86)), new THREE.Vector3(1.0, T.top + 0.004, zu(11.94)), new THREE.Vector3(1.03, T.top + 0.012, zu(11.965))]));
     tvObj.userData.parts = [conObj, pad];
   }
+  status('shelving the books'); await nextFrame();
+  try {
+    lib = new Library(scene, train, cam);
+    lib.toast = (a, b) => toast(a, b); lib.sfx = (k) => snd && snd.sfx(k); lib.onChange = () => updateHelp();
+    await lib.load();
+  } catch (err) { console.warn('the library stays shut:', err.message); if (lib && !lib.mesh) lib = null; }
   status('laying the line'); await nextFrame();
   status('fetching the sky'); await nextFrame();
   const assets = { sky: await loadSky(), ground: await loadGround(), trees: await loadTrees() };
@@ -396,6 +418,7 @@ async function boot() {
   for (let i = 0; i < C.length; i++) { cartTarget(i).decompose(C[i].obj.position, C[i].obj.quaternion, tmpS); C[i].obj.userData.lock = true; }
   scene.traverse((o) => { if (o.isMesh && o.material && o.material.envMapIntensity !== undefined && o.material.envMapIntensity !== 1 && !o.layers.isEnabled(L_OUT)) envOwn.add(o.material); });
   room.group.traverse((o) => { if (o.material && o.material.userData && o.material.userData.isWindow) glassMat = o.material; });
+  use = buildUse(scene, train, room, { P, cam, keys, sitDown, standUp, toast, snd: () => snd, getHours: () => hours, setHours: (h) => { hours = h; }, help: () => updateHelp() });
   registerActs();
   status('warming the compartment'); await nextFrame();
   // compile everything once before the doors open
@@ -430,8 +453,8 @@ const shake = { x: 0, z: 0 };
 const fwd = new THREE.Vector3(), up = new THREE.Vector3(), gbPos = new THREE.Vector3(), skyCol = new THREE.Color();
 function placeCamera(dt, jolt, sway) {
   const bob = P.mode === 'walk' ? Math.sin(P.bob) * 0.018 : 0;
-  cam.position.set(P.x, P.eye + bob + jolt.y, P.z);
-  cam.rotation.set(P.pitch + jolt.p, P.yaw, sway);
+  cam.position.set(P.x + (jolt.x || 0), P.eye + bob + jolt.y, P.z + (jolt.z || 0));
+  cam.rotation.set(P.pitch + jolt.p, P.yaw + (jolt.yaw || 0), sway);
   cam.updateMatrixWorld();
   farCam.position.copy(cam.position); farCam.quaternion.copy(cam.quaternion); farCam.updateMatrixWorld();
 }
@@ -454,7 +477,10 @@ function frame(ms) {
   // holding the handheld to play, the view keeps still (the knocks are still heard)
   const still = 1 - holdK;
   const jolt = { y: -j * 0.0025 * still, p: j * 0.0012 * still };
-  placeCamera(dt, jolt, shake.x * 0.6 * still);
+  // a drink or two, a rowing machine: use.js moves the view a little too
+  const uv = use && started ? use.view(t) : null;
+  if (uv) { jolt.x = uv.x; jolt.y += uv.y; jolt.z = uv.z; jolt.p += uv.p; jolt.yaw = uv.yaw; }
+  placeCamera(dt, jolt, shake.x * 0.6 * still + (uv ? uv.roll : 0));
   // in the compartment the sun's shadows are drawn tight round it; elsewhere a wider box follows you
   const inRoom = P.x > -1.34 && Math.abs(P.z) < 2.64;
   const ws = world.update(dt, t, { speed, hours, wx: weather, anchor: inRoom ? tmpV.set(0.3, 1.0, 0) : tmpV.set(CX, 1.0, P.z), pz: P.z, shadowR: inRoom ? 3.8 : 6.5 });
@@ -468,10 +494,11 @@ function frame(ms) {
   for (const d of room.winDrops) d.visible = dropsOn;
   for (const d of train.drops) d.visible = dropsOn;
   room.update(dt, t, j, shake);
+  if (use) use.update(dt, t, { speed });
   // the handheld and cartridges move towards wherever they belong now
   if (gb) {
     const handNow = G.at !== 'table';
-    holdK = damp(holdK, handNow ? 1 : 0, 6, dt);
+    holdK = damp(holdK, handNow || (lib && lib.reading) ? 1 : 0, 6, dt);
     const gt = gbTarget();
     const done = follow(gb, gt, G.at === 'table' ? 8 : 14, dt);
     if (G.at === 'table' && done) { setLayer(gb, L_ROOM); for (const c of C) if (c.where === 'gb') setLayer(c.obj, L_ROOM); }
@@ -515,6 +542,8 @@ function frame(ms) {
     const fov = 52 - PSM.k * 17;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = farCam.fov = fov; cam.updateProjectionMatrix(); farCam.updateProjectionMatrix(); }
   }
+  // the library car's books, and the one in your hands
+  if (lib) lib.update(dt, train.visible(13), G.at !== 'table' || PSM.on);
   // reflections refresh every couple of seconds (and at once when a light changes)
   const dayK = THREE.MathUtils.smoothstep(ws.sunDir.y, -0.08, 0.3);
   const lightKey = (room.lights.lamp ? 1 : 0) + (room.lights.ceiling ? 2 : 0) + (ws.inTunnel > 0.5 ? 4 : 0);
@@ -523,20 +552,20 @@ function frame(ms) {
     glassMat.emissive.copy(out).multiplyScalar(0.22 * (1 - ws.inTunnel)).addScalar(sunOn * 0.02); }
   if (t - envAt > 2 || lightKey !== refreshEnv.key) { envAt = t; refreshEnv.key = lightKey; refreshEnv(dayK, world.fog.color.clone().lerp(skyCol.setRGB(0.5, 0.65, 0.9), 0.3 * dayK), ws.inTunnel); }
   // what you are looking at
-  if (started && locked && G.at === 'table' && !G.swap && !PSM.on) {
+  if (started && locked && G.at === 'table' && !G.swap && !PSM.on && !(lib && lib.reading) && !(use && use.busy())) {
     focus = findAct();
     $('prompt').innerHTML = focus ? `<b>E</b> ${focus.label()}` : '';
     $('dot').classList.toggle('hot', !!focus);
-  } else { focus = null; $('prompt').innerHTML = P.mode === 'sit' && G.at === 'table' && started ? '' : ''; }
-  $('dot').classList.toggle('hidden', G.at !== 'table' || PSM.on);
+  } else { focus = null; $('prompt').innerHTML = lib && lib.reading ? lib.status() : ''; }
+  $('dot').classList.toggle('hidden', G.at !== 'table' || PSM.on || !!(lib && lib.reading) || !!(use && use.busy()));
   // sound
   if (snd) {
     cam.getWorldDirection(fwd); up.set(0, 1, 0).applyQuaternion(cam.quaternion);
     gb.getWorldPosition(gbPos);
-    snd.update(dt, { speed, travelAbs, pz: P.z - (16 - carAt(P.z)) * PITCH, tunnel: ws.inTunnel, rain: weather.v.rain, snow: weather.v.snow, glass: weather.glass, cam: cam.position, fwd, up, gbPos, showerPos: room.shower.head, shower: room.shower.on });
+    snd.update(dt, { speed, travelAbs, pz: P.z - (16 - carAt(P.z)) * PITCH, tunnel: ws.inTunnel, rain: weather.v.rain, snow: weather.v.snow, glass: weather.glass, cam: cam.position, fwd, up, gbPos, ...(() => { const w = use ? use.showerSound(room.shower) : { pos: room.shower.head, on: room.shower.on }; return { showerPos: w.pos, shower: w.on }; })() });
   }
   // under the shower?
-  const sh = room.shower, wet = sh.on && Math.hypot(P.x - sh.head.x, P.z - sh.head.z) < 0.45 && P.mode === 'walk' ? 1 : 0;
+  const sh = room.shower, wet = Math.max(sh.on && Math.hypot(P.x - sh.head.x, P.z - sh.head.z) < 0.45 && P.mode === 'walk' ? 1 : 0, use ? use.wet() : 0);
   frame.wet = damp(frame.wet || 0, wet, 3, dt);
   // exposure: the eye adapts between bright day and lamplight
   const lampsOn = (room.lights.lamp ? 0.4 : 0) + (room.lights.ceiling ? 0.6 : 0);
@@ -548,4 +577,4 @@ function frame(ms) {
 }
 boot().catch((e) => { $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
 // a handle for testing from the console
-window.CARRIAGE = { step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; }, get ps() { return ps; }, sitTV, leaveTV, PSM };
+window.CARRIAGE = { step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; }, get ps() { return ps; }, sitTV, leaveTV, PSM, get lib() { return lib; }, get use() { return use; } };
