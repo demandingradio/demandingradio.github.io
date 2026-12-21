@@ -1,7 +1,9 @@
 // Carriage: a first-class compartment on a train that never stops, and a Game Boy to play.
 import * as THREE from '../vendor/three.module.js';
+import './cells.js';
 import { buildRoom, ROOM, WINDOWS, SILL, WTOP } from './room.js';
 import { buildWorld, loadGround, loadTrees } from './world.js';
+import { buildTrain, carAt, CX, PITCH } from './train.js';
 import { loadSky } from './sky.js';
 import { buildHandheld, buildCart, buildCase, CARTS, CART_IN, CART_OUT, Emu } from './gameboy.js';
 import { Sound } from './audio.js';
@@ -38,7 +40,7 @@ addEventListener('resize', resize);
 const L_ROOM = 0, L_HAND = 1, L_OUT = 2;
 function setLayer(o, l) { o.traverse((m) => m.layers.set(l)); }
 
-let room, world, gb, cartObjs = [], caseObj, emu, snd, roms = {};
+let room, train, world, gb, cartObjs = [], caseObj, emu, snd, roms = {};
 const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3();
 
 // ---------- the interior's reflections: a rough model of the room, lit as it is now ----------
@@ -248,7 +250,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (G.at !== 'table') return;
-  if (e.code === 'KeyE' && focus) { const r = focus.use(); if (r === 'locked') { snd.sfx('rattle'); toast('It\'s locked.', 'The conductor has the key. You\'re not getting off this train.'); } else if (focus.obj && focus.obj.parent === room.group && !room.seats.includes(focus)) snd.sfx(focus.label().includes('blind') ? 'blind' : 'switch'); }
+  if (e.code === 'KeyE' && focus) { const r = focus.use(); if (r === 'door') snd.sfx('blind'); else if (focus.obj && focus.obj.parent === room.group && !room.seats.includes(focus)) snd.sfx(focus.label().includes('blind') ? 'blind' : 'switch'); }
   else if ((e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyQ') && P.mode === 'sit') standUp();
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); });
@@ -279,8 +281,9 @@ function updateHelp() {
 // ---------- movement ----------
 function collide() {
   const r = 0.22;
-  P.x = clamp(P.x, ROOM.x0 + r, ROOM.x1 - r); P.z = clamp(P.z, ROOM.z0 + r, ROOM.z1 - r);
-  for (const [a, b, c, d] of room.solid) {
+  const boxes = [...train.solidsNear(P.z), ...(Math.abs(P.z) < 12 ? room.solid : [])];
+  if (room.door.k < 0.85) boxes.push(room.door.box);
+  for (const [a, b, c, d] of boxes) {
     const nx = clamp(P.x, a, c), nz = clamp(P.z, b, d), dx = P.x - nx, dz = P.z - nz, l = Math.hypot(dx, dz);
     if (l < r) {
       if (l > 1e-5) { P.x = nx + dx / l * r; P.z = nz + dz / l * r; }
@@ -330,13 +333,17 @@ async function boot() {
   status('waking the renderer'); await nextFrame();
   resize();
   room = buildRoom(scene, status); await nextFrame();
+  // the compartment's lamps live at the top of the scene, so its furniture can be hidden while you're far off
+  scene.updateMatrixWorld(true); for (const l of room.roomLights) scene.attach(l);
+  room.lampLight.shadow.camera.far = 6;
+  train = buildTrain(scene, room.M, status); await nextFrame();
   status('laying the line'); await nextFrame();
   status('fetching the sky'); await nextFrame();
   const assets = { sky: await loadSky(), ground: await loadGround(), trees: await loadTrees() };
   world = buildWorld(scene, assets); setLayer(world.world, L_OUT); setLayer(world.sky, L_OUT);
   for (const m of [world.world]) m.traverse((o) => { if (o.material) o.material.envMapIntensity = 0; });
   world.hemi.layers.set(L_OUT);
-  scene.traverse((o) => { if (o.isLight && o !== world.hemi) o.layers.enableAll(); });
+  scene.traverse((o) => { if (o.isLight && o !== world.hemi) { if (o.userData.indoor) { o.layers.set(L_ROOM); o.layers.enable(L_HAND); } else o.layers.enableAll(); } });
   world.sun.layers.enableAll();
   buildEnvRoom();
   status('finding the Game Boy'); await nextFrame();
@@ -356,7 +363,8 @@ async function boot() {
   status('warming the compartment'); await nextFrame();
   // compile everything once before the doors open
   P.yaw = -0.65; placeCamera(0, { x: 0, y: 0, z: 0 }, 0);
-  world.update(0.016, 0, { speed, hours, wx: weather, anchor: tmpV.set(0, 1, 0) });
+  world.update(0.016, 0, { speed, hours, wx: weather, anchor: tmpV.set(0, 1, 0), pz: 0, shadowR: 3.8 });
+  train.update(0.016, P, cam.position, 1, 0);
   refreshEnv(1, new THREE.Color(0.6, 0.7, 0.9), 0);
   renderer.compile(scene, cam);
   frame(performance.now());
@@ -403,16 +411,23 @@ function frame(ms) {
   if (started) move(dt);
   // the carriage's movement: a slow roll, a lateral sway, and a knock at each rail joint under the near bogie
   let j = 0;
-  for (const ax of [5.25, 7.75, -11.25, -13.75]) { const ph = ((travelAbs + ax) % 25 + 25) % 25; j += Math.exp(-ph / (speed * 0.05)) * (ax > 0 ? 1 : 0.4); }
+  const pzRel = P.z - (16 - carAt(P.z)) * PITCH;
+  for (const ax0 of [5.25, 7.75, -11.25, -13.75]) { const ax = ax0 - pzRel, ph = ((travelAbs + ax) % 25 + 25) % 25; j += Math.exp(-ph / (speed * 0.05)) * (ax > 0 ? 1 : 0.4); }
   shake.x = Math.sin(t * 0.83) * 0.004 + Math.sin(t * 2.1) * 0.0015; shake.z = Math.sin(t * 0.61 + 1) * 0.003;
   const jolt = { y: -j * 0.0025, p: j * 0.0012 };
   placeCamera(dt, jolt, shake.x * 0.6);
-  const ws = world.update(dt, t, { speed, hours, wx: weather, anchor: tmpV.set(0.3, 1.0, 0) });
+  // in the compartment the sun's shadows are drawn tight round it; elsewhere a wider box follows you
+  const inRoom = P.x > -1.34 && Math.abs(P.z) < 2.64;
+  const ws = world.update(dt, t, { speed, hours, wx: weather, anchor: inRoom ? tmpV.set(0.3, 1.0, 0) : tmpV.set(CX, 1.0, P.z), pz: P.z, shadowR: inRoom ? 3.8 : 6.5 });
+  train.update(dt, P, cam.position, THREE.MathUtils.smoothstep(ws.sunDir.y, -0.05, 0.3), ws.inTunnel);
+  room.group.visible = train.visible(16);
   // the window glass: wet in rain, frosted in snow
   WX_U.gRain.value = weather.glass * (1 - ws.inTunnel * 0.5); WX_U.gFrost.value = weather.frost; WX_U.gSnow.value = weather.v.snow;
   WX_U.gTime.value = t; WX_U.gRun.value += dt * speed / 31; WX_U.gSpeed.value = speed;
   WX_U.hiCol.value.copy(world.fog.color).multiplyScalar(2.2 * (1 - ws.inTunnel)).addScalar((room.lights.ceiling ? 0.25 : 0) + (room.lights.lamp ? 0.1 : 0));
-  for (const d of room.winDrops) d.visible = weather.glass > 0.01 || weather.frost > 0.01 || weather.v.snow > 0.05;
+  const dropsOn = weather.glass > 0.01 || weather.frost > 0.01 || weather.v.snow > 0.05;
+  for (const d of room.winDrops) d.visible = dropsOn;
+  for (const d of train.drops) d.visible = dropsOn;
   room.update(dt, t, j, shake);
   // the handheld and cartridges move towards wherever they belong now
   if (gb) {
@@ -465,7 +480,7 @@ function frame(ms) {
   if (snd) {
     cam.getWorldDirection(fwd); up.set(0, 1, 0).applyQuaternion(cam.quaternion);
     gb.getWorldPosition(gbPos);
-    snd.update(dt, { speed, travelAbs, tunnel: ws.inTunnel, rain: weather.v.rain, snow: weather.v.snow, glass: weather.glass, cam: cam.position, fwd, up, gbPos, showerPos: room.shower.head, shower: room.shower.on });
+    snd.update(dt, { speed, travelAbs, pz: P.z - (16 - carAt(P.z)) * PITCH, tunnel: ws.inTunnel, rain: weather.v.rain, snow: weather.v.snow, glass: weather.glass, cam: cam.position, fwd, up, gbPos, showerPos: room.shower.head, shower: room.shower.on });
   }
   // under the shower?
   const sh = room.shower, wet = sh.on && Math.hypot(P.x - sh.head.x, P.z - sh.head.z) < 0.45 && P.mode === 'walk' ? 1 : 0;
@@ -480,4 +495,4 @@ function frame(ms) {
 }
 boot().catch((e) => { $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
 // a handle for testing from the console
-window.CARRIAGE = { skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; } };
+window.CARRIAGE = { step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; } };

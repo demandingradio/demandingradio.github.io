@@ -94,7 +94,8 @@ export class Sound {
     const AX = [[-13.75, 0.35], [-11.25, 0.35], [5.25, 1], [7.75, 1], [21.25, 0.25], [23.75, 0.25]];
     const ahead = o.travelAbs + v * 0.2;
     if (this.lastAhead === null) this.lastAhead = ahead;
-    for (const [ax, vol] of AX) {
+    // (walking along the train, the axles pass under you: pz is where you are, as if in this car)
+    for (const [ax0, vol] of AX) { const ax = ax0 - (o.pz || 0);
       // joints J (multiples of 25) with lastAhead < J - ax <= ahead
       const k0 = Math.floor((this.lastAhead + ax) / 25) + 1, k1 = Math.floor((ahead + ax) / 25);
       for (let j = k0; j <= k1; j++) {

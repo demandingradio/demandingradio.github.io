@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.js';
 import * as T from './tex.js';
 import { SKY_U, hazy, makeSkyDome, skyState } from './sky.js';
 import { makeNoise, makePrecip } from './weather.js';
+import { CX, TRAIN_X0, TRAIN_Z0, TRAIN_Z1 } from './train.js';
 
 export const PERIOD = 8192;
 const K = (n) => (n * 2 * Math.PI) / PERIOD;
@@ -83,7 +84,7 @@ export function buildWorld(scene, assets) {
   const pos = new Float32Array((NX + 1) * (NZ + 1) * 3), idx = [];
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
     const u = i / NX, v = j / NZ;
-    const x = -30 + Math.pow(u, 2.2) * XMAX;
+    const x = CX + Math.pow(u, 2.2) * XMAX;          // from the train's centre line out (the far side is a mirrored copy)
     const zz = Math.sign(v - 0.5) * Math.pow(Math.abs(v - 0.5) * 2, 1.6) * ZH;
     const k = (j * (NX + 1) + i) * 3; pos[k] = x; pos[k + 1] = 0; pos[k + 2] = zz;
   }
@@ -427,7 +428,7 @@ export function buildWorld(scene, assets) {
   scenery(barn, bs, TL, treeMat());
 
   // telegraph poles every 50 m, close to the line, with four drooping wires between each pair
-  const PL = 650, gap = 50, px = 8.5;
+  const PL = 1100, gap = 50, px = 8.5;
   const poleGeo = merge([
     { geo: new THREE.CylinderGeometry(0.1, 0.14, 8, 8).translate(0, 4, 0), color: [0.24, 0.18, 0.13] },
     { geo: new THREE.BoxGeometry(1.8, 0.12, 0.12).translate(0, 7.5, 0), color: [0.22, 0.16, 0.12] },
@@ -445,7 +446,7 @@ export function buildWorld(scene, assets) {
   // ---- the next track over: ballast smeared by speed, two rails ----
   // crushed stone (photo), with the sleepers across it, smeared along the track by speed
   const bMap = GR.tex.ballast.clone(); bMap.needsUpdate = true; bMap.wrapS = bMap.wrapT = THREE.RepeatWrapping;
-  const bLen = 600; bMap.repeat.set(3.4 / 1.6, bLen / 1.6);
+  const bLen = 2400; bMap.repeat.set(3.4 / 1.6, bLen / 1.6);
   const ballastMat = new THREE.MeshStandardMaterial({ map: bMap, roughness: 0.95, color: 0x9a948c }); ballastMat.userData.matte = 0.3; Object.assign(ballastMat.userData, { ground: 'ballast', wets: 0.35, snowMax: 0.85 });
   const bBlur = { value: 0 }, bSlide = { value: 0 };
   ballastMat.onBeforeCompile = (sh) => {
@@ -469,9 +470,16 @@ export function buildWorld(scene, assets) {
     const top = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.005, bLen), (() => { const m = new THREE.MeshStandardMaterial({ color: 0xcfd0d2, metalness: 1, roughness: 0.15 }); m.userData.noSnow = true; return m; })());
     top.position.set(rx, -1.262, 0); world.add(top);
   }
-  // our own carriage's outer side and the bogie skirt, seen when you lean to the glass
-  const skin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.2, 60), new THREE.MeshStandardMaterial({ color: 0x1d2a3a, metalness: 0.6, roughness: 0.35 }));
-  skin.position.set(1.5, -0.25, 0); world.add(skin); skin.material.userData.noSnow = true;
+  // our own train's outer side and the bogie skirt, seen when you lean to the glass (the whole train's length)
+  const skin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.2, TRAIN_Z1 - TRAIN_Z0), new THREE.MeshStandardMaterial({ color: 0x1d2a3a, metalness: 0.6, roughness: 0.35 }));
+  skin.position.set(1.5, -0.25, (TRAIN_Z0 + TRAIN_Z1) / 2); world.add(skin); skin.material.userData.noSnow = true;
+  // and the track under the train itself, seen from the window at the very back
+  const own = [];
+  { const b = new THREE.Mesh(ballast.geometry, ballastMat); b.rotation.x = -Math.PI / 2; b.position.set(CX, -1.42, 0); world.add(b); own.push(b);
+    for (const rx of [CX - 0.72, CX + 0.72]) { const r = world.children.find((o) => o.position.x === 4.6 - 0.72 && o.position.y === -1.34);
+      const t = world.children.find((o) => o.position.x === 4.6 - 0.72 && o.position.y === -1.262);
+      const r2 = new THREE.Mesh(r.geometry, r.material); r2.position.set(rx, -1.34, 0); world.add(r2); own.push(r2);
+      const t2 = new THREE.Mesh(t.geometry, t.material); t2.position.set(rx, -1.262, 0); world.add(t2); own.push(t2); } }
 
   // ---- tunnels: now and then the line runs into one ----
   const tunnelLen = 380, TC = new THREE.Vector2(0.6, 0.6), TR = 4.6, HC = -9, HR = 24;
@@ -496,6 +504,9 @@ export function buildWorld(scene, assets) {
   // ---- weather: the shared noise (cloud shadows, puddles) and the rain or snow going past ----
   const NOISE = makeNoise(); SKY_U.tNoise.value = NOISE.tex; SKY_U.cloudTex.value = SKY.clouds;
   const precip = makePrecip(); world.add(precip.mesh);
+  // the same rain on the corridor side of the train
+  const precip2 = new THREE.Mesh(precip.mesh.geometry, precip.mesh.material); precip2.frustumCulled = false; precip2.renderOrder = 5;
+  precip2.scale.x = -1; precip2.position.x = 2 * CX; world.add(precip2);
 
   // ---- lights outside ----
   const sun = new THREE.DirectionalLight(0xffffff, 3);
@@ -552,7 +563,7 @@ export function buildWorld(scene, assets) {
     const csAmt = 0.82 * ss(v.cover, 0.12, 0.5) * Math.pow(1 - v.ovc, 2) * (1 - v.fog) * vis;
     const csTh = NOISE.cut(v.cover * 0.45);
     SKY_U.csAmt.value = csAmt; SKY_U.csTh.value = csTh; SKY_U.csShift.value.copy(wx.cs); SKY_U.wTravel.value = state.travel;
-    const pz = state.travel;
+    const pz = state.travel + (opts.pz || 0);
     const nHere = NOISE.sample(wx.cs.x, pz / 1638.4 + wx.cs.y) * 0.68 + NOISE.sample(wx.cs.x * 2.3 + 0.37, pz / 630.15 + wx.cs.y * 2.3 + 0.37) * 0.32;
     const csHere = 1 - csAmt * ss(nHere, csTh, csTh + 0.09);
     SKY_U.csHere.value = csHere; state.cloudShade = csHere;
@@ -570,6 +581,8 @@ export function buildWorld(scene, assets) {
       sun.position.copy(opts.anchor).addScaledVector(moonDir, 12);
     }
     sun.target.position.copy(opts.anchor);
+    // the sun's shadow box: tight round the compartment, wider elsewhere in the train
+    if (opts.shadowR && opts.shadowR !== sc.right) { sc.left = sc.bottom = -opts.shadowR; sc.right = sc.top = opts.shadowR; sc.updateProjectionMatrix(); }
     SKY_U.sunDirW.value.copy(sunDir);
     SKY_U.sunColW.value.setRGB(SS.sun[0], SS.sun[1], SS.sun[2]).multiplyScalar(vis * sunT);
     sky.material.uniforms.sunVis.value = vis;
@@ -594,6 +607,7 @@ export function buildWorld(scene, assets) {
     SKY_U.mistCol.value.setRGB(...lit).multiplyScalar(1.15);
     // rain shows the bright sky in each drop; a flake is lit like snow on the ground
     precip.update(dt, t, wx, opts.speed, v.snow > v.rain ? tmpCol.setRGB(...lit) : tmpCol.copy(fog.color).multiplyScalar(1.4));
+    precip.mesh.position.z = precip2.position.z = opts.pz || 0;
     state.wx = wx;
     const dayK = THREE.MathUtils.smoothstep(sunDir.y, -0.04, 0.25);
     // tunnels
@@ -603,15 +617,17 @@ export function buildWorld(scene, assets) {
       if (d > PERIOD - tunnelLen) d -= PERIOD;                    // we are inside or just past
       if (d < near && d > -tunnelLen - 400) near = d;
     }
+    // (where you are in the train matters: the train is longer than a tunnel)
+    const meZ = opts.pz || 0, nearMe = near - meZ;
     if (near < 3000) {
       tunnel.position.z = near;
-      inside = THREE.MathUtils.clamp(-near / 8, 0, 1) * THREE.MathUtils.clamp((near + tunnelLen) / 8, 0, 1);
+      inside = THREE.MathUtils.clamp(-nearMe / 8, 0, 1) * THREE.MathUtils.clamp((nearMe + tunnelLen) / 8, 0, 1);
     } else tunnel.position.z = 99999;
-    state.inTunnel = inside; state.tunnelNear = near;
-    if (near < 20 && near > -tunnelLen - 20) {
-      const k = (-near - 10) / 10, i0 = Math.floor(k);   // lamps sit at near + 10 + 10i
+    state.inTunnel = inside; state.tunnelNear = nearMe;
+    if (nearMe < 20 && nearMe > -tunnelLen - 20) {
+      const k = (-nearMe - 10) / 10, i0 = Math.floor(k);   // lamps sit at near + 10 + 10i
       for (let j = 0; j < 2; j++) { const i = i0 + j, ok = i >= 0 && i < 38, z = near + 10 + 10 * i;
-        lampGlow[j].position.set(TC.x + TR - 0.6, TC.y + 1.5, z); lampGlow[j].intensity = ok ? 40 * Math.max(0, 1 - Math.abs(z) / 12) : 0; }
+        lampGlow[j].position.set(TC.x + TR - 0.6, TC.y + 1.5, z); lampGlow[j].intensity = ok ? 40 * Math.max(0, 1 - Math.abs(z - meZ) / 12) : 0; }
     } else for (const l of lampGlow) l.intensity = 0;
     // in a tunnel the daylight is cut off almost entirely
     sun.intensity = sunI * csHere * (1 - inside);
@@ -621,9 +637,19 @@ export function buildWorld(scene, assets) {
     hemi.intensity *= 1 - inside * 0.97;
     sky.visible = inside < 0.999;
     terrain.visible = inside < 0.999;
+    for (const m of mirrorTerrain) m.visible = terrain.visible;
+    precip2.visible = precip.mesh.visible;
     return state;
   }
   world.traverse((o) => { if (o.material && (o.material.isMeshStandardMaterial || o.material.isMeshLambertMaterial)) hazy(o.material); });
+  // ---- the other side of the train: the same countryside, mirrored across the train's centre line and
+  // shifted along the line so the two sides don't match (the tunnel, rain and our own track are shared) ----
+  const mirror = new THREE.Group(); mirror.scale.x = -1; mirror.position.set(2 * CX, 0, 211);
+  const keep = new Set([tunnel, precip.mesh, precip2, skin, ...own, ...lampGlow]);
+  const mirrorTerrain = [];
+  for (const o of [...world.children]) if (!keep.has(o) && !o.isLight) { const c = o.clone(); mirror.add(c); if (o === terrain) mirrorTerrain.push(c); }
+  const skin2 = skin.clone(); skin2.position.x = TRAIN_X0 - 0.2; world.add(skin2);
+  world.add(mirror);
   const tmpV = new THREE.Vector3();
   return { world, sun, hemi, fog, sky, update, state, terrainH };
 }

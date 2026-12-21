@@ -88,19 +88,27 @@ export function buildRoom(scene, status) {
   const piers = [[z0, WINDOWS[0].z0], [WINDOWS[0].z1, WINDOWS[1].z0], [WINDOWS[1].z1, z1]];
   for (const [a, b] of piers) wall(T_, WTOP - SILL, b - a, wx, (SILL + WTOP) / 2, (a + b) / 2);
   // corridor wall (-x) with the door
-  const DZ0 = 1.25, DZ1 = 2.05, DH = 2.0;
+  const DZ0 = 1.25, DZ1 = 2.05, DH = 2.0, RD0 = -0.2, RD1 = 0.55;
   const cx = x0 - T_ / 2;
   wall(T_, h, DZ0 - z0, cx, h / 2, (z0 + DZ0) / 2);
   wall(T_, h, z1 - DZ1, cx, h / 2, (DZ1 + z1) / 2);
   wall(T_, h - DH, DZ1 - DZ0, cx, (h + DH) / 2, (DZ0 + DZ1) / 2);
   // end walls
-  wall(x1 - x0 + 2 * T_, h, T_, 0, h / 2, z0 - T_ / 2);
+  // the back wall has a doorway through to the rest of the suite (ensuite and bedroom)
+  wall(RD0 - x0 + T_, h, T_, (x0 - T_ + RD0) / 2, h / 2, z0 - T_ / 2);
+  wall(x1 + T_ - RD1, h, T_, (RD1 + x1 + T_) / 2, h / 2, z0 - T_ / 2);
+  wall(RD1 - RD0, h - DH, T_, (RD0 + RD1) / 2, (h + DH) / 2, z0 - T_ / 2);
   wall(x1 - x0 + 2 * T_, h, T_, 0, h / 2, z1 + T_ / 2);
+  for (const xx of [RD0 - 0.025, RD1 + 0.025]) box(0.05, DH + 0.06, 0.1, mWalnutDark, xx, DH / 2, z0 - 0.02);
+  box(RD1 - RD0 + 0.1, 0.06, 0.1, mWalnutDark, (RD0 + RD1) / 2, DH + 0.03, z0 - 0.02);
+  // the walls, so you can't walk through them
+  solid.push([x1, z0 - 0.1, x1 + 0.1, z1 + 0.1], [cx - 0.04, z0 - 0.08, cx + 0.04, DZ0], [cx - 0.04, DZ1, cx + 0.04, z1 + 0.08],
+    [x0 - 0.08, z1, x1 + 0.08, z1 + 0.08], [x0 - 0.08, z0 - 0.08, RD0, z0], [RD1, z0 - 0.08, x1 + 0.08, z0]);
 
   // raised panel frames on the walls (dado rail, skirting, vertical stiles)
   const frameH = (len, y, x, z, alongZ) => alongZ ? rbox(0.025, 0.05, len, 0.008, mWalnutDark, x, y, z) : rbox(len, 0.05, 0.025, 0.008, mWalnutDark, x, y, z);
   frameH(z1 - z0, 0.06, x1 - 0.012, 0, true); frameH(z1 - z0, 0.06, x0 + 0.012, 0, true);
-  frameH(x1 - x0, 0.06, 0, z0 + 0.012, false); frameH(x1 - x0, 0.06, 0, z1 - 0.012, false);
+  frameH(RD0 - x0, 0.06, (x0 + RD0) / 2, z0 + 0.012, false); frameH(x1 - RD1, 0.06, (RD1 + x1) / 2, z0 + 0.012, false); frameH(x1 - x0, 0.06, 0, z1 - 0.012, false);
   frameH(DZ0 - z0, 0.9, x0 + 0.012, (z0 + DZ0) / 2, true); frameH(z1 - DZ1, 0.9, x0 + 0.012, (DZ1 + z1) / 2, true);
   frameH(x1 - x0, 0.9, 0, z1 - 0.012, false);
   for (const [a, b] of piers) for (const zz of [a + 0.04, b - 0.04]) rbox(0.03, WTOP - SILL + 0.1, 0.04, 0.01, mWalnutDark, x1 - 0.015, (SILL + WTOP) / 2, zz);
@@ -155,18 +163,24 @@ export function buildRoom(scene, status) {
     act.push({ obj: pull, extra: [bl], reach: 2.2, label: () => blind.down ? 'raise the blind' : 'lower the blind', use: () => { blind.down = !blind.down; } });
   }
 
-  // ---- the door to the corridor (locked) ----
-  const door = new THREE.Group(); door.position.set(x0 + 0.02, DH / 2, (DZ0 + DZ1) / 2); g.add(door);
+  // ---- the door to the corridor: it slides back into the wall ----
+  const door = new THREE.Group(); door.position.set(cx, DH / 2, (DZ0 + DZ1) / 2); g.add(door);
   rbox(0.05, DH, DZ1 - DZ0, 0.01, mWalnut, 0, 0, 0, door);
   const frost = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.7), new THREE.MeshStandardMaterial({ color: 0xe8e4da, emissive: 0xfff0d0, emissiveIntensity: 0.6, roughness: 0.3, transparent: true, opacity: 0.9 }));
   frost.rotation.y = Math.PI / 2; frost.position.set(0.027, 0.35, 0); door.add(frost);
-  for (const [w, hh, y, z] of [[0.5, 0.03, 0.72, 0], [0.5, 0.03, -0.02, 0], [0.03, 0.78, 0.35, -0.235], [0.03, 0.78, 0.35, 0.235]]) rbox(0.02, hh, w === 0.03 ? 0.03 : w, 0.006, mBrass, 0.03, y, z, door);
-  const handle = add(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 12), mBrass, 0.07, -0.05, -0.3, door); handle.rotation.z = Math.PI / 2;
-  add(new THREE.SphereGeometry(0.02, 12, 10), mBrass, 0.14, -0.05, -0.3, door);
+  const doorTrim = [];
+  for (const [w, hh, y, z] of [[0.5, 0.03, 0.72, 0], [0.5, 0.03, -0.02, 0], [0.03, 0.78, 0.35, -0.235], [0.03, 0.78, 0.35, 0.235]]) doorTrim.push(rbox(0.02, hh, w === 0.03 ? 0.03 : w, 0.006, mBrass, 0.03, y, z, door));
+  const handle = add(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 12), mBrass, 0.07, -0.05, 0.3, door); handle.rotation.z = Math.PI / 2;
+  const knob = add(new THREE.SphereGeometry(0.02, 12, 10), mBrass, 0.14, -0.05, 0.3, door);
+  // a brass pull on the corridor side, the corridor side's own frosted pane and door frame
+  const pullOut = rbox(0.02, 0.22, 0.05, 0.008, mBrass, -0.035, 0.0, 0.3, door);
+  const frostOut = new THREE.Mesh(frost.geometry, frost.material); frostOut.rotation.y = -Math.PI / 2; frostOut.position.set(-0.027, 0.35, 0); door.add(frostOut);
+  for (const zz of [DZ0 - 0.03, DZ1 + 0.03]) box(0.04, DH + 0.06, 0.06, mWalnutDark, cx - 0.06, DH / 2, zz);
+  box(0.04, 0.06, DZ1 - DZ0 + 0.12, mWalnutDark, cx - 0.06, DH + 0.03, (DZ0 + DZ1) / 2);
   box(0.1, DH + 0.06, 0.05, mWalnutDark, x0 + 0.02, DH / 2, DZ0 - 0.025); box(0.1, DH + 0.06, 0.05, mWalnutDark, x0 + 0.02, DH / 2, DZ1 + 0.025);
   box(0.1, 0.06, DZ1 - DZ0 + 0.1, mWalnutDark, x0 + 0.02, DH + 0.03, (DZ0 + DZ1) / 2);
-  const doorState = { rattle: 0 };
-  act.push({ obj: door, reach: 1.8, label: () => 'try the door', use: () => { doorState.rattle = 1; return 'locked'; } });
+  const doorState = { open: false, k: 0, box: [cx - 0.04, DZ0, cx + 0.04, DZ1] };
+  act.push({ obj: door, reach: 1.8, label: () => doorState.open ? 'close the door' : 'open the door', use: () => { doorState.open = !doorState.open; return 'door'; } });
   // a light switch beside the door
   const sw = new THREE.Group(); sw.position.set(x0 + 0.02, 1.25, DZ0 - 0.2); g.add(sw);
   rbox(0.015, 0.11, 0.08, 0.005, mBrass, 0, 0, 0, sw);
@@ -366,8 +380,11 @@ export function buildRoom(scene, status) {
     for (const d of domes) { d.l.intensity = lights.ceiling ? 1.2 : 0; d.d.material.emissiveIntensity = lights.ceiling ? 1.6 : 0.0; }
     for (const s of sconces) { s.l.intensity = lights.ceiling ? 0.35 : 0; s.tulip.material.emissiveIntensity = lights.ceiling ? 1.2 : 0; }
     toggle.rotation.z = lights.ceiling ? 0.3 : -0.3;
-    // door rattle
-    if (doorState.rattle > 0) { doorState.rattle = Math.max(0, doorState.rattle - dt * 2.5); door.position.x = x0 + 0.02 + Math.sin(t * 90) * 0.003 * doorState.rattle; handle.rotation.x = Math.sin(t * 40) * 0.3 * doorState.rattle; }
+    // the door slides back into the wall (its handles would show, so they go once it starts moving)
+    doorState.k += ((doorState.open ? 1 : 0) - doorState.k) * Math.min(1, dt * 4.5);
+    const dk = doorState.k * doorState.k * (3 - 2 * doorState.k);
+    door.position.z = (DZ0 + DZ1) / 2 - dk * (DZ1 - DZ0 + 0.02);
+    handle.visible = knob.visible = pullOut.visible = dk < 0.04; for (const m of doorTrim) m.visible = dk < 0.04;
     // glass of water: the surface tilts with the sway and shivers on joints
     waterTop.rotation.x = -Math.PI / 2 + shake.x * 2.5; waterTop.rotation.y = shake.z * 2.5; waterTop.position.y = 0.067 + jolt * 0.0015 * Math.sin(t * 60);
     // shower water
@@ -389,5 +406,7 @@ export function buildRoom(scene, status) {
       s.material.opacity = shower.steam * 0.08 * Math.sin(Math.PI * Math.min(1, (s.position.y - 0.3) / 1.9));
     }
   }
-  return { group: g, act, solid, seats, lights, shower, update, ANCH, TABLE, lampLight, domes, blinds, winDrops, door: doorState };
+  const M = { mWalnut, mWalnutDark, mTuft, mHide, mCarpet, mCurtain, mBlind, mTile, mMarble, mCeil, mBrass, mChrome, mLinen, mPorcelain, mGlass, mShowerGlass, mBlack, mShade };
+  const roomLights = [lampLight, sl, ...sconces.map((s) => s.l), ...domes.map((d) => d.l)];
+  return { group: g, act, solid, seats, lights, shower, update, ANCH, TABLE, lampLight, domes, blinds, winDrops, door: doorState, M, roomLights };
 }

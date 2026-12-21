@@ -113,19 +113,19 @@ export function hide(W = 512, Hh = 512, tone = [0.20, 0.055, 0.04]) {
   }, 1.4);
 }
 // woven carpet: burgundy field, gold lattice, fine fibre
-export function carpet(W = 1024, Hh = 1024) {
+export function carpet(W = 1024, Hh = 1024, tone = [0.20, 0.035, 0.045], gold = [0.55, 0.40, 0.16], rep = 8) {
   return paint(W, Hh, (u, v, o) => {
-    const cx = (u * 8) % 1 - 0.5, cy = (v * 8) % 1 - 0.5;
+    const cx = (u * rep) % 1 - 0.5, cy = (v * rep) % 1 - 0.5;
     const dia = Math.abs(cx) + Math.abs(cy);
     const line = smooth(0.03, 0.0, Math.abs(dia - 0.42));
     const dot = smooth(0.09, 0.05, Math.hypot(cx, cy));
     const fib = fbm(u * 400, v * 400, 400, 2, 11);
     const blot = fbm(u * 5, v * 5, 5, 3, 12);
-    let r = 0.20, g = 0.035, b = 0.045;
-    const gold = Math.max(line, dot);
-    r = mix(r, 0.55, gold); g = mix(g, 0.40, gold); b = mix(b, 0.16, gold);
+    let r = tone[0], g = tone[1], b = tone[2];
+    const gk = Math.max(line, dot);
+    r = mix(r, gold[0], gk); g = mix(g, gold[1], gk); b = mix(b, gold[2], gk);
     const k = 0.75 + fib * 0.4 + (blot - 0.5) * 0.15;
-    o.r = r * k; o.g = g * k; o.b = b * k; o.h = fib * 0.6 + gold * 0.2; o.ro = 0.92;
+    o.r = r * k; o.g = g * k; o.b = b * k; o.h = fib * 0.6 + gk * 0.2; o.ro = 0.92;
   }, 2.5);
 }
 // heavy woven curtain fabric (vertical folds are in the geometry)
