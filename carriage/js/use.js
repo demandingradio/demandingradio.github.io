@@ -292,7 +292,8 @@ export function buildUse(scene, train, room, A) {
   let sleep = null;
   function bedSeat(car, it, lying) {
     const fx_ = Math.sin(it.face), fz = Math.cos(it.face);
-    if (lying) { const d = it.len / 2 - 0.35; return { kind: 'bed', name: 'bed', eye: new THREE.Vector3(it.x - fx_ * d, 0.84, it.z - fz * d), yaw: it.face + Math.PI, pitch: 0.75, near: new THREE.Vector3(it.x, 0.5, it.z), lie: true, stand: { x: it.x + fx_ * (it.len / 2 + 0.45), z: it.z + fz * (it.len / 2 + 0.45) } }; }
+    if (lying) { const d = it.len / 2 - 0.35, o = 0.34; return { kind: 'bed', name: 'bed', eye: new THREE.Vector3(it.x - fx_ * d + fz * o, 0.84, it.z - fz * d - fx_ * o),      // your half (June sleeps on the other)
+       yaw: it.face + Math.PI, pitch: 0.75, near: new THREE.Vector3(it.x, 0.5, it.z), lie: true, stand: { x: it.x + fx_ * (it.len / 2 + 0.45), z: it.z + fz * (it.len / 2 + 0.45) } }; }
     const d = it.len / 2 - 0.22;
     return { kind: 'bedEnd', name: 'bed', eye: new THREE.Vector3(it.x + fx_ * d, 1.02, it.z + fz * d), yaw: it.face + Math.PI, pitch: -0.1, near: new THREE.Vector3(it.x, 0.5, it.z), stand: { x: it.x + fx_ * (it.len / 2 + 0.4), z: it.z + fz * (it.len / 2 + 0.4) } };
   }

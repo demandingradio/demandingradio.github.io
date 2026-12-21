@@ -1230,7 +1230,8 @@ export function buildTrain(scene, R, status) {
     for (const car of cars) {
       if (!car.g.visible) continue;
       for (const d of car.doors) {
-        const want = Math.abs(P.x - d.x) < 0.9 && Math.abs(P.z - d.z) < 1.6 ? 1 : 0;
+        const near = (q) => Math.abs(q.x - d.x) < 0.9 && Math.abs(q.z - d.z) < 1.6;          // (you, or anyone else walking the train)
+        const want = near(P) || api.movers.some(near) ? 1 : 0;
         d.k += (want - d.k) * Math.min(1, dt * (want ? 5 : 3));
         const e = d.k * d.k * (3 - 2 * d.k);
         d.leaf.position.x = d.x + e * 0.88;
@@ -1253,7 +1254,8 @@ export function buildTrain(scene, R, status) {
     for (const car of cars) if (Math.abs(car.k - kp) <= 1) { for (const b of car.solids) out.push(b); for (const d of car.doors) if (d.k < 0.85) out.push(d.box); }
     return out;
   }
-  return { cars, update, solidsNear, drops, fill, pool, tv: tvSpot, shelves: cars.flatMap((car) => car.shelves), visible: (k) => Math.abs(k - kp) <= 1, get car() { return kp; } };
+  const api = { cars, M, update, solidsNear, drops, fill, pool, tv: tvSpot, movers: [], shelves: cars.flatMap((car) => car.shelves), visible: (k) => Math.abs(k - kp) <= 1, get car() { return kp; } };
+  return api;
 }
 
 function mergeCar(car) {

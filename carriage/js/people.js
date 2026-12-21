@@ -173,6 +173,92 @@ export const FINGERS = (curl) => {
   return out;
 };
 
+
+// ---------- animation ----------
+// people/anims.bin (made by carriage-dev/people/anim-build.html from Rocketbox's clips, MIT): for each clip
+// its frames at a fixed rate, the pelvis's position and every body bone's local rotation, measured down
+// this skeleton. Clips are plain three.js AnimationClips, mixed with an AnimationMixer; the face isn't in
+// them, so the face stays the game's own (blinks, the jaw when she talks, a smile, where her eyes go).
+let animsP = null;
+export function loadAnims() {
+  return animsP || (animsP = (async () => {
+    const buf = await (await fetch(BASE + 'anims.bin')).arrayBuffer(), dv = new DataView(buf);
+    if (dv.getUint32(0, true) !== 0x4d494e41) throw new Error('not an anims file');
+    const hlen = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hlen)));
+    const D = new Int16Array(buf, Math.ceil((hlen + 8) / 4) * 4), out = new Map();
+    for (const c of H.clips) {
+      const times = Float32Array.from({ length: c.n }, (_, i) => Math.min(c.dur, i / H.fps)), tracks = [];
+      c.moving.forEach((bi, k) => {
+        const v = new Float32Array(c.n * 4), o = c.rot + k * c.n * 3;
+        for (let f = 0; f < c.n; f++) { const x = D[o + f * 3] / 32767, y = D[o + f * 3 + 1] / 32767, z = D[o + f * 3 + 2] / 32767; v.set([x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))], f * 4); }
+        tracks.push(new THREE.QuaternionKeyframeTrack(H.bones[bi] + '.quaternion', times, v));
+      });
+      for (const [bi, x, y, z, w] of c.still) tracks.push(new THREE.QuaternionKeyframeTrack(H.bones[bi] + '.quaternion', [0], [x, y, z, w]));
+      const pv = new Float32Array(c.n * 3); for (let k = 0; k < c.n * 3; k++) pv[k] = D[c.pel + k] / 1000;
+      tracks.push(new THREE.VectorKeyframeTrack('Pelvis.position', times, pv));
+      out.set(c.name, { clip: new THREE.AnimationClip(c.name, c.dur, tracks), speed: c.speed || 0, turn: c.turn || 0, dur: c.dur });
+    }
+    return out;
+  })());
+}
+
+// what her face does on top of a clip: blinking, the jaw while she speaks, a smile, a frown
+const FACE_SET = { smile: 0, frown: 0, talk: 0 };
+function faceLayer(p, dt) {
+  const B = p.bones, R = p.rest, F = p.face;
+  F.t += dt;
+  // put the face back to rest, then add
+  for (const b of p.faceBones) { const r = R.get(b); b.position.copy(r.p); b.quaternion.copy(r.q); }
+  // blink: every 2-6 s, 150 ms; a second one sometimes
+  F.nextBlink -= dt; if (F.nextBlink <= 0) { F.blink = 0.16; F.nextBlink = 2 + Math.random() * 4 + (Math.random() < 0.15 ? -1.8 : 0); }
+  let k = 0; if (F.blink > 0) { F.blink -= dt; const u = 1 - F.blink / 0.16; k = Math.sin(Math.min(1, Math.max(0, u)) * Math.PI); }
+  k = Math.max(k, F.sleep || 0);
+  // (x across her face to her left, y up, z out of her face; the biped head's own axes are x up, y out, z to her left)
+  const mv = (name, x, y, z) => { const b = B[name]; if (!b) return; p._v.set(y, z, x).multiplyScalar(0.001); b.position.add(p._v); };
+  for (const s of ['L', 'R']) { mv(s + 'EyeBlinkTop', 0, -15 * k - 1.5 * F.smileK, 3 * k); mv(s + 'EyeBlinkBottom', 0, 2.5 * k + 1.2 * F.smileK, 0); }
+  // the jaw: open and close with the syllables while she's speaking
+  F.talkK += ((F.talking ? 1 : 0) - F.talkK) * Math.min(1, dt * 8);
+  const syl = Math.max(0, Math.sin(F.t * 11.5) * 0.6 + Math.sin(F.t * 7.3 + 1) * 0.4);
+  const open = F.talkK * syl * 6.5;
+  if (B.MJaw) B.MJaw.quaternion.multiply(p._q.setFromAxisAngle(p._ax.set(0, 0, 1), open * Math.PI / 180));
+  // smile / frown: the corners of the mouth up and out, the cheeks up; or the corners down, brows in
+  F.smileK += (F.smile - F.smileK) * Math.min(1, dt * 3); F.frownK += (F.frown - F.frownK) * Math.min(1, dt * 3);
+  const sm = F.smileK, fr = F.frownK;
+  for (const [s, side] of [['L', 1], ['R', -1]]) {
+    mv(s + 'MouthCorner', side * 1.8 * sm, 2.2 * sm - 1.8 * fr, -0.6 * sm);
+    mv(s + 'Cheek', 0, 1.6 * sm, 0.4 * sm);
+    mv(s + 'Upperlip', 0, 0.5 * sm, 0);
+    mv(s + 'InnerEyebrow', -side * 0.9 * fr, 1.2 * F.raiseK - 1.0 * fr, 0); mv(s + 'OuterEyebrow', 0, 0.6 * F.raiseK - 0.3 * fr, 0);
+  }
+  F.raiseK += ((F.raise || 0) - F.raiseK) * Math.min(1, dt * 4);
+}
+// turn the head (some of the way) and the eyes (the rest) toward a point, after the clip
+function lookLayer(p, dt) {
+  const L = p.lookAt;
+  L.k += ((L.target ? L.weight : 0) - L.k) * Math.min(1, dt * 3);
+  if (L.k < 0.01 || !L.target) return;
+  const B = p.bones; p.group.updateMatrixWorld(true);
+  const head = B.Head, from = p._v.setFromMatrixPosition(head.matrixWorld), want = p._w.copy(L.target).sub(from).normalize();
+  const fwd = p._u.set(0, 0, 1).transformDirection(p.group.matrixWorld).normalize();        // her body's forward
+  const hf = p._t.set(0, 1, 0).transformDirection(head.matrixWorld).normalize();           // where her face points now (the biped head's +y)
+  // how far round and up, limited, split between neck and head
+  const yawW = Math.atan2(want.x, want.z), yawF = Math.atan2(fwd.x, fwd.z), yawH = Math.atan2(hf.x, hf.z);
+  let dy = yawW - yawH; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  let rel = yawW - yawF; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+  const lim = 1.15; if (Math.abs(rel) > lim) dy -= Math.sign(rel) * (Math.abs(rel) - lim);              // past ~65° she only looks with her eyes
+  const dp = Math.max(-0.45, Math.min(0.4, Math.asin(Math.max(-1, Math.min(1, want.y))) - Math.asin(Math.max(-1, Math.min(1, hf.y)))));
+  const turn = (bone, yaw, pitch) => {
+    bone.parent.updateWorldMatrix(true, false); bone.parent.getWorldQuaternion(p._q2);
+    const rY = p._q.setFromAxisAngle(p._ax.set(0, 1, 0), yaw);
+    const side = p._ax2.set(0, 1, 0).transformDirection(head.matrixWorld).cross(p._ax.set(0, 1, 0)); side.y = 0; side.normalize();      // across her face, level
+    const rP = p._q3.setFromAxisAngle(side, pitch);
+    const R = rY.multiply(rP);
+    bone.quaternion.premultiply(p._q2.clone().invert().multiply(R).multiply(p._q2)); bone.updateMatrixWorld(true);
+  };
+  turn(B.Neck, dy * 0.4 * L.k, dp * 0.35 * L.k);
+  turn(head, dy * 0.6 * L.k, dp * 0.65 * L.k);
+}
+
 // ---------- a person ----------
 export async function loadPerson(id, { smooth = 3 } = {}) {
   const [{ head, a }, ...T] = await Promise.all([readPerson(BASE + id + '.person'),
@@ -209,8 +295,35 @@ export async function loadPerson(id, { smooth = 3 } = {}) {
   mesh.bind(skel, new THREE.Matrix4());
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
   group.add(mesh);
-  const person = { group, mesh, bones, mats, geo,
-    pose(p) { applyPose(bones, rest, p); mesh.skeleton.update(); },
+  const faceBones = arr.filter((b) => /Jaw|Mouth|Caninus|Nose|Eyebrow|Cheek|Lip|lip|Masseter|Blink|Tongue/.test(b.name));
+  const person = { group, mesh, bones, mats, geo, rest, faceBones,
+    _v: new THREE.Vector3(), _w: new THREE.Vector3(), _u: new THREE.Vector3(), _t: new THREE.Vector3(), _ax: new THREE.Vector3(), _ax2: new THREE.Vector3(), _q: new THREE.Quaternion(), _q2: new THREE.Quaternion(), _q3: new THREE.Quaternion(),
+    face: { t: 0, blink: 0, nextBlink: 1.5, talking: false, talkK: 0, smile: 0, smileK: 0, frown: 0, frownK: 0, raise: 0, raiseK: 0, sleep: 0 },
+    lookAt: { target: null, weight: 1, k: 0 },
+    mixer: null, clips: null, current: null,
+    // play a clip: cross-fades from whatever is playing. o: { fade, once, speed, at }
+    play(name, o = {}) {
+      if (!this.clips) return null;
+      const c = this.clips.get(name); if (!c) { console.warn('no clip', name); return null; }
+      const a = this.mixer.clipAction(c.clip);
+      if (this.current === a && !o.restart) return a;
+      a.reset(); a.setLoop(o.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = !!o.once;
+      a.timeScale = o.speed || 1; if (o.at) a.time = o.at * c.dur;
+      a.enabled = true; a.setEffectiveWeight(1);
+      const fade = o.fade ?? 0.35;
+      if (this.current && fade > 0) { a.play(); this.current.crossFadeTo(a, fade, false); }
+      else { this.mixer.stopAllAction(); a.play(); }
+      this.current = a; this.currentName = name; return a;
+    },
+    clipLen(name) { const c = this.clips && this.clips.get(name); return c ? c.dur : 0; },
+    clipInfo(name) { return this.clips && this.clips.get(name); },
+    update(dt) {
+      if (this.mixer) this.mixer.update(dt);
+      faceLayer(this, dt); lookLayer(this, dt);
+      if (this.lookAt.k > 0.01 && this.lookAt.target) this.look(this.lookAt.target, true);
+    },
+    async animate() { this.clips = await loadAnims(); this.mixer = new THREE.AnimationMixer(group); return this; },
+    pose(p) { applyPose(bones, rest, p); },
     // turn the eyes to look at a point (world space)
     look(target) {
       for (const e of ['LEye', 'REye']) { const b = bones[e]; if (!b) continue; const r = rest.get(b);
@@ -222,7 +335,6 @@ export async function loadPerson(id, { smooth = 3 } = {}) {
         const qp = b.parent.getWorldQuaternion(new THREE.Quaternion());
         b.quaternion.premultiply(qp.clone().invert().multiply(q).multiply(qp)); b.updateMatrixWorld(true);
       }
-      mesh.skeleton.update();
     },
     tris: geo.index.count / 3 };
   person.pose([...STANDING, ...FINGERS(9)]);
