@@ -18,27 +18,63 @@ const SW = 0.296, SH = 0.222;          // the picture: 4:3, about a 14-inch tube
 
 function screenMaterial(tex) {
   return new THREE.ShaderMaterial({
-    uniforms: { pic: { value: tex }, power: { value: 0 }, live: { value: 0 }, bright: { value: 1.45 }, time: { value: 0 } },
+    uniforms: { pic: { value: tex }, power: { value: 0 }, live: { value: 0 }, bright: { value: 1.5 }, time: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform sampler2D pic; uniform float power, live, bright, time; varying vec2 vUv;
+      const vec2 SRC = vec2(320.0, 240.0);            // the console's picture: 320 x 240, so 240 scanlines
       vec3 toLin(vec3 c){ return pow(max(c, 0.0), vec3(2.2)); }
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      // one scanline's colour at x: composite video smears sideways a little, and red and blue land slightly apart
+      // from green towards the edges (the three guns never quite meet)
+      vec3 line(float x, float row, float conv){
+        float y = (row + 0.5) / SRC.y, d = 0.75 / SRC.x;
+        vec3 c = toLin(texture2D(pic, vec2(x, y)).rgb) * 0.5
+               + toLin(texture2D(pic, vec2(x - d, y)).rgb) * 0.25 + toLin(texture2D(pic, vec2(x + d, y)).rgb) * 0.25;
+        c.r = mix(c.r, toLin(texture2D(pic, vec2(x + conv, y)).rgb).r, 0.6);
+        c.b = mix(c.b, toLin(texture2D(pic, vec2(x - conv, y)).rgb).b, 0.6);
+        return c;
+      }
+      // the beam across a line: a soft hump that swells on bright lines, so highlights bleed into the dark gaps
+      float beam(float d, vec3 c){
+        float w = mix(0.17, 0.4, sqrt(clamp(dot(c, vec3(0.3, 0.6, 0.1)) * 1.4, 0.0, 1.0)));
+        return exp(-0.5 * d * d / (w * w));
+      }
       void main(){
-        // the tube bows out: the picture bends at the edges and stops short of the glass's corners
+        // the tube bows out: the picture bends at the edges and stops short of the glass, with rounded corners
         vec2 cc = vUv - 0.5;
-        vec2 uv = 0.5 + cc * (1.0 + 0.11 * dot(cc, cc) * 4.0) * 1.03;
-        float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-        vec3 c = toLin(texture2D(pic, uv).rgb);
-        // with no picture yet: the blue of an empty channel, with a little snow
-        vec3 idle = vec3(0.004, 0.008, 0.05) + hash(floor(uv * vec2(160.0, 120.0)) + floor(time * 30.0)) * 0.015;
+        vec2 uv = 0.5 + cc * (1.0 + 0.2 * dot(cc, cc) * 4.0) * 1.05;
+        vec2 e = max(abs(uv - 0.5) * 2.0 - vec2(1.0 - 0.07, 1.0 - 0.09), 0.0) / vec2(0.07, 0.09);
+        float inside = smoothstep(1.0, 0.85, length(e)) * step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5);
+        // the two scanlines either side of this point, each drawn as a beam
+        float y = uv.y * SRC.y - 0.5, r0 = floor(y), f = y - r0;
+        float conv = (0.35 + 1.2 * dot(cc, cc)) / SRC.x;
+        vec3 a = line(uv.x, r0, conv), b = line(uv.x, r0 + 1.0, conv);
+        vec3 c = a * beam(f, a) + b * beam(1.0 - f, b);
+        // the glow round bright things, spreading through the glass
+        vec2 g = vec2(2.5 / SRC.x, 2.5 / SRC.y);
+        vec3 halo = (toLin(texture2D(pic, uv + g).rgb) + toLin(texture2D(pic, uv - g).rgb)
+                   + toLin(texture2D(pic, uv + vec2(g.x, -g.y)).rgb) + toLin(texture2D(pic, uv + vec2(-g.x, g.y)).rgb)) * 0.25;
+        c += halo * 0.13;
+        // with no picture yet: the blue of an empty channel, with snow
+        vec3 idle = vec3(0.004, 0.008, 0.05) + hash(floor(uv * vec2(160.0, 120.0)) + floor(time * 30.0)) * 0.03;
         c = mix(idle, c, live);
-        // 240 scanlines, and the phosphor stripes across them
-        float line = 0.72 + 0.28 * pow(abs(sin(uv.y * 240.0 * 3.14159)), 0.6);
-        float px = fract(uv.x * 320.0 * 3.0 / 3.0 * 3.0);
-        vec3 mask = vec3(0.86) + 0.14 * vec3(step(px, 0.333), step(0.333, px) * step(px, 0.666), step(0.666, px));
-        vec3 lit = c * line * mask * bright;
-        float vig = smoothstep(0.75, 0.25, length(cc * vec2(1.0, 1.25)));
-        lit *= 0.55 + 0.45 * vig;
+        // the aperture grille: red, green and blue phosphor stripes, three to a pixel; it fades out when the TV is
+        // too small on screen to show them, rather than shimmering
+        float sx = uv.x * SRC.x * 3.0, fw = fwidth(sx);
+        float k = fract(sx / 3.0) * 3.0;
+        vec3 stripe = vec3(smoothstep(1.0, 0.6, abs(k - 0.5)), smoothstep(1.0, 0.6, abs(k - 1.5)), smoothstep(1.0, 0.6, min(abs(k - 2.5), k + 0.5)));
+        vec3 mask = mix(vec3(1.0), 0.55 + 0.75 * stripe, 0.6 * (1.0 - smoothstep(0.45, 0.9, fw)));
+        // the lines, too, soften rather than flicker when there are more of them than screen pixels
+        float lw = fwidth(y);
+        c = mix(c, (a + b) * 0.5 * 0.62, smoothstep(0.5, 0.85, lw));
+        vec3 lit = c * mask * bright;
+        // past full brightness keep the hue (a bright blue stays blue), with only a little bloom towards white
+        float mx = max(max(lit.r, lit.g), lit.b);
+        if (mx > 1.0) lit = lit / mx + vec3(min(mx - 1.0, 1.0) * 0.12);
+        // a faint hum bar rolling up the picture, and a touch of flicker
+        lit *= 1.0 - 0.05 * smoothstep(0.0, 0.25, 0.25 - abs(fract(uv.y * 0.6 - time * 0.07) - 0.5)) - 0.012 * hash(vec2(floor(time * 60.0), 3.0));
+        float vig = smoothstep(0.78, 0.2, length(cc * vec2(1.0, 1.3)));
+        lit *= 0.45 + 0.55 * vig;
         // switched off, the glass is a dark grey-green
         vec3 glass = vec3(0.012, 0.016, 0.014);
         vec3 col = glass + lit * inside * power;
