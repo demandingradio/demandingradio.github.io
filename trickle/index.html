@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trickle</title>
+<meta name="description" content="You're a beaver. The water is real.">
+<style>
+:root { --ink: #f3ead8; --gold: #ffc864; --bg: rgba(14, 22, 30, .78); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #0d161e; overflow: hidden; font-family: Candara, "Gill Sans", "Trebuchet MS", sans-serif; color: var(--ink); }
+canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hud { position: fixed; pointer-events: none; transition: opacity .5s; text-shadow: 0 1px 4px rgba(0,0,0,.75); }
+#when { left: 28px; top: 22px; font-size: 26px; } #when small { display: block; font-size: 16px; margin-top: 4px; opacity: .92; }
+#now { left: 50%; top: 24px; transform: translateX(-50%); max-width: 640px; text-align: center; font-size: 22px; line-height: 1.32; background: var(--bg); border-radius: 12px; padding: 12px 22px; }
+#now:empty { display: none; }
+#say { left: 50%; bottom: 150px; transform: translateX(-50%); max-width: 720px; text-align: center; font-size: 21px; line-height: 1.35; opacity: 0; }
+#do { left: 50%; bottom: 62px; transform: translateX(-50%); font-size: 20px; background: var(--bg); border-radius: 12px; padding: 9px 18px 9px 10px; display: flex; gap: 12px; align-items: center; white-space: nowrap; }
+#do.off { opacity: 0; } #do b, .key { display: inline-block; min-width: 32px; padding: 3px 9px; text-align: center; border-radius: 7px; background: var(--ink); color: #1b2229; font-weight: 700; text-shadow: none; } #do i { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--gold); transform-origin: left; transform: scaleX(0); }
+#gauge { left: 24px; bottom: 22px; width: 250px; height: 190px; } #far { right: 28px; bottom: 28px; font-size: 19px; text-align: right; opacity: 0; background: var(--bg); border-radius: 12px; padding: 9px 16px; } #far.bad { color: #ffb09a; }
+#air { left: 50%; bottom: 120px; width: 260px; height: 10px; margin-left: -130px; border-radius: 6px; background: rgba(0,0,0,.45); overflow: hidden; } #air i { display: block; height: 100%; background: #bfe6ff; transform-origin: left; }
+#mark { left: 0; top: 0; text-align: center; font-size: 16px; color: var(--gold); white-space: nowrap; } #mark::before { content: ""; display: block; width: 14px; height: 14px; margin: 0 auto 4px; border: 3px solid var(--gold); border-radius: 50%; }
+#dark { position: fixed; inset: 0; background: #070c11; opacity: 1; pointer-events: none; transition: opacity 1.1s; } #vig { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; box-shadow: inset 0 0 190px 40px rgba(120, 12, 0, .75); }
+#card { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; } #card.on { display: flex; }
+.box { width: min(640px, 92vw); max-height: 94vh; overflow: auto; background: rgba(15, 24, 32, .9); border-radius: 16px; padding: 30px 38px; font-size: 19px; line-height: 1.45; } .box h1 { font-size: 34px; font-weight: 600; margin-bottom: 10px; } .box p { margin: 9px 0; } .box .news { margin: 14px 0; padding-left: 14px; border-left: 3px solid var(--gold); } .box .news b { color: var(--gold); }
+.box table { border-spacing: 0 7px; margin: 8px 0; } .box td { padding-right: 18px; vertical-align: top; } .row { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+button { font: inherit; font-size: 20px; border: 0; border-radius: 10px; padding: 11px 22px; cursor: pointer; background: var(--ink); color: #1b2229; } button.alt { background: rgba(243, 234, 216, .16); color: var(--ink); } button:hover, button:focus-visible { background: var(--gold); color: #1b2229; outline: 0; } input[type=range] { width: 220px; accent-color: var(--gold); vertical-align: middle; }
+#title .box { background: none; text-align: center; text-shadow: 0 2px 14px rgba(0,0,0,.7); } .big { font-size: clamp(70px, 11vw, 132px); line-height: 1; letter-spacing: .01em; } .maps { display: flex; gap: 14px; } .maps div { flex: 1; font-size: 16px; } .maps canvas { width: 100%; border-radius: 8px; display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas><div id="vig"></div>
+<div class="hud" id="when"></div><div class="hud" id="now"></div><div class="hud" id="say"></div><div class="hud" id="do"><b></b><span></span><i></i></div>
+<canvas class="hud" id="gauge" width="500" height="380"></canvas><div class="hud" id="far"></div><div class="hud" id="air"><i></i></div><div class="hud" id="mark"><span></span></div>
+<div id="dark"></div><div id="card"></div>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
