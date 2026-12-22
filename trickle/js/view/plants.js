@@ -63,7 +63,7 @@ export class Plants {
     const inst = (g, m, n, sh = true) => { const i = new THREE.InstancedMesh(g, m, n); i.count = 0; i.castShadow = sh; i.receiveShadow = true; i.frustumCulled = false; scene.add(i); return i; };
     this.logG = logGeo(); this.topG = branchGeo(true); this.bareG = branchGeo(false); this.wood = wood;
     this.logs = inst(this.logG, wood, 900); this.tops = inst(this.topG, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 700); this.bare = inst(this.bareG, wood, 2700);
-    const st = new THREE.CylinderGeometry(0.05, 0.19, 0.42, 9, 1); st.translate(0, 0.2, 0); this.stumps = inst(tint(st, (x, y) => C(y > 0.12 ? '#dcbc8c' : '#8a8170'), 0.15, 9), wood, 260);
+    const st = new THREE.LatheGeometry([[0.25, 0], [0.19, 0.1], [0.18, 0.26], [0.172, 0.264], [0.13, 0.33], [0.05, 0.43], [0, 0.45]].map((p) => new THREE.Vector2(...p)), 10); this.stumps = inst(tint(st, (x, y) => C(y > 0.262 ? (y > 0.34 ? '#d9b27a' : '#c2965e') : '#5d5146'), 0.15, 9), wood, 260);
     this.grass = this.makeGrass(leaf); this.reeds = this.makeReeds();
     this.dress('autumn'); this.key = '';
   }

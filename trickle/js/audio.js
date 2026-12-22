@@ -45,7 +45,7 @@ export class Sound {
       case 'bonk': this.tone(160, 60, 0.25, 0.4, 'triangle'); break;
       case 'crash': this.burst(500, 0.4, 0.9, 0.8 * v, p, 'lowpass', 0.9, 0, 120); for (let i = 0; i < 5; i++) this.tone(300 + Math.random() * 300, 120, 0.08, 0.16 * v, 'triangle', p, 0.5, Math.random() * 0.3); break;
       case 'floe': this.tone(70, 48, 1.6, 0.16, 'sine', p, 1, 0, 0.3); break;
-      case 'mate': this.pluck([60, 64, 67, 71]); break; case 'mended': this.pluck([64, 67, 72]); break; case 'ate': this.pluck([60, 67]); break; case 'news': this.pluck([67, 71, 74]); break;
+      case 'mate': this.pluck([60, 64, 67, 71]); break; case 'mended': this.pluck([64, 67, 72]); break; case 'ate': this.pluck([60, 67]); break; case 'news': this.pluck([67, 71, 74]); break; case 'step': this.pluck([67, 74]); break;
       case 'sleep': this.pluck([72, 67, 64, 60, 55], 0.3); break; case 'home': this.pluck([55, 60, 64, 67, 71, 72, 76, 79], 0.24); break; case 'lost': this.pluck([60, 58, 55], 0.4); break;
     }
   }
