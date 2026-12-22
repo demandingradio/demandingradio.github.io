@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090b13">
+<meta name="description" content="Better tools don't mean less work. One idea, explained by zooming into a fractal.">
+<title>Humanity - Monday Jeffrey</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23090b13'/%3E%3Cg fill='none' stroke='%2345d9c2' stroke-width='1.6'%3E%3Ccircle cx='16' cy='16' r='12'/%3E%3Ccircle cx='10' cy='16' r='6'/%3E%3Ccircle cx='22' cy='16' r='6'/%3E%3C/g%3E%3Ccircle cx='16' cy='7' r='2.6' fill='%23ffb454'/%3E%3C/svg%3E">
+<style>
+  :root { --bg: #090b13; --ink: #f3f5fb; --soft: #b9c0d6; --accent: #aebadb;
+          --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+          --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; overscroll-behavior: none;
+    font: 400 18px/1.4 "Avenir Next", Avenir, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  #app { position: fixed; inset: 0; height: 100vh; height: 100dvh; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* the picture darkens behind the words */
+  #shade { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(9,11,19,.88) 0, rgba(9,11,19,.55) 76px, rgba(9,11,19,0) 128px,
+      rgba(9,11,19,0) 56%, rgba(9,11,19,.9) 68%, rgba(9,11,19,.96) 100%); }
+
+  /* effort meter */
+  #meter { position: absolute; top: calc(10px + var(--st)); left: calc(20px + var(--sl)); right: calc(20px + var(--sr)); max-width: 720px; margin: 0 auto; }
+  #meter .top { display: flex; justify-content: space-between; font-size: 16px; line-height: 24px; color: var(--soft); }
+  #meter .top b { color: var(--ink); font-weight: 600; }
+  #bar { position: relative; height: 32px; margin-top: 4px; border-radius: 8px; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 2px rgba(243,245,251,.85); }
+  .seg { position: absolute; top: 0; bottom: 0; left: 0; width: 0; overflow: hidden; color: #0a0d15; font-weight: 650; font-size: 16px; border-right: 2px solid var(--bg); }
+  .seg > div { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; }
+  .seg span { flex: 1 1 auto; text-align: center; white-space: nowrap; line-height: 32px; padding: 0 6px; }
+  .seg span + span { border-left: 2px solid var(--bg); }
+
+  /* big year */
+  .year { position: absolute; top: calc(86px + var(--st)); left: calc(20px + var(--sl)); margin: 0; pointer-events: none; font-weight: 700; letter-spacing: -.02em;
+    font-size: clamp(38px, 11vw, 76px); line-height: 1; text-shadow: 0 0 14px var(--bg), 0 0 14px var(--bg), 0 0 28px var(--bg), 0 0 40px var(--bg); }
+
+  /* little pointers on the picture */
+  .ring { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2px solid var(--ink); pointer-events: none; }
+  .ring.pulse::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--ink); animation: pulse 2.6s ease-out infinite; }
+  @keyframes pulse { from { transform: scale(1); opacity: .8; } to { transform: scale(2.1); opacity: 0; } }
+  .tag { position: absolute; width: max-content; max-width: 230px; padding: 5px 11px; border-radius: 9px; background: rgba(9,11,19,.9); font-size: 16px; line-height: 1.3; font-weight: 550; text-align: center; pointer-events: none; }
+  .ring, .tag, .year, .col, .cap p { will-change: opacity; }
+
+  /* three screens side by side */
+  .col { position: absolute; text-align: center; pointer-events: none; font-size: 16px; line-height: 1.25; }
+  .col b { position: absolute; bottom: 100%; left: 0; right: 0; padding-bottom: 6px; font-size: 22px; line-height: 1.1; }
+  .col span { position: absolute; top: 100%; left: -4px; right: -4px; padding-top: 8px; }
+
+  /* words and buttons: the lower third */
+  #foot { position: absolute; left: 0; right: 0; bottom: 0; min-height: 33.4%; display: grid; grid-template: "cap cap cap" 1fr "back prog next" auto / auto 1fr auto; gap: 10px 12px; align-items: center;
+    padding: 8px calc(20px + var(--sr)) calc(14px + var(--sb)) calc(20px + var(--sl)); max-width: 760px; margin: 0 auto; }
+  .cap { grid-area: cap; display: grid; align-items: center; }
+  .cap p { grid-area: 1 / 1; margin: 0; font-size: clamp(18px, 2.9vh, 22px); line-height: 1.36; text-wrap: pretty; }
+  .cap p.big { font-size: clamp(22px, 3.8vh, 32px); line-height: 1.25; font-weight: 600; }
+  .cap strong { font-weight: 700; }
+  button { font: inherit; white-space: nowrap; font-weight: 650; min-width: 96px; height: 50px; padding: 0 18px; border-radius: 25px; cursor: pointer; border: 2px solid rgba(243,245,251,.5); background: rgba(9,11,19,.6); color: var(--ink); touch-action: manipulation; }
+  #next { grid-area: next; min-width: 122px; padding: 0 12px; background: var(--accent); border-color: var(--accent); color: #0a0d15; transition: background .4s, border-color .4s; }
+  #back { grid-area: back; }
+  #back[disabled] { opacity: .35; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  #prog { grid-area: prog; text-align: center; font-size: 16px; line-height: 1.2; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #ticks { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+  #ticks i { width: 7px; height: 7px; border-radius: 50%; background: rgba(243,245,251,.28); }
+  #ticks i.on { background: var(--accent); }
+
+  @media (min-width: 760px) and (min-height: 481px) {
+    #foot { max-width: 980px; gap: 10px 36px; grid-template: "back cap next" 1fr ". prog ." auto / auto 1fr auto; }
+    .cap p { font-size: clamp(20px, 3vh, 28px); text-align: center; }
+    .cap p.big { font-size: clamp(26px, 4.6vh, 42px); }
+    .tag { max-width: 300px; font-size: 18px; }
+    .col { font-size: 20px; } .col b { font-size: 28px; }
+  }
+  /* short phones: keep the words inside the lower third */
+  @media (max-height: 600px) and (orientation: portrait) {
+    #foot { gap: 6px 12px; padding-top: 2px; padding-bottom: calc(10px + var(--sb)); }
+    .cap p { font-size: 17px; line-height: 1.32; }
+  }
+  /* phone on its side */
+  @media (max-height: 480px) and (orientation: landscape) {
+    #foot { max-width: none; gap: 2px 16px; padding-top: 0; padding-bottom: calc(8px + var(--sb)); grid-template: "back cap next" 1fr "back prog next" auto / auto 1fr auto; }
+    .cap p { font-size: 16px; line-height: 1.3; text-align: center; } .cap p.big { font-size: 20px; }
+    button, #next { min-width: 84px; }
+    #ticks { display: none; }
+    .year { font-size: 36px; }
+    .col b { font-size: 18px; padding-bottom: 3px; } .col span { padding-top: 4px; white-space: nowrap; }
+  }
+  @media (max-width: 350px) { button { min-width: 80px; padding: 0 12px; } #next { min-width: 100px; } #ticks { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ring.pulse::after { animation: none; display: none; }
+    #next { transition: none; }
+    .fades { transition: opacity .24s linear; }
+    .blink .fades { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <h1 class="sr">Humanity: when tools make work easier, where does the effort go?</h1>
+  <canvas id="c" class="fades" role="img" aria-label="A fractal made of circles"></canvas>
+  <div id="shade"></div>
+  <div id="marks" class="fades" aria-hidden="true"></div>
+
+  <div id="meter" role="img" aria-label="Effort meter: full">
+    <div class="top" aria-hidden="true"><b>Effort</b><span>always full</span></div>
+    <div id="bar" aria-hidden="true"></div>
+  </div>
+
+  <div id="foot">
+    <div class="cap fades" id="caps" aria-hidden="true">
+      <p>This is a <strong>fractal</strong>: a shape that shows new detail however far you zoom in. Swipe up, or tap Zoom in, to feel it.</p>
+      <p><strong>This screen is all the effort you have.</strong> It never grows. The fractal is all the work you could do. Each zoom is a new tool.</p>
+      <p>Imagine making a video game in 1990. Computers are slow and weak, so most of your effort goes into getting it to run at all.</p>
+      <p>By 2010, game engines, ready-made software for building games, handle much of that. But players expect more, so your effort moves to content and design.</p>
+      <p>By 2026, AI (software that can write code and make art) helps. Expectations rise again. Your effort goes into deciding what’s worth making, and whether it’s any good.</p>
+      <p><strong>The work changed. The effort didn’t.</strong> Easier tools didn’t mean less work. People tried harder things, and filled the screen every time.</p>
+      <p>This is a way of thinking, not a proven law. It might break: people may not want endlessly more, so some jobs shrink. AI may learn the next level too.</p>
+      <p class="big">What’s on your screen at the next level?</p>
+    </div>
+    <button id="back" type="button">Back</button>
+    <div id="prog"><span id="num"></span><div id="ticks" aria-hidden="true"></div></div>
+    <button id="next" type="button">Next</button>
+  </div>
+  <div class="sr" id="live" aria-live="polite"></div>
+</main>
+
+<script>
+(function () {
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ * THE FRACTAL
+ * Circles packed in the gaps between circles, forever, and the same
+ * again inside every circle.
+ *
+ * The zoom is one continuous move with two fixed points on the screen:
+ *   a - new detail opens out of here
+ *   b - whatever used to fill the screen curls up into a dot here
+ * The pattern repeats exactly under that move, so every level is
+ * precisely as full as the last. That is the whole argument.
+ *
+ * In "w" space the move is just "multiply by MUL and turn by TURN".
+ * A circle is stored as four numbers: 1/r, x/r, y/r, (x²+y²-r²)/r.
+ * ------------------------------------------------------------------ */
+var MUL = 406.20382183542597, TURN = -2.2182305302435257, LOGM = Math.log(MUL);
+var PHASE = 0.621 * LOGM, ANGLE = 3.357;                       // the chosen viewpoint
+var ROOT = [                                                    // four circles that all touch
+  [0.042054851215825695, 0.3943774634661613, -0.935878612266088, 0.7467000757164969],
+  [0.9537482440362315, 0.6014256317858959, 0.935878612266088, 0.2491030195355603],
+  [0.119224220422264, -0.9524525509133527, 0.5748179761670733, 1.9927290497241756],
+  [1.912105952261208, -1.0313280436065844, -0.1298272483335977, 0.04209633249876721]];
+var SMALLEST = [0.0028, 0.0085, 0.024, 0.03];                         // per nesting depth: the depth limit
+var N = 0, CA, CX, CY, CD, CDEP, CSIZE;
+
+(function build() {
+  var out = [], stack = [], guard = 0;
+  function keep(V, e) {                                         // does this region matter for one level?
+    var r = 1 / V[0], c = Math.hypot(V[1], V[2]) * Math.abs(r);
+    return V[0] > 0 ? !(c - r > MUL || c + r < 1 || r / c < e) : !(-r - c > MUL);
+  }
+  function gap(p, q, r, o, dep) {                               // the gap between three circles
+    var n = [0, 0, 0, 0], d = [0, 0, 0, 0], i;
+    for (i = 0; i < 4; i++) { n[i] = 2 * (p[i] + q[i] + r[i]) - o[i]; d[i] = n[i] - o[i]; }
+    var k = Math.sqrt(d[1] * d[1] + d[2] * d[2] - d[0] * d[3]);
+    for (i = 0; i < 4; i++) d[i] /= k;
+    if (keep(d, SMALLEST[dep] * 1.6)) stack.push([p, q, r, n, dep]);
+  }
+  function plus2(p, n) { return [p[0] + 2 * n[0], p[1] + 2 * n[1], p[2] + 2 * n[2], p[3] + 2 * n[3]]; }
+  function disc(n, p, q, r, dep) {
+    var rad = 1 / n[0], c = Math.hypot(n[1], n[2]) * Math.abs(rad);
+    if (n[0] > 0 && c >= 1 && c < MUL && rad / c > SMALLEST[dep]) out.push([n[0], n[1], n[2], n[3], dep, rad / c]);
+    if (dep + 1 < SMALLEST.length && keep(n, SMALLEST[dep + 1] * 3))
+      gasket([[-n[0], -n[1], -n[2], -n[3]], plus2(p, n), plus2(q, n), plus2(r, n)], dep + 1);
+  }
+  function gasket(q, dep) {
+    for (var i = 0; i < 4; i++) {
+      var o = q.filter(function (_, j) { return j !== i; });
+      if (!(dep > 0 && i === 0)) disc(q[i], o[0], o[1], o[2], dep);
+      gap(o[0], o[1], o[2], q[i], dep);
+    }
+  }
+  gasket(ROOT, 0);
+  while (stack.length && guard++ < 250000) {
+    var s = stack.pop(), a = s[0], b = s[1], c = s[2], n = s[3], d = s[4];
+    disc(n, a, b, c, d); gap(a, b, n, c, d); gap(a, c, n, b, d); gap(b, c, n, a, d);
+  }
+  out.sort(function (x, y) { return y[5] - x[5]; });            // big ones first, so drawing can stop early
+  N = out.length;
+  CA = new Float64Array(N); CX = new Float64Array(N); CY = new Float64Array(N); CD = new Float64Array(N);
+  CDEP = new Uint8Array(N); CSIZE = new Float64Array(N);
+  out.forEach(function (v, i) { CA[i] = v[0]; CX[i] = v[1]; CY[i] = v[2]; CD[i] = v[3]; CDEP[i] = v[4]; CSIZE[i] = v[5]; });
+})();
+
+/* ---------- colours: one per era ---------- */
+var BG = '#090b13';
+var ERA = [[174, 186, 219], [255, 180, 84], [69, 217, 194], [255, 134, 171], [178, 156, 255], [226, 232, 255]];
+var STEPS = 6, GREY = ERA.length * STEPS;                        // colour in-betweens
+function css(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+var SHADES = [];
+for (var i = 0; i <= GREY; i++) {
+  var lo = Math.floor(i / STEPS), hi = Math.min(lo + 1, ERA.length - 1), m = (i % STEPS) / STEPS;
+  SHADES.push(i === GREY ? 'rgb(120,126,146)' :
+    css([0, 1, 2].map(function (k) { return Math.round(ERA[lo][k] * (1 - m) + ERA[hi][k] * m); })));
+}
+
+/* ---------- drawing ---------- */
+var cv = document.getElementById('c'), ctx = cv.getContext('2d', { alpha: false });
+var W = 0, H = 0, DPR = 1, quality = 1;
+var focus = { ax: 0, ay: 0, bx: 0, by: 0, ex: 0, ey: 0, er: 0 };
+var CLASSES = 16, buckets = [];
+for (i = 0; i < (GREY + 1) * CLASSES; i++) buckets.push([]);
+var used = [];
+var FILL = [0.62, 0.30, 0.10, 0.06], FADE = [1, 0.55, 0.36, 0.26], MINR = [0.9, 1.8, 2.6, 3];
+
+function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+function lerp(a, b, m) { return a + (b - a) * m; }
+function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+/* Draw the pattern at zoom depth t, as if the whole screen were squeezed into (x0, y0, scale k).
+   wave: 0..1, the 1990 colour washing over the first level. empty: 0..1, step 7's unfilled patch. */
+function drawLevel(t, x0, y0, k, wave, empty) {
+  var ax = x0 + focus.ax * k, ay = y0 + focus.ay * k, bx = x0 + focus.bx * k, by = y0 + focus.by * k;
+  var ex = x0 + focus.ex * k, ey = y0 + focus.ey * k, er = focus.er * k * empty;
+  var mx = (ax + bx) / 2, my = (ay + by) / 2, h = Math.hypot(ax - bx, ay - by) / 2;
+  var co = (ax - bx) / 2 / h, si = (ay - by) / 2 / h;
+  var L = Math.max(0, x0), R = Math.min(W, x0 + W * k), T = Math.max(0, y0), B = Math.min(H, y0 + H * k);
+  if (R <= L || B <= T) return;
+  var vx = (L + R) / 2, vy = (T + B) / 2;
+  var whole = Math.floor(t), f = t - whole, reach = 0, j, n;
+  [[L, T], [R, T], [L, B], [R, B]].forEach(function (p) {
+    reach = Math.max(reach, Math.hypot(p[0] - ax, p[1] - ay) * Math.hypot(p[0] - bx, p[1] - by) / (2 * h));
+  });
+  for (n = 0; n < used.length; n++) buckets[used[n]].length = 0;
+  used.length = 0;
+  var hidden = k === 1 ? H * 0.73 : 1e9;                          // small things behind the words can't be seen
+  var fine = quality * (anim || drag ? 1.45 : 1);                 // mid-zoom, skip the very tiniest
+  var outside = [], waveEdge = wave * 1.5 - 0.75;
+
+  for (j = -2; j <= 2; j++) {
+    var logK = PHASE + (j - f) * LOGM, ang = ANGLE + (j - f) * TURN, K = Math.exp(logK);
+    var kr = K * Math.cos(ang), ki = K * Math.sin(ang), KK = K * K, hk = 2 * h * K;
+    // how large can things in this copy get? Copies curled up near a or b stay tiny.
+    var near = -logK, far = LOGM - logK, big = reach;
+    if (near > 0.7) big = Math.min(reach, 2 * h / (Math.exp(near) - 1) * 1.6);
+    else if (far < -0.7) big = Math.min(reach, 2 * h / (Math.exp(-far) - 1) * 1.6);
+    var stop = MINR[0] * fine / big;
+    for (n = 0; n < N; n++) {
+      if (CSIZE[n] < stop) break;
+      var a = CA[n], a2 = a * KK - 2 * (CX[n] * kr + CY[n] * ki) + CD[n];
+      var r = hk / Math.abs(a2), dep = CDEP[n];
+      if (r < MINR[dep] * fine) continue;
+      var px = h * (a * KK - CD[n]) / a2, py = 2 * h * (CY[n] * kr - CX[n] * ki) / a2;
+      var x = mx + px * co - py * si, y = my + px * si + py * co;
+      if (r > 6000) {                                           // nearly a straight line: tame it
+        var gx = x - vx, gy = y - vy, g = Math.hypot(gx, gy), ng = 6000 + g - r;
+        x = vx + gx / g * ng; y = vy + gy / g * ng; r = 6000;
+      }
+      if (r < 24 && y - r > hidden) continue;
+      if (a2 > 0) { if (x + r < L || x - r > R || y + r < T || y - r > B) continue; }
+      else if (Math.hypot(Math.abs(x - vx) + (R - L) / 2, Math.abs(y - vy) + (B - T) / 2) < r) continue;
+
+      // which level does this spot belong to? Old near b, next near a.
+      var cxx = a2 > 0 && r < 400 ? x : vx, cyy = a2 > 0 && r < 400 ? y : vy;
+      var s = Math.log(((cxx - ax) * (cxx - ax) + (cyy - ay) * (cyy - ay) + 1e-6) / ((cxx - bx) * (cxx - bx) + (cyy - by) * (cyy - by) + 1e-6)) / 2 / LOGM;
+      var lev = t - s, base = Math.floor(lev), fr = (lev - base - 0.5) / 0.09 + 0.5;
+      lev = base + (fr <= 0 ? 0 : fr >= 1 ? 1 : fr);
+      if (wave < 1 && lev > 0 && lev <= 1) lev *= clamp((waveEdge - s) / 0.12, 0, 1);
+      var shade = Math.round(clamp(lev, 0, ERA.length - 1) * STEPS);
+      if (shade >= GREY) shade = GREY - 1;
+      if (er > 0 && r < er && Math.hypot(x - ex, y - ey) < er) shade = GREY;
+
+      if (a2 < 0) { outside.push(x, y, r, shade, dep); continue; }
+      var cls = r < 2.4 ? 0 : r < 10 ? 1 : r < 40 ? 2 : 3;
+      if (s > 0.42 || s < -0.42) dep = 0;                         // the two dots glow
+      var id = (shade * 4 + dep) * 4 + cls, bk = buckets[id];
+      if (!bk.length) used.push(id);
+      bk.push(x, y, r);
+    }
+  }
+
+  for (n = 0; n < used.length; n++) {
+    var u = used[n], list = buckets[u], c = u & 3, dp = (u >> 2) & 3, sh = u >> 4;
+    var dim = FADE[dp] * (sh === GREY ? 0.3 : 1);
+    ctx.fillStyle = ctx.strokeStyle = SHADES[sh];
+    ctx.lineWidth = c === 1 ? 0.8 : c === 2 ? 1.1 : 1.5;
+    for (var from = 0; from < list.length; from += 360) {        // small batches keep phones quick
+      var to = Math.min(list.length, from + 360);
+      ctx.beginPath();
+      for (var q = from; q < to; q += 3) {
+        ctx.moveTo(list[q] + list[q + 2], list[q + 1]);
+        ctx.arc(list[q], list[q + 1], list[q + 2], 0, 6.2832);
+      }
+      ctx.globalAlpha = FILL[c] * dim; ctx.fill();
+      if (c) { ctx.globalAlpha = 0.95 * dim; ctx.stroke(); }
+    }
+  }
+  for (n = 0; n < outside.length; n += 5) {                      // circles turned inside out
+    ctx.fillStyle = ctx.strokeStyle = SHADES[outside[n + 3]];
+    ctx.beginPath(); ctx.arc(outside[n], outside[n + 1], outside[n + 2], 0, 6.2832);
+    ctx.globalAlpha = 0.95 * FADE[outside[n + 4]]; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.rect(L, T, R - L, B - T);
+    ctx.globalAlpha = 0.06 * FADE[outside[n + 4]]; ctx.fill('evenodd');
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ------------------------------------------------------------------ *
+ * THE JOURNEY.  pos runs 0..8: a whole number is a step at rest,
+ * anything between is a zoom in progress.
+ * ------------------------------------------------------------------ */
+var LAST = 8;
+var TIME = [2800, 1500, 2800, 2800, 5200, 2000, 900, 3400];      // ms for each move
+var pos = 0, target = 0, anim = null, drag = null;
+var FAN = 0.6;                                                    // when the zoom-out becomes three screens
+
+function depthAt(p) {
+  if (p <= 1) return p;
+  if (p <= 2) return 1;
+  if (p <= 4) return p - 1;
+  if (p <= 5) return 3 - 2 * clamp((p - 4) / FAN, 0, 1);          // back out through every level
+  if (p <= 7) return 3;
+  return p - 4;
+}
+
+var cols = [];                                                    // where the three small screens go
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+  var wave = clamp(pos - 1, 0, 1);
+  if (pos > 4 + FAN && pos < 6) {
+    var full = { x: 0, y: 0, k: 1 }, rects = [0, 1, 2].map(function (i) {
+      var m = pos <= 5 ? smooth(((pos - 4 - FAN) / (1 - FAN) - i * 0.12) / 0.76)
+                       : (i === 2 ? 1 - (pos - 5) : 1);
+      if (pos <= 5 && i > 0) {                                    // hidden cards slip out from behind the first
+        return { x: lerp(cols[0].x, cols[i].x, m), y: cols[i].y, k: cols[i].k, m: m };
+      }
+      return { x: lerp(full.x, cols[i].x, m), y: lerp(full.y, cols[i].y, m), k: lerp(1, cols[i].k, m), m: m };
+    });
+    (pos <= 5 ? [2, 1, 0] : [0, 1, 2]).forEach(function (i) {
+      var c = rects[i];
+      if (pos <= 5 && i > 0 && c.m <= 0) return;
+      ctx.save();
+      box(c.x, c.y, W * c.k, H * c.k, 10 * Math.min(1, c.m * 4)); ctx.clip();
+      ctx.fillStyle = BG; ctx.fillRect(c.x, c.y, W * c.k, H * c.k);
+      drawLevel(i + 1, c.x, c.y, c.k, 1, 0);
+      ctx.restore();
+      ctx.globalAlpha = Math.min(1, c.m * 4); ctx.strokeStyle = css(ERA[i + 1]); ctx.lineWidth = 3;
+      box(c.x, c.y, W * c.k, H * c.k, 10); ctx.stroke(); ctx.globalAlpha = 1;
+    });
+  } else {
+    drawLevel(depthAt(pos), 0, 0, 1, wave, pos > 5 && pos < 7 ? smooth(1 - Math.abs(pos - 6)) : 0);
+  }
+}
+function box(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+/* ---------- the effort meter: old work shrinks to a sliver, the bar stays full ---------- */
+var bar = document.getElementById('bar'), SLIVER = 9;
+var segs = [
+  { c: 0, words: ['Looking around'] },
+  { c: 0, words: ['All the effort you have'] },
+  { c: 1, words: ['Making it run'] },
+  { c: 2, words: ['Content', 'Design'] },
+  { c: 3, words: ['Worth making?', 'Any good?'] },
+  { c: 0, words: ['Full, every time'] },
+  { c: 3, words: ['Will it stay full?'] },
+  { c: 4, words: [''] }
+];
+segs.forEach(function (s) {
+  s.el = document.createElement('div'); s.el.className = 'seg'; s.el.style.background = css(ERA[s.c]);
+  s.in = document.createElement('div'); s.el.appendChild(s.in);
+  s.words.forEach(function (w) { var e = document.createElement('span'); e.textContent = w; s.in.appendChild(e); });
+  bar.appendChild(s.el);
+});
+// [pos, which segment fills the bar, which are slivers]
+var KEYS = [[0, 0, []], [1, 1, []], [2, 2, []], [3, 3, [2]], [4, 4, [2, 3]], [4 + FAN / 2, 3, [2]], [4 + FAN, 2, []],
+            [5, 5, []], [6, 6, [2, 3]], [7, 4, [2, 3]], [8, 7, [2, 3, 4]]];
+function widths(key, w) { return segs.map(function (_, i) { return i === key[1] ? w - SLIVER * key[2].length : key[2].indexOf(i) >= 0 ? SLIVER : 0; }); }
+function drawMeter() {
+  var w = bar.clientWidth, k = 0;
+  while (k < KEYS.length - 2 && pos > KEYS[k + 1][0]) k++;
+  var m = (pos - KEYS[k][0]) / (KEYS[k + 1][0] - KEYS[k][0]), A = widths(KEYS[k], w), B = widths(KEYS[k + 1], w), x = 0;
+  segs.forEach(function (s, i) {
+    var v = lerp(A[i], B[i], m), st = s.el.style;
+    st.visibility = v < 0.5 ? 'hidden' : 'visible';
+    if (v < 0.5) return;
+    st.left = x + 'px'; st.width = v + 'px'; x += v;
+    st.borderRightWidth = x > w - 1 ? '0' : '2px';
+    s.in.style.width = (v > w * 0.5 ? v : w) + 'px';
+    s.in.style.opacity = clamp((v / w - 0.62) / 0.25, 0, 1);
+  });
+}
+
+/* ---------- words on the picture ---------- */
+var marks = document.getElementById('marks');
+function add(cls, html) { var e = document.createElement('div'); e.className = cls; e.innerHTML = html || ''; marks.appendChild(e); return e; }
+var YEARS = [[2, '1990', 1], [3, '2010', 2], [4, '2026', 3]].map(function (y) {
+  var e = add('year', y[1]); e.style.color = css(ERA[y[2]]); return { at: y[0], el: e };
+});
+// [step, which point, label, pulse]
+var POINTS = [
+  [0, 'a', 'Zoom in here', 1],
+  [1, 'b', 'Your last screen is this dot', 0],
+  [3, 'b', '1990’s work is now this dot', 0],
+  [4, 'b', '2010’s work is now this dot', 0],
+  [6, 'a', 'AI does this next?', 0],
+  [6, 'e', 'Nobody wanted more', 0],
+  [7, 'a', '', 1]
+].map(function (p) {
+  return { at: p[0], where: p[1], ring: p[1] === 'e' ? null : add('ring' + (p[3] ? ' pulse' : '')), tag: p[2] ? add('tag', p[2]) : null };
+});
+var COLS = [['1990', 'Making it run', 1], ['2010', 'Content and design', 2], ['2026', 'What’s worth making', 3]].map(function (c) {
+  var e = add('col', '<b>' + c[0] + '</b><span>' + c[1] + '</span>'); e.firstChild.style.color = css(ERA[c[2]]); return e;
+});
+function show(el, o) {
+  o = Math.round(clamp(o, 0, 1) * 50) / 50;
+  if (el._o === o) return; el._o = o;
+  el.style.opacity = o; el.style.visibility = o ? 'visible' : 'hidden';
+}
+var caps = [].slice.call(document.querySelectorAll('#caps p'));
+function drawWords() {
+  YEARS.forEach(function (y) { show(y.el, 1 - (Math.abs(pos - y.at) - 0.04) * 5); });
+  POINTS.forEach(function (p) {
+    var o = 1 - Math.abs(pos - p.at) * 9;
+    if (p.ring) show(p.ring, o);
+    if (p.tag) show(p.tag, o);
+  });
+  COLS.forEach(function (c, i) { show(c, pos <= 5 ? (pos - 4.93) / 0.07 : 1 - (pos - 5) * 9); });
+  caps.forEach(function (c, i) {
+    var d = i === 7 && pos > 7 ? 0 : Math.abs(pos - i);
+    show(c, 1 - (d - 0.06) * 6);
+  });
+}
+
+/* ---------- layout ---------- */
+function layout() {
+  var app = document.getElementById('app');
+  W = app.clientWidth; H = app.clientHeight;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  var wide = W > H, low = H <= 480 && wide;
+  focus = wide ? { ax: W * 0.64, ay: H * (low ? 0.36 : 0.30), bx: W * 0.37, by: H * (low ? 0.46 : 0.44) }
+               : { ax: W * 0.70, ay: H * 0.265, bx: W * 0.29, by: H * 0.475 };
+  focus.er = Math.min(W, H) * (wide ? 0.13 : 0.17);
+  focus.ex = W * (low ? 0.87 : wide ? 0.80 : 0.72); focus.ey = H * (low ? 0.29 : 0.46);
+
+  // three small screens, same shape as the real one
+  var meterEnd = document.getElementById('meter').getBoundingClientRect().bottom;
+  var footTop = document.getElementById('foot').getBoundingClientRect().top;
+  var side = 20, gapx = wide ? Math.max(20, W * 0.03) : 14;
+  var above = low ? 24 : 34, below = low ? 26 : wide ? 40 : 68;
+  var room = footTop - meterEnd - above - below - 14;
+  var cw = Math.min((Math.min(W, 1200) - side * 2 - gapx * 2) / 3, room * W / H), ch = cw * H / W;
+  var x0 = (W - cw * 3 - gapx * 2) / 2, y0 = meterEnd + 8 + above + Math.max(0, (room - ch) / 2);
+  cols = [0, 1, 2].map(function (i) { return { x: x0 + i * (cw + gapx), y: y0, k: cw / W }; });
+  COLS.forEach(function (e, i) {
+    var pad = low ? 30 : 0;
+    e.style.left = cols[i].x - pad + 'px'; e.style.top = y0 + 'px'; e.style.width = cw + pad * 2 + 'px'; e.style.height = ch + 'px';
+  });
+  POINTS.forEach(function (p) {
+    var x = focus[p.where + 'x'], y = focus[p.where + 'y'];
+    if (p.ring) { p.ring.style.left = x + 'px'; p.ring.style.top = y + 'px'; }
+    if (p.tag) {
+      var tw = p.tag.offsetWidth, th = p.tag.offsetHeight;
+      p.tag.style.left = clamp(x - tw / 2, 12, W - tw - 12) + 'px';
+      p.tag.style.top = (p.where === 'e' ? y - th / 2 : y + 28) + 'px';
+    }
+  });
+  render();
+}
+
+/* ---------- moving ---------- */
+var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+var back = document.getElementById('back'), next = document.getElementById('next'), num = document.getElementById('num');
+var ticks = document.getElementById('ticks'), live = document.getElementById('live'), shown = -1;
+for (i = 0; i < 8; i++) ticks.appendChild(document.createElement('i'));
+
+function render() { draw(); drawMeter(); drawWords(); }
+
+var SEEN = ['Circles packed between circles, with more circles inside them.',
+  'The first picture has shrunk to a dot. New circles fill the screen.', 'The circles turn amber for 1990.',
+  'The amber picture has shrunk to a dot. New green circles fill the screen.',
+  'The green picture has shrunk to a dot. New pink circles fill the screen.',
+  'Three small screens side by side, 1990, 2010 and 2026. Each is equally full.',
+  'Part of the pattern has gone grey and unfilled.', 'The pattern is full again, with a point to zoom into.',
+  'New violet circles fill the screen, with no label.'];
+function controls(step) {                                        // everything that changes once per step
+  if (step === shown) return;
+  var first = shown < 0; shown = step;
+  var cap = Math.min(step, 7);
+  back.disabled = step === 0;
+  next.textContent = step === 0 || step === 7 ? 'Zoom in' : step === LAST ? 'Start again' : 'Next';
+  num.innerHTML = '<span class="sr">Step </span>' + (cap + 1) + ' of 8';
+  [].forEach.call(ticks.children, function (t, i) { t.className = i <= cap ? 'on' : ''; });
+  document.documentElement.style.setProperty('--accent', css(ERA[[0, 0, 1, 2, 3, 0, 3, 3, 4][step]]));
+  var fill = segs[[0, 1, 2, 3, 4, 5, 6, 4, 7][step]].words.join(' and ');
+  document.getElementById('meter').setAttribute('aria-label', 'Effort meter: full' + (fill ? ', with ' + fill : ', no label yet'));
+  cv.setAttribute('aria-label', SEEN[step]);
+  if (!first) live.textContent = caps[cap].textContent + ' ' + SEEN[step];
+  else live.textContent = caps[cap].textContent;
+}
+
+function cost(a, b) {                                             // time from a to b
+  var lo = Math.min(a, b), hi = Math.max(a, b), sum = 0;
+  for (var s = Math.floor(lo); s < hi; s++) sum += TIME[s] * (Math.min(hi, s + 1) - Math.max(lo, s));
+  return sum;
+}
+var fading = 0;
+function go(to) {
+  to = clamp(to, 0, LAST);
+  if (to === target && (anim || fading || pos === to)) return;
+  target = to; controls(to);
+  if (calm.matches) {                                             // no zooms: a simple fade
+    anim = null; clearTimeout(fading);
+    document.getElementById('app').classList.add('blink');
+    fading = setTimeout(function () {
+      fading = 0; pos = target; render();
+      document.getElementById('app').classList.remove('blink');
+    }, 260);
+    return;
+  }
+  var far = Math.abs(to - pos) > 1.01, from = pos;
+  anim = { from: from, to: to, ms: Math.max(350, Math.min(cost(from, to) * (far ? 0.7 : 1), 7000)), t0: 0,
+           soft: from === Math.round(from) };
+  requestAnimationFrame(frame);
+}
+var lastT = 0, slow = 0, running = false;
+function frame(now) {
+  if (!anim) { running = false; return; }
+  if (!anim.t0) { anim.t0 = now; lastT = 0; }
+  if (lastT) {                                                    // phone struggling? draw fewer tiny circles
+    slow = slow * 0.85 + (now - lastT) * 0.15;
+    if (slow > 21 && quality < 2) { quality *= 1.06; } else if (slow < 17.5 && quality > 1) { quality = Math.max(1, quality * 0.995); }
+  }
+  lastT = now;
+  var m = clamp((now - anim.t0) / anim.ms, 0, 1);
+  // ease in and out from rest; only ease out when picking up from a finger
+  m = anim.soft ? (m < 0.5 ? 4 * m * m * m * 0.5 + m * m * 1 : 1 - (4 * Math.pow(1 - m, 3) * 0.5 + (1 - m) * (1 - m))) : 1 - Math.pow(1 - m, 3);
+  pos = lerp(anim.from, anim.to, m);
+  if (now - anim.t0 >= anim.ms) { pos = anim.to; anim = null; slow = 0; }
+  if (anim) { render(); requestAnimationFrame(frame); }
+  else { var q = quality; quality = 1; render(); quality = q; }   // at rest, draw every last one
+}
+function forward() { if (target === LAST) restart(); else go(target + 1); }
+function restart() { go(0); }
+next.addEventListener('click', forward);
+back.addEventListener('click', function () { go(target - 1); });
+
+/* swipe: the zoom follows the finger, then finishes itself */
+var app = document.getElementById('app');
+app.addEventListener('pointerdown', function (e) {
+  if (e.button || !e.isPrimary || e.target.closest('button')) return;
+  var whole = Math.abs(pos - Math.round(pos)) < 1e-6;
+  drag = { id: e.pointerId, y: e.clientY, p: pos, moved: false, dir: 0, last: e.clientY,
+           lo: whole ? Math.round(pos) - 1 : Math.floor(pos), hi: whole ? Math.round(pos) + 1 : Math.ceil(pos), whole: whole };
+});
+window.addEventListener('pointermove', function (e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  var up = drag.y - e.clientY;
+  if (!drag.moved) { if (Math.abs(up) < 8) return; drag.moved = true; anim = null; drag.p = pos; drag.y = e.clientY; up = 0; }
+  if (Math.abs(e.clientY - drag.last) > 1) { drag.dir = drag.last - e.clientY > 0 ? 1 : -1; drag.last = e.clientY; }
+  drag.up = up;
+  if (calm.matches) return;
+  pos = clamp(drag.p + up / (H * 0.75), Math.max(0, drag.lo), Math.min(LAST, drag.hi));
+  if (!drag.tick) { var d = drag; d.tick = requestAnimationFrame(function () { d.tick = 0; if (!anim) render(); }); }
+});
+function release(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  var d = drag; drag = null;
+  if (!d.moved) return;
+  if (calm.matches) { if (Math.abs(d.up) > 24) go(target + (d.up > 0 ? 1 : -1)); return; }
+  var to;
+  if (d.whole) { var gone = pos - d.p; to = Math.abs(gone) < 0.03 || gone * d.dir < 0 ? d.p : d.p + (gone > 0 ? 1 : -1); }
+  else to = d.dir >= 0 ? d.hi : d.lo;
+  target = -1; go(to);
+}
+window.addEventListener('pointerup', release);
+window.addEventListener('pointercancel', release);
+
+/* wheel and trackpad: one push, one step */
+var push = 0, wheelAt = 0, spent = 0;
+app.addEventListener('wheel', function (e) {
+  if (e.ctrlKey) return;                                          // browser zoom
+  e.preventDefault();
+  var now = performance.now(), dy = e.deltaY * (e.deltaMode ? 30 : 1), way = dy > 0 ? 1 : -1;
+  if (now - wheelAt > 180) { push = 0; spent = 0; }
+  wheelAt = now;
+  if (spent === way) return;                                      // leftover momentum from the same push
+  if (push * dy < 0) push = 0;
+  push += dy;
+  if (Math.abs(push) >= 40) {
+    push = 0; spent = way;
+    if (!(anim && Math.sign(anim.to - pos) === way)) go(target + way);
+  }
+}, { passive: false });
+
+window.addEventListener('keydown', function (e) {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  var k = e.key, onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
+  if (k === 'ArrowDown' || k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.shiftKey && !onButton)) go(target + 1);
+  else if (k === 'ArrowUp' || k === 'ArrowLeft' || k === 'PageUp' || (k === ' ' && e.shiftKey && !onButton)) go(target - 1);
+  else if (k === 'Home') go(0);
+  else if (k === 'End') go(LAST);
+  else return;
+  e.preventDefault();
+});
+
+window.addEventListener('resize', layout);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+var open = parseInt(location.hash.slice(1), 10);                  // humanity/#4 opens at step 4
+if (open >= 1 && open <= 9) pos = target = open - 1;
+controls(target);
+layout();
+window.humanity = { at: function (p) { anim = null; pos = p; target = Math.round(p); controls(target); render(); }, circles: N };
+})();
+</script>
+</body>
+</html>
