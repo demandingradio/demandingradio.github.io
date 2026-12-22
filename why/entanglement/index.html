@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Missing Pipe - Monday Jeffrey</title>
+<title>The Missing Instructions - Monday Jeffrey</title>
 <meta name="description" content="Quantum entanglement and Bell's theorem, worked out from dials and lights: what the experiments force you to give up, with every sum on the page.">
-<meta name="claude:search" content="An interactive scroll-through explainer on quantum entanglement and Bell's theorem, in the style of a math animation video. Readers twist polarizer dials, fire simulated photon pairs, build hidden-variable instruction sheets and compute the CHSH number S to see why no local story can match quantum mechanics. Dark chalkboard look with blue and gold diagrams, worked steps in handwriting, and asides from a plumber.">
+<meta name="claude:search" content="An interactive scroll-through explainer on quantum entanglement and Bell's theorem, in the style of a math animation video. Readers twist polarizer dials, fire simulated photon pairs, build hidden-variable instruction sheets and compute the CHSH number S to see why no local story can match quantum mechanics. Dark chalkboard look with blue and gold diagrams and worked steps in handwriting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -88,13 +88,13 @@ button.pri{background:#203540;border-color:var(--blue)}
 .board p{margin:.35em 0}
 .board .n{color:var(--mut);margin-right:.5em}
 .board .box{border:2px solid var(--yel);border-radius:10px;padding:2px 12px;display:inline-block}
+.cosT{border-collapse:collapse;width:100%;max-width:520px}.cosT th{text-align:left;font-weight:400;font-size:.8em;color:var(--mut);padding:0 12px 6px 0}.cosT td.y{color:var(--yel)}.cosT td{padding:3px 12px 3px 0;border-top:1px solid #23262b}
 .board .sub{font-size:.85em;color:#bdbdbd}
 
-/* plumber */
-.col{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;background:#1a1511;border:1.5px dashed #6e4c30;border-radius:14px;padding:16px 18px;margin:28px 0;max-width:760px;color:#eadccb}
-.col svg{width:52px;height:52px}
-.col p{margin:0}
-.col .who{display:block;color:var(--cu);font-weight:700;font-size:15px;margin-top:6px}
+.dig{border:1px solid var(--line);border-radius:14px;background:var(--pan);margin:14px 0;max-width:760px}
+.dig summary{cursor:pointer;padding:13px 18px;color:var(--yel);font:700 19px/1.35 Kalam,"Comic Sans MS",cursive;list-style-position:inside}
+.dig summary:focus-visible{outline:2px solid var(--yel);outline-offset:2px;border-radius:10px}
+.dig p{margin:0;padding:0 18px 14px}
 
 /* sheets */
 .sheetBtns button{min-width:120px}
@@ -157,7 +157,7 @@ footer.band{color:var(--mut);font-size:15px}
 <header class="band">
  <div class="in">
   <a class="series" href="/why/">← But why?</a>
-  <h1>The missing pipe</h1>
+  <h1>The missing instructions</h1>
   <p class="lede">Quantum entanglement, the one conclusion it forces on you, and the few lines of arithmetic that do the forcing.</p>
   <nav class="scroll" aria-label="Sections">
    <a href="#setup">The setup</a><a href="#one">One photon</a><a href="#pair">The pair</a><a href="#math">What the math says</a><a href="#sheets">Instruction sheets</a><a href="#chsh">Two versus 2√2</a><a href="#verdict">The verdict</a>
@@ -167,7 +167,7 @@ footer.band{color:var(--mut);font-size:15px}
 
 <div id="heroWrap">
  <canvas id="hero" aria-label="Animation: a glowing source in the middle sends pairs of photons left to Alice and right to Bob. Each passes through a rotating polarizing filter; a lamp lights when a photon gets through. A strip along the bottom records each pair, shaded green when the two results matched and red when they did not."></canvas>
- <p class="heroCap">A source sends pairs of photons to <b class="A">Alice</b> and <b class="B">Bob</b>. Each twists a filter and notes whether their photon got through. Along the bottom, every pair: green when they matched, red when they didn't. That's the entire experiment. Everything on this page is about those two columns of dots.</p>
+ <p class="heroCap">A photon is the smallest amount of light there can be. A source sends pairs of them to <b class="A">Alice</b> and <b class="B">Bob</b>. Each twists a filter and notes whether their photon got through. Along the bottom, every pair: green when they matched, red when they didn't. That's the entire experiment. Everything on this page is about those two columns of dots.</p>
 </div>
 
 <!-- 1 -->
@@ -179,16 +179,15 @@ footer.band{color:var(--mut);font-size:15px}
    <p>That's the most dramatic reading of the maths, handed over without the working. It's also misleading: nothing you can detect changes over there, and nothing travels. What the evidence actually forces on you is stranger, and more precise. Let's work backwards to it.</p>
   </div>
   <div class="prose">
-  <h2>Treat it as a black box: a valve in, a light out</h2>
-  <p>Here's the plan. I want you to end this page understanding not just <em>that</em> entanglement is strange, but exactly which assumption about the world it breaks, and to have done the arithmetic that breaks it yourself. It's not much arithmetic. That's the shocking part.</p>
-  <p>Let's set the experiment up the way a tradesperson would: by ignoring everything we can't see. In the middle sits a source. Every so often it fires off two photons, one towards Alice and one towards Bob. They can be in different rooms or different cities; in one famous 2015 experiment the two labs were 1.3 km apart.</p>
-  <p>Each of them holds a polarizing filter that can be twisted to any angle. A photon either gets through or it doesn't. We'll write a pass as \(+1\) and a block as \(-1\). Two knobs, two lights, a long list of results. Nothing else.</p>
-  <p>It's tempting to start with what a photon "really is": a wave, a particle, a little spinning arrow. We won't. Every argument below uses only <em>the knob settings</em> and <em>the list of results</em>. Keep an eye on that, because it's where all the power comes from. Whatever is going on inside the box, it has to produce these numbers, and we'll find that no sensible machinery can.</p>
+  <h2>Treat it as a sealed box: a dial in, a light out</h2>
+  <p>Here's the plan. I want you to end this page understanding not just <em>that</em> entanglement is strange, but exactly which assumption about the world it breaks, and to have done the arithmetic that breaks it yourself. It's adding, multiplying and averaging. Anything beyond that gets explained when we reach it.</p>
+  <p>Start by ignoring everything we can't see. In the middle sits a source, a device that every so often fires off two photons, one towards Alice and one towards Bob. They can be in different rooms or different cities; in one famous 2015 experiment the two labs were 1.3 km apart.</p>
+  <p>Why say "photon" and not just "light"? Because if you turn a light down far enough, it stops arriving smoothly. A sensitive detector goes click, then nothing, then click. Each click is one photon, and you never get half a click.</p>
+  <p>Alice and Bob each hold a polarizing filter: a thin sheet that lets light through or blocks it depending on which way it's turned. Polarized sunglasses are made of it. Hold a pair in front of a laptop screen, turn them slowly, and most screens go dark, then bright again. One photon can't come out half as bright, though. It gets through or it doesn't.</p>
+  <p>So that's two dials, two lights and a long list of results. We'll write a pass as \(+1\) and a block as \(-1\). For now those are just labels. Later we'll multiply them, and that's when they pay off.</p>
+  <p>It's tempting to start with what a photon "really is": a wave, a particle, a little spinning arrow. We won't. Every argument below uses only <em>the dial settings</em> and <em>the list of results</em>. Keep an eye on that, because it's where all the power comes from. Whatever is going on inside the box, it has to produce these numbers, and we'll find that no sensible machinery can.</p>
   </div>
-  <div class="col">
-   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
-   <p>I don't need to see inside the wall to know what's going on with the pipes. Turn the valve, see what comes out the tap. Same deal here: two valves, two taps, write down what comes out. Don't let anyone tell you what's in the wall until you've looked at the taps.<span class="who">Col, plumber, 31 years in the trade</span></p>
-  </div>
+  <details class="dig"><summary>But how do you make a pair like that?</summary><p>Shine a laser into a certain kind of crystal. Now and then one photon goes in and two come out, each with about half the energy. They were made in the same event, so their polarizations are tied together. That tie is what this page is about.</p></details>
  </div>
 </section>
 
@@ -197,9 +196,27 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>One photon, one filter: the probability is the area of a square</h2>
-  <p>Before pairs, we need exactly one rule. A photon polarized at angle \(\varphi\) meets a filter set to angle \(\theta\). Quantum mechanics says it gets through with probability</p>
-  \[P(\text{pass}) = \cos^2(\theta - \varphi).\]
-  <p>Here's a way to see where that comes from. Picture the polarization as an arrow of length 1. The filter only "listens" to the part of the arrow that lies along its axis: the projection, which has length \(\cos(\theta-\varphi)\). That length is called the <em>amplitude</em>. The probability is the amplitude squared, and squaring a length gives you the area of a square. So the chance of getting through is literally the yellow square's area, as a fraction of the dashed unit square.</p>
+  <p>Before pairs, we need one rule. Light wiggles as it travels, and the wiggle has a direction: up and down, side to side, or any slant in between. That direction is the light's <em>polarization</em>. We'll draw it as an arrow at an angle. The filter has a direction too, so we'll draw that as a line.</p>
+  <p>The question is how often a photon gets through when its arrow and the filter's line are at different angles. Here's the rule, as a picture:</p>
+  <p><b>Take the shadow.</b> Make the arrow 1 unit long and let it cast a shadow straight onto the filter's line. If they point the same way, the shadow is the full length, 1. If they're at right angles, there's no shadow, 0. In between, it's in between.</p>
+  <p><b>Then square it.</b> Draw a square with the shadow as its side. Its area, shadow × shadow, is the chance the photon gets through. 1 means always, 0 means never, and ½ means half the time.</p>
+  <p>The shadow's length has a name: the <em>cosine</em> of the angle, or cos for short. It's a button on a calculator. You put in the angle and it gives you the shadow. A little ² means "times itself". So the whole rule fits on one line:</p>
+  \[\text{chance} = \cos^2(\text{angle between them})\]
+  </div>
+  <div class="board">
+   <h4>Every angle this page needs</h4>
+   <table class="cosT"><thead><tr><th scope="col">angle</th><th scope="col">shadow (cos)</th><th scope="col">squared: the chance</th></tr></thead><tbody>
+    <tr><td>0°</td><td>1</td><td class="y">1, always</td></tr>
+    <tr><td>22.5°</td><td>0.92</td><td class="y">0.85</td></tr>
+    <tr><td>45°</td><td>0.71</td><td class="y">0.50, a coin toss</td></tr>
+    <tr><td>60°</td><td>0.50</td><td class="y">0.25, one in four</td></tr>
+    <tr><td>67.5°</td><td>0.38</td><td class="y">0.15</td></tr>
+    <tr><td>90°</td><td>0</td><td class="y">0, never</td></tr>
+   </tbody></table>
+   <p class="sub">Rounded to two places. You can check each one with the sliders below.</p>
+  </div>
+  <div class="prose">
+  <p>The sliders use two Greek letters as names: \(\varphi\) (phi) is the photon's angle and \(\theta\) (theta) is the filter's.</p>
   </div>
   <div class="wid wgrid">
    <canvas id="filt" aria-label="Diagram: a blue arrow for the photon's polarization, a gold line for the filter axis, the arrow's shadow on that axis, and a yellow square built on the shadow whose area is the pass probability."></canvas>
@@ -214,9 +231,10 @@ footer.band{color:var(--mut);font-size:15px}
    </div>
   </div>
   <div class="prose">
-  <p>Play with it for a moment. Line the arrow up with the filter: certain to pass. At right angles: certain to be blocked. At 45°: a fair coin. In between, every individual photon still does one thing or the other; it's only the <em>fraction</em> that follows the square. And a photon that passes comes out polarized along the filter, whatever it was before.</p>
-  <p class="mut">The squaring step is called the Born rule. We won't derive it; it's simply what nature is measured to do, to many decimal places. Everything that follows leans on it.</p>
+  <p>Play with it for a moment. Line the arrow up with the filter: certain to pass. At right angles: certain to be blocked. At 45°: a fair coin. In between, every individual photon still does one thing or the other; it's only the <em>fraction</em> that follows the square. And a photon that passes comes out polarized along the filter, whatever it was before. You can check that by putting a second filter behind the first at the same angle: everything that passed the first passes the second.</p>
+  <p>The squaring step is called the Born rule, after Max Born, who proposed it in 1926. The predictions on this page lean on it, so it should have to explain itself.</p>
   </div>
+  <details class="dig"><summary>But why square the shadow?</summary><p>Try it without squaring. Compare a filter with the same filter turned by a quarter turn. A photon that would certainly pass one would certainly be blocked by the other, so the two chances have to add up to 1.</p><p>Now take an arrow halfway between, at 45° to both. Its shadows are 0.71 and 0.71. Those add to 1.41, which can't be right. Square them first and you get 0.5 + 0.5 = 1. It works at every angle, because the two shadows are the short sides of a right-angled triangle and the arrow is the long side. That's Pythagoras.</p><p>This shows that squaring <em>fits</em>. That nature really does it is something people measured, very precisely. Nobody has a deeper reason that everyone agrees on.</p></details>
  </div>
 </section>
 
@@ -225,9 +243,11 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>Entangled pairs always match when the dials match, at any angle</h2>
-  <p>Now the source sends pairs, prepared in a particular joint state:</p>
-  \[|\Phi^+\rangle = \tfrac{1}{\sqrt{2}}\Big(\,|H\rangle_{A}\,|H\rangle_{B} \;+\; |V\rangle_{A}\,|V\rangle_{B}\Big)\]
-  <p>Read it aloud as "both horizontal, or both vertical, with equal weight". Rather than tell you what this does, let me hand you the dials. Set them equal and fire a few hundred. Then set them 30° apart. Then 45°. Then try equal again, but at some odd angle like 37°.</p>
+  <p>Now the source sends pairs. Here's the line physicists use to describe one, and then we'll take it apart:</p>
+  \[\text{the pair} = \tfrac{1}{\sqrt{2}}\,\big(HH + VV\big)\]
+  <p>H means horizontal (side to side) and V means vertical (up and down). The first letter is Alice's photon, the second is Bob's. So HH is "both side to side" and VV is "both up and down".</p>
+  <p>The number in front is a shadow length, like the ones in the table. √2 is the number that makes 2 when you multiply it by itself, about 1.41, and 1 ÷ 1.41 is 0.71. Square that and you get ½. So each option gets a half chance.</p>
+  <p>The + is the odd part. It doesn't mean "one or the other, we just don't know which". You can find out why not with the dials. Set them equal and fire a few hundred. Then set them 30° apart. Then 45°. Then try equal again, but at some odd angle like 37°. The dials are called \(\alpha\) (alpha) for Alice and \(\beta\) (beta) for Bob.</p>
   </div>
   <div class="wid">
    <div class="wgrid">
@@ -247,28 +267,25 @@ footer.band{color:var(--mut);font-size:15px}
   <div class="prose">
   <p>Here's what you should be seeing:</p>
   <p><b>Alone, each side is a perfect coin.</b> Alice's photon gets through half the time, whatever her dial says. So does Bob's. Neither of them, looking only at their own lamp, sees anything but noise.</p>
-  <p><b>Together, they agree with probability \(\cos^2(\alpha-\beta)\).</b> Same angle, they <em>always</em> agree. And "same angle" means any same angle: 0° and 0°, but also 37° and 37°, or 151° and 151°. There's no preferred direction built into the pair.</p>
+  <p><b>Together, they follow the same squared-shadow rule.</b> The chance they agree is \(\cos^2(\alpha-\beta)\), where \(\alpha-\beta\) is the angle between the two dials. Same angle, they <em>always</em> agree. And "same angle" means any same angle: 0° and 0°, but also 37° and 37°, or 151° and 151°. There's no preferred direction built into the pair.</p>
   </div>
+  <details class="dig"><summary>But why isn't the + just an "or"?</summary><p>Suppose each pair really were one or the other: secretly both H, or secretly both V. Set both dials to 45°. An H photon is a coin toss at 45°, and so is a V photon. Two separate coin tosses only agree half the time.</p><p>The real pairs agree every time at 45°. So the pair isn't secretly HH or secretly VV. The + is doing something an "or" can't.</p></details>
   <div class="board">
    <h4>Let's work out why it's cos²(α − β)</h4>
-   <p><span class="n">1.</span>The trick: this state looks the same from every direction. For <span class="y">any</span> angle θ,</p>
+   <p><span class="n">1.</span>The trick: the pair looks the same whichever direction you describe it in. Pick <span class="y">any</span> angle θ, and call the direction at right angles to it θ⊥ (say "theta perp"). Then</p>
    <p style="padding-left:1.6em"><span class="b">(HH + VV)/√2</span> = <span class="g">(θθ + θ⊥θ⊥)/√2</span></p>
-   <p class="sub" style="padding-left:1.6em">check: put in θ = cosθ·H + sinθ·V and θ⊥ = −sinθ·H + cosθ·V, multiply out, and the cross terms cancel. You're left with (cos²θ + sin²θ)(HH + VV). And cos² + sin² = 1. </p>
-   <p><span class="n">2.</span>So write the state in <span class="b">Alice's</span> direction, θ = α. Two equal terms, so half the time her photon passes, half the time it's blocked.</p>
-   <p><span class="n">3.</span>If hers passed, the state has collapsed onto the αα term: <span class="g">Bob's</span> photon is now polarized along α. If hers was blocked, Bob's is along α⊥.</p>
+   <p class="sub" style="padding-left:1.6em">to check it you need sin, which is cos's partner: the arrow's other shadow, on the direction at right angles. An arrow at θ is cosθ of H plus sinθ of V. The one at θ⊥ is −sinθ of H plus cosθ of V. Multiply out θθ + θ⊥θ⊥, and the HV and VH pieces cancel. You're left with (cos²θ + sin²θ)(HH + VV), and cos² + sin² is always 1 (Pythagoras again).</p>
+   <p><span class="n">2.</span>So describe the pair using <span class="b">Alice's</span> direction, θ = α. Two equal terms, so half the time her photon passes, half the time it's blocked.</p>
+   <p><span class="n">3.</span>If hers passed, only the αα part is left, so <span class="g">Bob's</span> photon now counts as polarized along α. If hers was blocked, only the other part is left, and Bob's is along α⊥. (This step is what people mean by "the state collapses".)</p>
    <p><span class="n">4.</span>Bob's filter is at β. From the last section, his photon does the same thing as hers with chance <span class="y">cos²(α − β)</span>.</p>
-   <p><span class="n">5.</span>So &nbsp;<span class="box">P(agree) = cos²(α − β)</span> &nbsp; and &nbsp; P(disagree) = sin²(α − β).</p>
+   <p><span class="n">5.</span>So &nbsp;<span class="box">chance they agree = cos²(α − β)</span> &nbsp; The rest of the time they disagree, and that share is sin²(α − β).</p>
   </div>
   <div class="prose">
   <p>Now, the question that actually matters. Is any of this strange?</p>
   </div>
-  <div class="col">
-   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
-   <p>Two taps off the same hot water service run hot at the same time. Nobody calls that spooky. Same water, left the same tank. Course they match.<span class="who">Col</span></p>
-  </div>
   <div class="prose">
-  <p>That is, more or less, exactly what Einstein thought, with Podolsky and Rosen in 1935. Mail a pair of gloves in two boxes to two cities. Open yours, find a left glove, and you instantly know the other box holds a right. Nothing travelled. The answer was sitting in the boxes all along.</p>
-  <p>Maybe the photons are like that. Maybe each one leaves the source carrying a set of instructions ("if you meet a filter at 37°, go through"), and the quantum state is just a summary of our ignorance about which instructions it got. Nothing we've seen so far rules that out. Hold that thought, because it's about to be put on trial.</p>
+  <p>Einstein thought not. He argued it in 1935, with his colleagues Boris Podolsky and Nathan Rosen, and the idea goes like this. Mail a pair of gloves in two boxes to two cities. Open yours, find a left glove, and you instantly know the other box holds a right. Nothing travelled. The answer was sitting in the boxes all along.</p>
+  <p>Maybe the photons are like that. Maybe each one leaves the source carrying a set of instructions ("if you meet a filter at 37°, go through"), and the line we wrote down is just a summary, because we don't know which instructions it got. Nothing we've seen so far rules that out. Hold that thought, because it's about to be put on trial.</p>
   </div>
  </div>
 </section>
@@ -278,9 +295,10 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>There's no such thing as "the state of photon A"</h2>
-  <p>First, what makes \(|\Phi^+\rangle\) <em>entangled</em>, in the math? Take two photons that have nothing to do with each other: one polarized at \(\varphi_A\), the other at \(\varphi_B\). Their joint state is a <em>product</em>:</p>
-  \[\big(a|H\rangle + b|V\rangle\big)\otimes\big(c|H\rangle + d|V\rangle\big) \;=\; ac\,|HH\rangle + ad\,|HV\rangle + bc\,|VH\rangle + bd\,|VV\rangle\]
-  <p>Four amplitudes, one for each pair of outcomes. Lay them in a 2-by-2 grid, rows for photon A, columns for photon B, and something lovely happens: the grid is always a column times a row. Each square below has area equal to the probability of that outcome. Twist the two photons and try to make the left grid look like the right one.</p>
+  <p>What makes that pair <em>entangled</em>? The way to see it is to start with two photons that have nothing to do with each other, and find out what they can't do.</p>
+  <p>Say one is polarized at angle \(\varphi_A\) and the other at \(\varphi_B\). Each photon casts two shadows, one on H and one on V. Call them \(a\) and \(b\) for photon A, and \(c\) and \(d\) for photon B. For separate things you multiply. Two coins both land heads ½ × ½ = ¼ of the time, and shadows multiply the same way:</p>
+  \[\begin{aligned}&(a\,H + b\,V)\times(c\,H + d\,V)\\ &= ac\,HH + ad\,HV + bc\,VH + bd\,VV\end{aligned}\]
+  <p>That's four numbers, one for each way the pair could come out. Put them in a 2-by-2 grid, with a row for each of A's answers and a column for each of B's. It works like a times table: every box is its row's number times its column's number. In the picture, each square's area is the chance of that outcome. Twist the two photons and try to make the left grid look like the right one.</p>
   </div>
   <div class="wid wgrid">
    <canvas id="fac" aria-label="Two 2 by 2 grids of squares. Left: the four outcome probabilities for two independent photons. Right: the entangled pair, which has weight only on the diagonal, HH and VV."></canvas>
@@ -291,18 +309,18 @@ footer.band{color:var(--mut);font-size:15px}
    </div>
   </div>
   <div class="board">
-   <h4>Let's try to factor it anyway</h4>
+   <h4>Let's try to build our pair from two separate photons</h4>
    <p><span class="n">1.</span>We want <span class="b">(a·H + b·V)</span> × <span class="g">(c·H + d·V)</span> to equal (HH + VV)/√2.</p>
    <p><span class="n">2.</span>Multiply out: ac·HH + <span class="r">ad·HV</span> + <span class="r">bc·VH</span> + bd·VV</p>
    <p><span class="n">3.</span>Match up: ac = 1/√2, &nbsp;bd = 1/√2, &nbsp;<span class="r">ad = 0</span>, &nbsp;<span class="r">bc = 0</span>.</p>
    <p><span class="n">4.</span>ad = 0 means a = 0 or d = 0. But a = 0 kills ac, and d = 0 kills bd. Stuck.</p>
-   <p><span class="n">5.</span>A quicker test. For any product grid: (top-left)(bottom-right) − (top-right)(bottom-left) = ac·bd − ad·bc = <span class="y">0</span>. Always.</p>
-   <p><span class="n">6.</span>For our pair: (1/√2)(1/√2) − 0·0 = <span class="box">½, not 0</span> &nbsp;So it can't be a product. That's what "entangled" means.</p>
-   <p class="sub">(If that quantity looks familiar, it's the determinant. Product states are exactly the grids with determinant zero.)</p>
+   <p><span class="n">5.</span>A quicker test. Multiply the grid's corners diagonally and subtract: top-left × bottom-right − top-right × bottom-left. For separate photons that's ac·bd − ad·bc. Both halves are the same four numbers multiplied, so it's <span class="y">0</span>. Always.</p>
+   <p><span class="n">6.</span>For our pair: (1/√2)(1/√2) − 0·0 = <span class="box">½, not 0</span> &nbsp;So no two separate photons can make it. That's what "entangled" means.</p>
+   <p class="sub">(This diagonal test is called the determinant, if you want to look it up.)</p>
   </div>
   <div class="prose">
-  <p>So the pair has a perfectly definite joint state, but neither photon has a state of its own. The information isn't in photon A, and it isn't in photon B. It's in the relationship. Even the best impostor, two independent photons lined up as well as possible, overlaps with \(|\Phi^+\rangle\) only 50%.</p>
-  <p>But careful. "The math has no state for photon A" is a statement about the math. Einstein's whole point was that the math might be <em>incomplete</em>: maybe there's a deeper description, with instructions, that quantum mechanics just doesn't know about. To answer him you need an argument that doesn't trust quantum mechanics at all, one that uses nothing but knobs and lights. John Bell found one in 1964. Here's a version you can count on your fingers.</p>
+  <p>So the pair has an exact description, but neither photon has one of its own. The information isn't in photon A, and it isn't in photon B. It's in the relationship. Even the best impostor, two separate photons lined up as well as possible, would pass a test for being our pair only half the time.</p>
+  <p>But careful. "The math has no state for photon A" is a statement about the math. Einstein's whole point was that the math might be <em>incomplete</em>: maybe there's a deeper description, with instructions, that quantum mechanics just doesn't know about. To answer him you need an argument that doesn't trust quantum mechanics at all, one that uses nothing but dials and lights. John Bell, a physicist from Belfast, found one in 1964. Here's a version you can count on your fingers.</p>
   </div>
  </div>
 </section>
@@ -312,10 +330,10 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>Any instruction sheet agrees at least 5 times in 9. Nature agrees 4½.</h2>
-  <p>Let's give Einstein's idea its very best shot. This version is due to David Mermin. Restrict each dial to three positions: 0°, 60° and 120°. On every run, Alice and Bob each pick a position at random, <em>after</em> the photons have left the source, so there's no time for news of one dial to reach the other photon.</p>
+  <p>Let's give Einstein's idea its very best shot. This version was worked out by the physicist David Mermin. Restrict each dial to three positions: 0°, 60° and 120°. On every run, Alice and Bob each pick a position at random, <em>after</em> the photons have left the source, so there's no time for news of one dial to reach the other photon.</p>
   <p>If photons carry instructions, then each photon carries a little sheet answering three questions: at 0°, pass or block? At 60°? At 120°?</p>
   <p><b>Fact one: both photons must carry the same sheet.</b> Why? Suppose the sheets differed at 60°. Then whenever both dials happened to land on 60°, the results would disagree. But we saw that at matching angles they <em>never</em> disagree. So: one sheet, two copies.</p>
-  <p>Three entries, each pass or block, gives \(2^3 = 8\) possible sheets. Write one. The grid shows all nine equally likely ways the two dials can land, and whether your sheet makes the photons agree.</p>
+  <p>Three answers, each pass or block, gives 2 × 2 × 2 = 8 possible sheets. Write one. The grid shows all nine equally likely ways the two dials can land, and whether your sheet makes the photons agree.</p>
   </div>
   <div class="wid">
    <div class="wgrid">
@@ -342,21 +360,18 @@ footer.band{color:var(--mut);font-size:15px}
   <div class="board">
    <h4>Let's count, carefully</h4>
    <p><span class="n">1.</span>Nine equally likely dial pairs: 3 choices for Alice × 3 for Bob.</p>
-   <p><span class="n">2.</span>Case one, all the same (P P P or B B B): every pair agrees. <span class="t">9 out of 9.</span></p>
+   <p><span class="n">2.</span>Write P for pass and B for block. Case one, all the same (P P P or B B B): every pair agrees. <span class="t">9 out of 9.</span></p>
    <p><span class="n">3.</span>Case two, two of one kind and one of the other, like P P B. They agree when both dials land on the P's (2 × 2 = 4 ways) or both on the B (1 way). 4 + 1 = <span class="t">5 out of 9.</span></p>
    <p><span class="n">4.</span>There is no case three. So <span class="box">every sheet agrees at least 5/9 ≈ 55.6% of the time</span></p>
-   <p><span class="n">5.</span>What if the source uses a different sheet each time, at random? Then the agreement is an average of numbers that are all at least 5/9. An average can't be lower than everything it averages. Still ≥ 5/9.</p>
-   <p><span class="n">6.</span>Now quantum. 3 of the 9 pairs have equal dials: agree 100%. The other 6 differ by 60° or 120°, and cos²(60°) = cos²(120°) = ¼.</p>
+   <p><span class="n">5.</span>What if the source uses a different sheet each time, at random? Then the agreement is an average of numbers that are all at least 5/9. An average can't be lower than everything it averages. So it's still at least 5/9.</p>
+   <p><span class="n">6.</span>Now the squared-shadow rule. 3 of the 9 pairs have equal dials: agree every time. The other 6 differ by 60° or 120°. From the table, 60° agrees ¼ of the time. 120° does too: a half turn brings a filter back to where it started, so 120° one way is 60° the other way.</p>
    <p style="padding-left:1.6em">(3 × 1 + 6 × ¼) / 9 = 4.5 / 9 = <span class="y">½ = 50%</span></p>
    <p><span class="n">7.</span>50% is less than 55.6%. <span class="r">No sheet can do it.</span></p>
   </div>
   <div class="prose">
-  <p>Sit with how little that used. We assumed nothing about photons, waves or spin. We assumed only that <b>the result at Alice's end is settled by things at Alice's end</b> (her dial, and whatever her photon brought with it), not by Bob's dial; and that <b>the dials are chosen independently of the photons</b>. From that alone: at least 5 in 9. Nature, when you actually run it, says 1 in 2.</p>
+  <p>Sit with how little that used. We assumed nothing about what photons are. We assumed only that <b>the result at Alice's end is settled by things at Alice's end</b> (her dial, and whatever her photon brought with it), not by Bob's dial; which is called <em>locality</em>; and that <b>the dials are chosen independently of the photons</b>. From that alone: at least 5 in 9. Nature, when you actually run it, says 1 in 2.</p>
   </div>
-  <div class="col">
-   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
-   <p>Had a lady once swear her upstairs shower went cold every time the kitchen tap ran. She was right. Shared line, pressure drop. There's always a pipe. Thing is, these blokes checked for the pipe. Dials get picked after the photons leave, no time for anything to get across. And it's still fifty-fifty. Never had a job like it.<span class="who">Col</span></p>
-  </div>
+  <details class="dig"><summary>But what if one photon tips off the other on the way?</summary><p>Then the tip has to outrun light, and nothing we know of does. Over 1.3 km, light needs about 4 millionths of a second. In the 2015 test both dials were picked, and both results written down, inside that time. The results still beat every sheet.</p></details>
  </div>
 </section>
 
@@ -365,28 +380,30 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>No local story can push past 2. Quantum mechanics reaches 2√2.</h2>
-  <p>The counting argument has a weak spot: it needs the pairs to agree <em>perfectly</em> at equal dials. Real detectors miss photons and real sources are imperfect, so perfect never happens. In 1969 Clauser, Horne, Shimony and Holt wrote a version that survives noise, and it's the one experiments actually test.</p>
-  <p>Alice now chooses between two settings, \(a\) or \(a'\). Bob between \(b\) or \(b'\). For each combination we measure the <em>correlation</em>:</p>
-  \[E(\alpha,\beta) = P(\text{agree}) - P(\text{disagree})\]
-  <p>It's \(+1\) for always agree, \(-1\) for always disagree, and 0 for no relationship. From the pair section, \(E = \cos^2\!\Delta - \sin^2\!\Delta = \cos 2\Delta\), where \(\Delta\) is the angle between the dials. Now combine four of them:</p>
+  <p>The counting argument has a weak spot: it needs the pairs to agree <em>perfectly</em> at equal dials. Real detectors miss photons and real sources are imperfect, so perfect never happens. In 1969 four physicists, Clauser, Horne, Shimony and Holt, wrote a version that still works when the results are a bit messy. It's called CHSH after their initials, and it's the one most experiments test. (√2 is about 1.41, so 2√2 is about 2.83.)</p>
+  <p>Alice now chooses between two dial settings, called \(a\) and \(a'\) (say "a prime"; it's just a second name). Bob chooses between \(b\) and \(b'\). For each combination we keep a score called \(E\):</p>
+  \[E = \text{share that agree} - \text{share that disagree}\]
+  <p>If they always agree, E is \(+1\). If they always disagree, it's \(-1\). If it's half and half, it's 0. Now combine the four scores into one number, S. Add three and take away the fourth:</p>
   \[S = E(a,b) + E(a,b') + E(a',b) - E(a',b')\]
+  <p>That looks like an odd thing to do. It's chosen because of what happens on the board: arranged this way, instructions get stuck at 2.</p>
   </div>
   <div class="board">
    <h4>Why instructions can't beat 2</h4>
-   <p><span class="n">1.</span>On one run, the photons carry answers to every question: <span class="b">A</span> = Alice's ±1 at a, <span class="b">A′</span> at a′; <span class="g">B</span> = Bob's at b, <span class="g">B′</span> at b′.</p>
+   <p><span class="n">1.</span>On one run, the photons carry answers to every question: <span class="b">A</span> is Alice's +1 or −1 at a, and <span class="b">A′</span> is hers at a′. <span class="g">B</span> is Bob's at b, and <span class="g">B′</span> is his at b′.</p>
+   <p style="padding-left:1.6em">Here's where the labels pay off. Multiply Alice's by Bob's: if they agree you get +1 (because −1 × −1 is +1 too), and if they disagree you get −1. So E is just the average of A × B over many runs.</p>
    <p><span class="n">2.</span><span class="y">Locality lives here:</span> A doesn't care whether Bob picked b or b′. So the A in AB and the A in AB′ are <em>the same number</em>.</p>
-   <p><span class="n">3.</span>So for that run: AB + AB′ + A′B − A′B′ = <span class="b">A</span>(<span class="g">B + B′</span>) + <span class="b">A′</span>(<span class="g">B − B′</span>)</p>
-   <p><span class="n">4.</span>B and B′ are each +1 or −1. Either they're equal, so B − B′ = 0 and B + B′ = ±2. Or they're opposite, so B + B′ = 0 and B − B′ = ±2.</p>
+   <p><span class="n">3.</span>So for that run, collect the A's together and the A′'s together: AB + AB′ + A′B − A′B′ = <span class="b">A</span>(<span class="g">B + B′</span>) + <span class="b">A′</span>(<span class="g">B − B′</span>)</p>
+   <p><span class="n">4.</span>B and B′ are each +1 or −1. Either they're equal, so B − B′ = 0 and B + B′ = ±2 (that's +2 or −2). Or they're opposite, so B + B′ = 0 and B − B′ = ±2.</p>
    <p><span class="n">5.</span>One bracket is 0, the other is ±2. Times ±1: the whole thing is <span class="box">exactly +2 or −2, on every run</span></p>
-   <p><span class="n">6.</span><span class="y">Free choice lives here:</span> the dials are picked independently of the photons, so each E is an average over the same population of runs. An average of things that are each ±2 lands between −2 and 2.</p>
-   <p><span class="n">7.</span>So <span class="box">−2 ≤ S ≤ 2</span> &nbsp;That's Bell's inequality, in the CHSH form.</p>
+   <p><span class="n">6.</span><span class="y">Free choice lives here:</span> the dials are picked independently of the photons, so each E is an average over the same mix of sheets. An average of things that are each ±2 lands between −2 and 2.</p>
+   <p><span class="n">7.</span>So <span class="box">S can't go below −2 or above 2</span> &nbsp;That limit is called a Bell inequality.</p>
   </div>
   <div class="prose">
   <p>Don't take step 5 on trust. Here are all sixteen ways to fill in \(A, A', B, B'\). Every single one gives \(\pm 2\).</p>
   </div>
   <div class="strat" id="strat" aria-label="All sixteen deterministic strategies and their S value"></div>
   <div class="prose" style="margin-top:28px">
-  <p>Now let quantum mechanics play. Each term is \(\cos 2\Delta\) for its pair of dials. Find angles that push \(S\) past the dashed line.</p>
+  <p>Now let quantum mechanics play. Its score for a pair of dials is \(\cos^2 - \sin^2\) of the angle between them: the share that agree minus the rest. There's a shortcut for that, which is cos of <em>double</em> the angle. Check it at 22.5°: 0.854 − 0.146 = 0.71, and cos 45° is 0.71. Find angles that push \(S\) past the dashed line.</p>
   </div>
   <div class="wid">
    <div class="wgrid">
@@ -406,9 +423,9 @@ footer.band{color:var(--mut);font-size:15px}
    <p class="read" id="cres" style="margin-top:8px"></p>
   </div>
   <div class="prose">
-  <p>The best angles put the four pairs of dials 22.5°, 22.5°, 22.5° and 67.5° apart. Each term is then \(\cos 45^\circ = 1/\sqrt2\) (the last one is \(-1/\sqrt2\), subtracted), so</p>
+  <p>The best angles put the four pairs of dials 22.5°, 22.5°, 22.5° and 67.5° apart. Double 22.5° is 45°, so the first three scores are \(\cos 45^\circ = 1/\sqrt2\), about 0.71. Double 67.5° is 135°, where cos is \(-1/\sqrt2\). (Past 90° the shadow falls on the other side, so it counts as negative.) That last one gets taken away, and taking away a negative adds it. So all four push the same way:</p>
   \[S = 4 \cdot \tfrac{1}{\sqrt{2}} = 2\sqrt{2} \approx 2.83.\]
-  <p>That's the biggest value quantum mechanics allows, a ceiling found by Boris Tsirelson in 1980. You can see why those angles work by plotting agreement against angle for both stories. The simplest instruction model (each pair carries a shared hidden arrow, and each photon passes if its filter is within 45° of the arrow) gives a straight line. Quantum mechanics gives a curve that bows above the line at small angles and below it at large ones. CHSH picks three pairs at 22.5°, where the curve wins, and one at 67.5°, where the curve loses on purpose, because that term is subtracted.</p>
+  <p>That's the biggest value quantum mechanics allows, a ceiling found by the mathematician Boris Tsirelson in 1980. You can see why those angles work by plotting agreement against angle for both stories. The simplest instruction model (each pair carries a shared hidden arrow, and each photon passes if its filter is within 45° of the arrow) gives a straight line. Quantum mechanics gives a curve that bows above the line at small angles and below it at large ones. CHSH picks three pairs at 22.5°, where the curve wins, and one at 67.5°, where the curve loses on purpose, because that term is subtracted.</p>
   </div>
   <div class="wid">
    <canvas id="lineplot" aria-label="Chart of agreement against angle. The hidden-arrow model is a straight line from 100 percent at 0 degrees to 0 at 90. The quantum curve, cos squared, sits above the line at 22.5 degrees (85 versus 75 percent) and below it at 67.5 degrees (15 versus 25 percent)."></canvas>
@@ -426,7 +443,7 @@ footer.band{color:var(--mut);font-size:15px}
   <div class="steps" id="steps"></div>
   <p class="key">Whatever the world is made of, it is not separate things, each carrying its own local instructions.</p>
   <div class="prose">
-  <p>That's the conclusion entanglement forces. Not a mood, not an interpretation: a measured number bigger than 2. But a conclusion like "not this" leaves a choice of what to give up, and the proof showed you exactly which assumptions it used. Every serious view of quantum mechanics drops at least one of them:</p>
+  <p>That's the conclusion entanglement forces. It rests on a measured number bigger than 2. But a conclusion like "not this" leaves a choice of what to give up, and the proof showed you exactly which assumptions it used. Every serious view of quantum mechanics drops at least one of them:</p>
   </div>
   <div class="cards">
    <div class="card"><h3>Locality</h3><p>Alice's result really can depend on Bob's dial, instantly, across any distance.</p><span class="who">The road taken by Bohmian mechanics</span></div>
@@ -449,21 +466,17 @@ footer.band{color:var(--mut);font-size:15px}
    <h3 style="margin-top:0">The whole argument, on one card</h3>
    <ol>
     <li>At matching dials, entangled photons always agree. So if they carry instructions, they carry the same instructions.</li>
-    <li>Any shared instructions, with dials chosen freely and results settled locally, give \(S\) between −2 and 2. Four lines of arithmetic.</li>
+    <li>Any shared instructions, with dials chosen freely and results settled locally, give \(S\) between −2 and 2. That's the counting you did on the board.</li>
     <li>Quantum mechanics predicts \(2\sqrt2\). Experiments, with the dials chosen too late for any signal, measure well above 2.</li>
     <li>So: no local instructions. And still no messages.</li>
    </ol>
-  </div>
-  <div class="col">
-   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
-   <p>Thirty-one years, and the rule's always been: if two taps across town go hot and cold together, there's a pipe between 'em. Find the pipe. This is the first job where there's no pipe, nothing coming down it, and the logbooks still match. I've made my peace with it. Mostly. I still check the taps.<span class="who">Col</span></p>
   </div>
  </div>
 </section>
 
 <footer class="band">
  <div class="in prose">
-  <p>Further reading: J. S. Bell, "On the Einstein Podolsky Rosen paradox" (1964); Clauser, Horne, Shimony and Holt (1969); N. D. Mermin, "Bringing home the atomic world: quantum mysteries for anybody" (1981); Hensen et al., Nature 526 (2015). The simulations on this page use quantum mechanics' predictions with a random number generator; the experiments cited are real. Col is made up.</p>
+  <p>Further reading: J. S. Bell, "On the Einstein Podolsky Rosen paradox" (1964); Clauser, Horne, Shimony and Holt (1969); N. D. Mermin, "Bringing home the atomic world: quantum mysteries for anybody" (1981); Hensen et al., Nature 526 (2015). The simulations on this page use quantum mechanics' predictions with a random number generator; the experiments cited are real.</p>
   <p><a href="/why/">← But why?</a> &nbsp;·&nbsp; <a href="/why/big-bang/">Next: the Big Bang</a> &nbsp;·&nbsp; <a href="/">mondayjeffrey.com</a></p>
  </div>
 </footer>
@@ -666,7 +679,7 @@ function facDraw(){
  const G=[[[a*c,a*d],[b*c,b*d]],[[s,0],[0,s]]];
  const gap=w>520?50:22,lab=30,cell=Math.max(34,Math.min((w-gap-2*lab-8)/4,(h-78)/2));
  const tot=2*(lab+2*cell)+gap,x0=(w-tot)/2,y0=58;
- ['Two separate photons','The entangled pair'].forEach((title,gi)=>{
+ ['Two separate photons','Entangled pair'].forEach((title,gi)=>{
   const gx=x0+lab+gi*(2*cell+gap+lab);
   txt(x,title,gx+cell,18,gi?C.yel:C.ink,15,'center',true);
   ['H','V'].forEach((l,i)=>{txt(x,l,gx+cell*i+cell/2,y0-12,C.gold,14,'center',true);txt(x,l,gx-14,y0+cell*i+cell/2,C.blue,14,'center',true);});
@@ -683,7 +696,7 @@ function facUI(){
  const fa=+$('fa').value,fb=+$('fb').value,a=Math.cos(fa*D),b=Math.sin(fa*D),c=Math.cos(fb*D),d=Math.sin(fb*D);
  $('faV').textContent=fa+'°';$('fbV').textContent=fb+'°';
  const det=a*c*b*d-a*d*b*c,ov=(a*c+b*d)**2/2;
- $('facread').innerHTML=`Separate photons: (top-left)(bottom-right) − (top-right)(bottom-left) = <b class="Y">${Math.abs(det)<1e-9?'0.000':det.toFixed(3)}</b><br>Entangled pair: <b class="Y">0.500</b><br><br>Overlap of your two photons with the entangled pair: <b>${pct(ov)}</b> <span class="mut">(it never gets past 50%)</span>`;
+ $('facread').innerHTML=`Separate photons: top-left × bottom-right − top-right × bottom-left = <b class="Y">${Math.abs(det)<1e-9?'0.000':det.toFixed(3)}</b><br>Entangled pair: <b class="Y">0.500</b><br><br>Chance your two photons would pass a test for being the entangled pair: <b>${pct(ov)}</b> <span class="mut">(it never gets past 50%)</span>`;
  sc.fac.dirty=true;
 }
 for(const id of['fa','fb'])$(id).addEventListener('input',facUI);
@@ -783,12 +796,12 @@ scene('lineplot',linePlotDraw,false);
 
 /* ---------- verdict ---------- */
 $('steps').innerHTML=[
- ['1935','Einstein, Podolsky and Rosen argue that quantum mechanics must be incomplete: the correlations must come from something the theory leaves out.'],
- ['1964','John Bell shows that "something left out", if it is local, makes predictions that disagree with quantum mechanics. The question becomes an experiment.'],
- ['1972','Stuart Freedman and John Clauser, at Berkeley, see the first violation, using photon pairs from calcium atoms.'],
- ['1982','Alain Aspect\'s group in Paris measures S ≈ 2.70, past 2 by about 40 standard errors, then repeats the test with the settings switched while the photons are in flight.'],
- ['2015','The first tests that close the main loopholes at once: Delft (electron spins 1.3 km apart, S = 2.42 ± 0.20), then Vienna and NIST with photons.'],
- ['2022','Nobel Prize in Physics to Aspect, Clauser and Anton Zeilinger, "for experiments with entangled photons, establishing the violation of Bell inequalities".']
+ ['1935','Einstein, Podolsky and Rosen argue that quantum mechanics must be incomplete: the matching must come from something the theory leaves out.'],
+ ['1964','John Bell shows that "something left out", if each photon carries it along and can\'t be told what happens far away, makes predictions that disagree with quantum mechanics. The question becomes an experiment.'],
+ ['1972','Stuart Freedman and John Clauser, at Berkeley, get the first result past the limit, using photon pairs from calcium atoms.'],
+ ['1982','Alain Aspect\'s group in Paris measures S ≈ 2.70, past 2 by about 40 times the uncertainty in the measurement, then repeats the test with the settings switched while the photons are in flight.'],
+ ['2015','The first tests to close the two main loopholes at once: a secret signal between the labs, and detectors that only catch a flattering sample. Delft goes first, using electrons 1.3 km apart instead of photons, and gets S = 2.42, give or take 0.20. Then Vienna and NIST with photons.'],
+ ['2022','Nobel Prize in Physics to Aspect, Clauser and Anton Zeilinger, "for experiments with entangled photons, establishing the violation of Bell inequalities". In this page\'s words: for getting past 2.']
 ].map(s=>`<div class="step"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
 
 const NS={win:[],sA:[],sG:[],acc:0,marks:[],cnt:0};

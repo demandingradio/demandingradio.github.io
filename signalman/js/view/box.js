@@ -2,7 +2,7 @@
 
 import { W, H, FONT, canvas, wood, brass, steel, plate, roundRect, screw, shadow, noShadow, wrap, grain, mix, rgba, clamp, spaced, rng } from './paint.js';
 import { VIEW, lightAt } from './scene.js';
-import { LEVERS, LOCKING, CODE_CARD, cs, GEO, NEIGHBOURS, CLASSES } from '../sim/data.js';
+import { cs, NEIGHBOURS, LOOP } from '../sim/data.js';
 
 export const LAYOUT = {
   lever: (n) => ({ x: 592 + (n - 1) * 105, top: 668, pivot: 1040 }),
@@ -14,7 +14,7 @@ export const LAYOUT = {
   slate: { x: 26, y: 876, w: 498, h: 190 },
   book: { x: 1398, y: 664, w: 496, h: 402 },
   clock: { x: 960, y: 46, r: 50 },
-  speeds: [0, 1, 2, 4, 8],
+  speeds: [0, 1, 3, 8, 16],
 };
 const LC = '#2e6b3c', TOLC = '#a3241c';
 
@@ -112,12 +112,15 @@ export class BoxView {
     g.fillStyle = '#1e1b17'; g.font = 'bold 17px ' + FONT.plate; g.textAlign = 'center'; g.textBaseline = 'middle';
     spaced(g, 'BELL CODES', x + w / 2, y + 22, 3);
     g.font = '15px ' + FONT.plate;
-    const rows = CODE_CARD;
-    rows.forEach(([c, m], i) => {
-      const yy = y + 44 + i * 16.8;
-      g.textAlign = 'right'; g.font = 'bold 16px ' + FONT.plate; g.fillText(c, x + 78, yy);
-      g.textAlign = 'left'; g.font = '15px ' + FONT.plate; g.fillText(m.replace('Is line clear for an ', 'Is line clear: ').replace('... for a ', '      ').replace('... for an ', '      ').replace('?', ''), x + 92, yy);
-    });
+    // two columns: what you ask about on the left, everything else on the right
+    const asks = [['1', 'Are you there?'], ['4', 'Express'], ['3-1', 'Stopping train'], ['1-3-1', 'Fitted goods'], ['3-2', 'Through goods'], ['2-3', 'Light engine']];
+    const rest = [['2', 'Entering section'], ['2-1', 'Out of section'], ['3-5', 'Cancel'], ['6', 'Obstruction danger'], ['9', 'No tail lamp'], ['7-5-5', 'Closing the box']];
+    [asks, rest].forEach((rows, k) => rows.forEach(([c, m], i) => {
+      const cx = x + 74 + k * 236, yy = y + 54 + i * 25;
+      g.textAlign = 'right'; g.font = 'bold 17px ' + FONT.plate; g.fillText(c, cx, yy);
+      g.textAlign = 'left'; g.font = '17px ' + FONT.plate; g.fillText(m, cx + 12, yy);
+    }));
+    g.strokeStyle = 'rgba(30,27,23,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + w / 2 - 12, y + 42); g.lineTo(x + w / 2 - 12, y + h - 16); g.stroke();
     g.textAlign = 'center';
   }
 
@@ -178,7 +181,7 @@ export class BoxView {
   speedRect(i) { return { x: 1540 + i * 66, y: 12, w: 58, h: 40 }; }
   menuRect() { return { x: 444, y: 12, w: 110, h: 40 }; }
   drawSpeeds(g, ui) {
-    const labels = ['\u275a\u275a', '1\u00d7', '2\u00d7', '4\u00d7', '8\u00d7'];
+    const labels = ['\u275a\u275a', '1\u00d7', '3\u00d7', '8\u00d7', '16\u00d7'];
     LAYOUT.speeds.forEach((s, i) => {
       const r = this.speedRect(i);
       const on = ui.paused ? i === 0 : s === ui.speed && !ui.paused;
@@ -217,8 +220,8 @@ export class BoxView {
     spaced(g, 'FROM ' + def.name.toUpperCase() + ' ' + arrowIn, D.ours.x, D.ours.y + 54, 1);
     spaced(g, 'TO ' + def.name.toUpperCase() + ' ' + arrowOut, D.theirs.x, D.theirs.y + 54, 1);
     g.fillStyle = 'rgba(236,220,176,0.6)'; g.font = 'bold 11px ' + FONT.sans;
-    spaced(g, (ourLine === 'down' ? 'DOWN LINE \u00b7 YOUR HANDLE' : 'UP LINE \u00b7 YOUR HANDLE'), D.ours.x, D.ours.y + 70, 1);
-    spaced(g, (theirLine === 'down' ? 'DOWN LINE \u00b7 HIS HANDLE' : 'UP LINE \u00b7 HIS HANDLE'), D.theirs.x, D.theirs.y + 70, 1);
+    spaced(g, 'YOU TURN THIS', D.ours.x, D.ours.y + 70, 1);
+    spaced(g, `${nb.he.toUpperCase()} TURNS THIS`, D.theirs.x, D.theirs.y + 70, 1);
     // tapper
     const tp = D.tapper, down = this.anim.tapDown[side];
     this.anim.tapDown[side] = Math.max(0, down - dt * 8);
@@ -350,6 +353,16 @@ export class BoxView {
     // rails
     g.strokeStyle = '#1e1b17'; g.lineWidth = 3;
     for (const yy of [yUp, yDown]) { g.beginPath(); g.moveTo(x + 18, yy); g.lineTo(x + dw - 18, yy); g.stroke(); }
+    // the goods loop, below the Down line
+    const yLoop = yDown + 34, lx0 = X(LOOP.in), lx1 = X(LOOP.out);
+    if (w.shift.loop) {
+      const set = w.frame.get(4).rev;
+      g.lineWidth = 2.5; g.strokeStyle = set ? '#1e1b17' : '#7d7566';
+      g.beginPath(); g.moveTo(lx0 - 6, yDown); g.lineTo(lx0 + 12, yLoop); g.lineTo(lx1 - 12, yLoop); g.lineTo(lx1 + 6, yDown); g.stroke();
+      g.fillStyle = set ? '#1e1b17' : '#7d7566'; g.font = 'bold 9px ' + FONT.sans; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('4', lx0 - 6, yLoop - 8);
+    }
+    g.strokeStyle = '#1e1b17';
     g.font = 'bold 11px ' + FONT.plate; g.fillStyle = '#1e1b17'; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText('\u2190 UP', x + 18, yUp - 12);
     g.textAlign = 'right'; g.fillText('DOWN \u2192', x + dw - 18, yDown + 13);
@@ -365,11 +378,12 @@ export class BoxView {
     boxAt(xW, 'ELLERBY', false); boxAt(xE, 'SALTRAM', false); boxAt(xC, 'HARROW MOOR', true);
     // signals: on the Down line they stand below the track, on the Up line above it
     const sigs = [[1, 'down.hm.dist'], [2, 'down.hm.home'], [3, 'down.hm.start'], [6, 'up.hm.start'], [7, 'up.hm.home'], [8, 'up.hm.dist']];
+    if (w.shift.loop) sigs.push([5, 'down.hm.loop']);
     for (const [n, id] of sigs) {
       const sg = w.sigs[id];
       const wx = sg.line === 'down' ? sg.s : -sg.s;
-      const px0 = X(wx), up = sg.line === 'up';
-      const ty = up ? yUp : yDown;
+      const lp = sg.kind === 'loop', px0 = lp ? lx1 + 8 : X(wx), up = sg.line === 'up';
+      const ty = up ? yUp : lp ? yLoop - 18 : yDown;
       const py = up ? ty - 13 : ty + 13;
       g.strokeStyle = '#1e1b17'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(px0, ty); g.lineTo(px0, py); g.stroke();
@@ -384,13 +398,13 @@ export class BoxView {
     g.save();
     g.beginPath(); g.rect(x + 8, y + 8, dw - 16, dh - 16); g.clip();
     for (const tr of w.trains) {
-      if (tr.gone) continue;
-      const sgn = tr.line === 'down' ? 1 : -1, yy = tr.line === 'down' ? yDown : yUp;
+      if (tr.gone || (tr.rem && !tr.known)) continue; // nobody knows about lost wagons until they are counted
+      const sgn = tr.line === 'down' ? 1 : -1, yy = w.inLoop(tr) ? yLoop : tr.line === 'down' ? yDown : yUp;
       const hx = X(sgn * tr.s), tx = X(sgn * (tr.s - tr.len));
       const x0 = Math.min(hx, tx), x1 = Math.max(hx, tx, x0 + 6);
-      g.fillStyle = '#1e1b17'; roundRect(g, x0, yy - 5, Math.max(6, x1 - x0), 10, 3); g.fill();
+      g.fillStyle = tr.rem ? '#a3241c' : '#1e1b17'; roundRect(g, x0, yy - 5, Math.max(6, x1 - x0), 10, 3); g.fill();
+      if (tr.rem) continue;
       g.fillStyle = '#f6e7a8'; g.beginPath(); g.arc(hx, yy, 2.5, 0, 7); g.fill();
-      g.fillStyle = '#e03a24'; g.beginPath(); g.arc(tx, yy, 2.5, 0, 7); g.fill();
     }
     g.restore();
     g.restore();
@@ -410,7 +424,7 @@ export class BoxView {
   drawLever(g, w, n, ui, dt) {
     const lv = w.frame.get(n), G = this.leverGeom(w, n);
     if (this.anim.shake[n]) this.anim.shake[n] = Math.max(0, this.anim.shake[n] - dt * 3);
-    const col = lv.kind === 'dist' ? '#d6a21f' : lv.kind === 'spare' ? '#ece8de' : '#b8251c';
+    const col = lv.kind === 'dist' ? '#d6a21f' : lv.kind === 'spare' ? '#ece8de' : lv.kind === 'points' ? '#34363a' : '#b8251c';
     const hot = this.hot && this.hot.type === 'lever' && this.hot.n === n;
     const flash = this.anim.flash[n] || 0;
     if (flash) this.anim.flash[n] = Math.max(0, flash - dt * 1.2);
@@ -466,7 +480,7 @@ export class BoxView {
     g.font = '17px ' + FONT.chalk;
     if (!items.length) {
       g.fillStyle = 'rgba(240,240,232,0.45)';
-      g.fillText(ui.slateIdle || 'All quiet.', x + 26, yy);
+      for (const ln of wrap(g, ui.slateIdle || 'All quiet.', w - 60)) { g.fillText(ln, x + 26, yy); yy += 23; }
     }
     for (const [i, it] of items.entries()) {
       g.fillStyle = i === 0 ? 'rgba(250,250,240,0.95)' : 'rgba(235,235,225,0.6)';
@@ -509,7 +523,8 @@ export class BoxView {
       g.fillText(r.line === 'down' ? 'D \u2192' : '\u2190 U', x + 62, yy + 13);
       g.fillText(r.code, x + 104, yy + 13);
       g.font = (r.now ? 'bold ' : '') + '13px ' + FONT.plate;
-      g.fillText(r.short, x + 150, yy + 13);
+      g.fillText(r.late ? r.short.replace(/ (train|engine|goods)$/, '') : r.short, x + 150, yy + 13);
+      if (r.late) { g.textAlign = 'right'; g.fillStyle = '#8a1a10'; g.fillText('+' + r.late, x + pw + 2, yy + 13); g.textAlign = 'left'; }
       if (r.done) { g.strokeStyle = 'rgba(60,40,30,0.5)'; g.beginPath(); g.moveTo(x + 16, yy + 13); g.lineTo(x + pw + 2, yy + 13); g.stroke(); }
     });
     // right page: what has happened, in pencil

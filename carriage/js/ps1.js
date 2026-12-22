@@ -1,7 +1,12 @@
-// The games car's console: a grey 32-bit home console wired to a little CRT, playing HEAVENBREAK.
-// The game is a real PlayStation program (ps1/heavenbreak.exe, built with PSn00bSDK). It runs in EmulatorJS
-// (the pcsx_rearmed core, kept in ps1/ejs/), which draws into its own hidden canvas; each frame that picture
-// is copied onto the TV's screen here. The emulator only loads when you first walk into the games car.
+// The games car's console: a grey 32-bit home console wired to a little CRT, with two discs beside it: HEAVENBREAK
+// and Long way. Both are real PlayStation programs (built with PSn00bSDK): HEAVENBREAK a bare EXE, Long way a CD image
+// (a zip of cue + bin, which reads its areas off the disc as it goes). They run in EmulatorJS (the pcsx_rearmed core,
+// kept in ps1/ejs/), which draws into its own hidden canvas; each frame that picture is copied onto the TV's screen
+// here. The emulator only loads when you first walk into the games car. Putting the other disc in shuts the emulator
+// down and starts a new one on that disc, as a real console starts again when you change the disc.
+// The memory card (one for the console, shared by both games, as on a real one) lives in localStorage
+// 'carriage-ps1-card1': it goes into each new emulator before its first frame, and is copied back out whenever it
+// changes (checked about once a second while the games car is near, and when you get up or leave the page).
 import * as THREE from '../vendor/three.module.js';
 import { roundedBox } from './util.js';
 
@@ -159,6 +164,39 @@ export const PSKEY = {
   Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select', Backspace: 'select',
 };
 
+// ---------- the discs and the memory card ----------
+export const DISCS = [
+  { id: 'heavenbreak', title: 'HEAVENBREAK', url: 'ps1/heavenbreak.exe', ink: '#e8c070', paper: '#2a1638', line: 'TEN GODS. ONE THRONE.',
+    help: '<b>arrows</b> move &nbsp; <b>U</b> <b>I</b> <b>O</b> punch light, medium, heavy &nbsp; <b>J</b> <b>K</b> <b>L</b> kick &nbsp; <b>Enter</b> START<br><b>J</b> choose &nbsp; <b>K</b> back &nbsp; <b>E</b> get up' },
+  { id: 'longway', title: 'Long way', url: 'ps1/longway.zip', ink: '#f0e4c8', paper: '#23466e', line: 'a sailing story',
+    help: '<b>arrows</b> walk &nbsp; <b>J</b> OK / talk &nbsp; <b>K</b> back &nbsp; <b>hold U</b> run &nbsp; <b>Enter</b> menu<br><b>E</b> get up' },
+];
+const CARD_KEY = 'carriage-ps1-card1', DISC_KEY = 'carriage-ps1-disc';
+const toB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } } };
+
+// a jewel case lying flat (142 x 125 x 10 mm), its printed cover on top; front = +z
+export function buildDiscCase(disc) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 226;
+  const x = c.getContext('2d');
+  x.fillStyle = disc.paper; x.fillRect(0, 0, 256, 226);
+  const g = x.createLinearGradient(0, 0, 0, 226); g.addColorStop(0, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.25)'); x.fillStyle = g; x.fillRect(0, 0, 256, 226);
+  x.fillStyle = '#0c0c0e'; x.fillRect(0, 0, 18, 226);                         // the black spine strip of the console's discs
+  x.fillStyle = disc.ink; x.textAlign = 'center';
+  x.font = 'bold ' + (disc.title.length > 9 ? 30 : 40) + 'px Georgia, serif'; x.fillText(disc.title, 137, 96);
+  x.font = 'italic 17px Georgia, serif'; x.fillText(disc.line, 137, 128);
+  x.font = '11px sans-serif'; x.globalAlpha = 0.7; x.fillText('HOMEBREW FOR PLAYSTATION', 137, 208);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const g3 = new THREE.Group();
+  const clear = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.18, depthWrite: false });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.01, 0.125), [clear, clear, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }), blackMat, clear, clear]);
+  body.position.y = 0.005; body.castShadow = body.receiveShadow = true; g3.add(body);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.136, 0.004, 0.12), blackMat); tray.position.y = 0.002; g3.add(tray);
+  g3.userData = { keep: true, disc };
+  return g3;
+}
+
 export class PS1 {
   constructor() {
     // the emulator's own player sits behind the 3D view: drawn (so the browser keeps its canvas alive), never seen.
@@ -173,6 +211,31 @@ export class PS1 {
     this.canvas = null; this.tex = new THREE.Texture(); this.tex.colorSpace = THREE.NoColorSpace;
     this.tex.minFilter = THREE.LinearFilter; this.tex.magFilter = THREE.LinearFilter; this.tex.generateMipmaps = false;
     this.held = new Map(); this.vol = -1; this.paused = false; this.vpFrame = { w: 0, h: 0 };
+    const d = DISCS.findIndex((x) => x.id === store.get(DISC_KEY));
+    this.disc = d >= 0 ? d : 0;                  // which disc is in (the last one you put in)
+    this.cardLast = store.get(CARD_KEY); this.cardTick = 0;
+    this.onCardSaved = null;                     // main.js: told when a game has written to the card
+    addEventListener('pagehide', () => this.cardStore());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.cardStore(); });
+  }
+  get discInfo() { return DISCS[this.disc]; }
+  // the card: into a new emulator before its first frame ('start' comes after the core has loaded the disc), and
+  // back out to localStorage when it has changed (getSaveFile flushes the core's copy first: about 0.4 ms)
+  cardRestore() {
+    const b = store.get(CARD_KEY); if (!b) return;
+    try {
+      const g = this.emu.gameManager, p = g.getSaveFilePath();
+      let d = ''; for (const part of p.split('/').slice(0, -1)) if (part) { d += '/' + part; if (!g.FS.analyzePath(d).exists) g.FS.mkdir(d); }
+      g.FS.writeFile(p, fromB64(b)); g.loadSaveFiles();
+    } catch (e) { console.warn('the memory card would not go in:', e.message); }
+  }
+  cardStore() {
+    if (!this.ready) return;
+    let u; try { u = this.emu.gameManager.getSaveFile(); } catch (e) { return; }
+    if (!u) return;
+    const b = toB64(u); if (b === this.cardLast) return;
+    const was = this.cardLast; this.cardLast = b;
+    if (store.set(CARD_KEY, b) && was && this.onCardSaved) this.onCardSaved();
   }
   boot() {
     if (this.state !== 'off') return;
@@ -188,16 +251,46 @@ export class PS1 {
       return gl;
     };
     const empty = {}; for (let i = 0; i < 30; i++) empty[i] = { value: '', value2: '' };
+    this.empty = empty;
+    const d = this.discInfo;
     Object.assign(window, {
-      EJS_player: '#ps1box', EJS_core: 'psx', EJS_pathtodata: 'ps1/ejs/', EJS_gameUrl: 'ps1/heavenbreak.exe', EJS_gameName: 'HEAVENBREAK',
+      EJS_player: '#ps1box', EJS_core: 'psx', EJS_pathtodata: 'ps1/ejs/', EJS_gameUrl: d.url, EJS_gameName: d.title,
       EJS_startOnLoaded: true, EJS_volume: 0, EJS_noAutoFocus: true, EJS_disableLocalStorage: true, EJS_disableDatabases: true,
       // no keys of its own: the train passes it the buttons while you sit at the TV
       EJS_defaultControls: { 0: { ...empty }, 1: {}, 2: {}, 3: {} },
-      EJS_onGameStart: () => { this.state = 'on'; this.emu = window.EJS_emulator; this.canvas = this.emu.canvas; this.tex.image = this.canvas; },
+      EJS_onGameStart: () => this.started(window.EJS_emulator),
     });
     const s = document.createElement('script'); s.src = 'ps1/ejs/loader.js';
     s.onerror = () => { this.state = 'failed'; };
     document.body.appendChild(s);
+  }
+  started(emu) {
+    this.state = 'on'; this.emu = emu; this.canvas = emu.canvas; this.tex.image = this.canvas;
+    this.cardRestore();                          // before the game's first frame
+    this.paused = false; this.age = 0; this.nudge = 0; this.vol = -1;
+    if (this.want !== undefined && this.want !== this.disc) { const w = this.want; this.want = undefined; this.insert(w); }
+  }
+  // put disc i in: the emulator shuts down and a new one starts on that disc (loader.js only runs once: its classes
+  // are already on the page, so the new player is made directly with the same settings)
+  insert(i) {
+    if (i === this.disc && this.want === undefined) return;
+    if (this.state === 'off' || this.state === 'failed') { this.disc = i; store.set(DISC_KEY, DISCS[i].id); return; }
+    if (this.state === 'loading') { this.want = i; return; }        // the one already starting: swap as soon as it's up
+    this.want = undefined;
+    this.cardStore(); this.releaseAll();
+    this.disc = i; store.set(DISC_KEY, DISCS[i].id);
+    const old = this.emu; this.state = 'loading'; this.canvas = null; this.emu = null;
+    try { old.callEvent('exit'); } catch (e) { /* it was half gone already */ }
+    // the old core stops its loop now and frees itself a second later (EmulatorJS's own exit)
+    setTimeout(() => {
+      this.box.innerHTML = '';
+      const d = this.discInfo;
+      const cfg = { gameUrl: d.url, dataPath: 'ps1/ejs/', system: 'psx', gameName: d.title, volume: 0, startOnLoad: true, noAutoFocus: true,
+        disableLocalStorage: true, disableDatabases: true, defaultControllers: { 0: { ...this.empty }, 1: {}, 2: {}, 3: {} }, shaders: {} };
+      const emu = new window.EmulatorJS('#ps1box', cfg);
+      window.EJS_emulator = emu;
+      emu.on('start', () => this.started(emu));
+    }, 1200);
   }
   get ready() { return this.state === 'on' && !!this.canvas; }
   press(name, down) {
@@ -213,6 +306,7 @@ export class PS1 {
     if (near && this.paused) { this.emu.play(); this.paused = false; }
     if (!near && !this.paused) { this.releaseAll(); this.emu.pause(); this.paused = true; }
     if (!near) return;
+    if (++this.cardTick >= 60) { this.cardTick = 0; this.cardStore(); }   // about once a second
     // the player sizes its picture to its holder, but only once it has been told to look (it starts at 300 x 150)
     // the player sizes its canvas to its holder when the browser next lays the page out (it starts at 300 x 150, and
     // never gets a layout while the tab is in the background). So size it here, and once it is running change the

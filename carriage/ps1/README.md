@@ -1,5 +1,10 @@
 # The games car's console
 
+- `longway.zip`: Long way, a remake of the Game Boy RPG The Long Way Round as a PlayStation CD (a zip of a cue sheet and
+  its raw 2352-byte disc image, which EmulatorJS unpacks). It reads its areas off the disc as you go. Built with
+  PSn00bSDK and mkpsxiso in a separate project folder; a new file name for each release keeps caches honest.
+- The memory card is shared by both games and kept in this browser (localStorage `carriage-ps1-card1`).
+
 - `heavenbreak.exe`: HEAVENBREAK, a fighting game written for the original PlayStation (MIPS R3000, 2 MB RAM,
   1 MB video memory, no floating point). It is built with PSn00bSDK; the source and tools live outside this site,
   in a separate project folder.

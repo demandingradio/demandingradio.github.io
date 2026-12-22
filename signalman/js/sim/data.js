@@ -24,6 +24,7 @@ export function classByCode(code) {
 }
 
 export const CA = [1], TES = [2], TOS = [2, 1], CANCEL = [3, 5];
+export const OBST = [6], NOLAMP = [9], CLOSE = [7, 5, 5];
 
 // The code card on the wall.
 export const CODE_CARD = [
@@ -36,6 +37,9 @@ export const CODE_CARD = [
   ['2', 'Train entering section'],
   ['2-1', 'Train out of section'],
   ['3-5', 'Cancelling'],
+  ['6', 'Obstruction danger'],
+  ['9', 'Train passed without tail lamp'],
+  ['7-5-5', 'Closing of signal box'],
 ];
 
 export function codeMeaning(code) {
@@ -61,6 +65,9 @@ export const SECTION = {
   rear: [GEO.rear.start, GEO.hm.home + OVERLAP],
   adv: [GEO.hm.start, GEO.adv.home + OVERLAP],
 };
+// The goods loop on the Down side, at the boxes that have one: a train turned in at "in"
+// stands clear of the main line and comes out again at "out".
+export const LOOP = { line: 'down', in: -130, out: 190, vmax: 7 };
 export const LINES = ['down', 'up'];
 export const sToX = (line, s) => (line === 'down' ? s : -s);
 
@@ -76,9 +83,23 @@ export const LEVERS = [
   { n: 8, kind: 'dist', line: 'up', name: 'Up Distant' },
 ];
 // "needs": these levers must be reversed (pulled) before this one can be.
+// "clear": these must be normal first. "free": these must be normal before it moves either way.
 export const LOCKING = { 1: { needs: [2, 3] }, 8: { needs: [7, 6] } };
 
+// The same frame once the goods loop is laid: the two spares are spares no longer.
+export const LEVERS_LOOP = LEVERS.map((l) => (
+  l.n === 4 ? { n: 4, kind: 'points', name: 'Loop Points' }
+    : l.n === 5 ? { n: 5, kind: 'loop', line: 'down', name: 'Loop Starting' } : l));
+export const LOCKING_LOOP = {
+  1: { needs: [2, 3], clear: [4] },
+  2: { clear: [5], still: [4] },
+  3: { clear: [4, 5] },
+  4: { free: [2, 3, 5] },
+  5: { needs: [4], clear: [2, 3] },
+  8: { needs: [7, 6] },
+};
+
 export const NEIGHBOURS = {
-  west: { side: 'west', name: 'Ellerby', man: 'Walter Gaunt', react: [0.9, 2.2], rearLine: 'down', advLine: 'up' },
-  east: { side: 'east', name: 'Saltram', man: 'Jos Fairley', react: [1.8, 4.2], rearLine: 'up', advLine: 'down' },
+  west: { side: 'west', name: 'Ellerby', man: 'Walter Gaunt', he: 'he', his: 'his', react: [0.9, 2.2], rearLine: 'down', advLine: 'up' },
+  east: { side: 'east', name: 'Saltram', man: 'Jos Fairley', he: 'he', his: 'his', react: [1.8, 4.2], rearLine: 'up', advLine: 'down' },
 };

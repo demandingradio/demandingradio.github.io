@@ -21,7 +21,7 @@ export function makeTutorial(w) {
       target: 'tap:west', done: () => E.offer && E.offer.stage !== 'ca',
     },
     { say: 'Four rings: \u201cIs the line clear for an express?\u201d The section between you and Ellerby is empty, so the answer is yes. You say yes by tapping it back: four quick taps, then stop.', target: 'tap:west', done: () => E.offer && E.offer.stage === 'accepted', wrong: 'west' },
-    { say: 'Now set your dial for Ellerby to CLEAR: click CLEAR under the dial marked YOUR HANDLE. Watch the map: that section turns green, and Ellerby may send the train.', target: 'handle:west:LC', done: () => w.handles.down === 'LC' },
+    { say: 'Now set your dial for Ellerby to CLEAR: click CLEAR under the dial marked YOU TURN THIS. Watch the map: that section turns green, and Ellerby may send the train.', target: 'handle:west:LC', done: () => w.handles.down === 'LC' },
     { say: 'The express will go on past you into Saltram\u2019s section, so Saltram must say yes too. Ask him now. First one tap on Saltram\u2019s button, or press P: \u201cAre you there?\u201d', target: 'tap:east', done: () => S.inb.stage === 'ca' && !S.ringing && !S.queue.length },
     { say: 'He\u2019s answered. Now ask him: four quick taps, \u201cIs the line clear for an express?\u201d', target: 'tap:east', done: () => S.handle === 'LC', wrong: 'east' },
     { say: 'Saltram said yes: his section is green on the map. Now clear your signals so the driver can run through. Try lever 1 first.', target: 'lever:1', done: () => w._locked1 || w.frame.get(1).rev },

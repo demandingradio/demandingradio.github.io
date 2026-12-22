@@ -2,11 +2,14 @@
 // so an approaching train grows out of the distance, fills the window, and shrinks away.
 
 import { canvas, rng, mix, rgba, clamp, lerp } from './paint.js';
-import { CLASSES, LOCO_LEN, COACH_LEN, WAGON_LEN, VAN_LEN, sToX } from '../sim/data.js';
+import { LOCO_LEN, COACH_LEN, WAGON_LEN, VAN_LEN, LOOP, sToX } from '../sim/data.js';
 
 export const VIEW = { x0: 40, y0: 64, x1: 1880, y1: 448, cx: 960, horizon: 206 };
 const HALF = 940, TMAX = (84 * Math.PI) / 180, F = HALF / TMAX, CAMH = 14;
-export const Z = { down: 52, up: 60, downSig: 48, upSig: 64.5, poles: 74 };
+export const Z = { down: 52, up: 60, loop: 44, downSig: 48, upSig: 64.5, loopSig: 40.5, poles: 74 };
+// how near the window the loop road lies, along its length: it leaves the Down line and comes back
+const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+export const loopZ = (x) => lerp(Z.down, Z.loop, Math.min(ease((x - LOOP.in) / 55), ease((LOOP.out - x) / 55)));
 
 export function proj(x, z, h = 0) {
   const th = Math.atan2(x, z), r = Math.hypot(x, z);
@@ -15,7 +18,9 @@ export function proj(x, z, h = 0) {
 export const visibleX = (z) => z * Math.tan(TMAX + 0.03);
 
 // ---------------- light ----------------
-const RISE = 5.75 * 3600, SET = 19.2 * 3600;
+// sunrise and sunset change with the time of year: each shift sets its own
+let RISE = 5.75 * 3600, SET = 19.2 * 3600;
+export function setSun(sun) { [RISE, SET] = (sun || [5.75, 19.2]).map((h) => h * 3600); }
 export function sunAt(clock) {
   const t = ((clock % 86400) + 86400) % 86400;
   if (t >= RISE && t <= SET) return Math.sin((Math.PI * (t - RISE)) / (SET - RISE));
@@ -27,6 +32,7 @@ export function lightAt(clock, weather) {
   const e = sunAt(clock);
   let day = clamp((e + 0.1) / 0.22, 0, 1);
   if (weather === 'rain' || weather === 'fog') day *= 0.8;
+  if (weather === 'fog') day = Math.max(day, 0.35);
   return { e, day, night: 1 - day };
 }
 
@@ -37,7 +43,7 @@ function skyColours(e, weather) {
   else if (e > -0.08) { const t = (e + 0.08) / 0.13; zen = mix('#26325a', '#6d86b6', t); hor = mix('#c86f4f', '#f0c38c', t); }
   else if (e > -0.25) { const t = (e + 0.25) / 0.17; zen = mix('#070b18', '#26325a', t); hor = mix('#141c33', '#c86f4f', t); }
   else { zen = '#060912'; hor = '#121a2e'; }
-  if (weather === 'rain' || weather === 'fog') {
+  if (weather !== 'clear') {
     const k = weather === 'fog' ? 0.75 : 0.55;
     const grey = e > -0.05 ? '#8e959c' : '#1d222b';
     zen = mix(zen, grey, k); hor = mix(hor, mix(grey, '#c5c9cc', clamp(e * 2, 0, 1)), k);
@@ -64,12 +70,14 @@ export class Scene {
     this.wheelTurn = new Map();
     this.lastChuff = new Map();
     const R = rng(4);
+    this.flakes = [];
+    for (let i = 0; i < 260; i++) this.flakes.push({ x: R() * this.w, y: R() * this.h, d: 0.3 + R() * 0.7, p: R() * 7 });
     for (let i = 0; i < 70; i++) this.drops.push({ x: R() * this.w, y: R() * this.h, r: 1.5 + R() * 3.5, v: 0, wait: R() * 8 });
   }
 
   // everything that only changes with the light: sky, hills, fields, track, poles
-  paintBackground(light, weather) {
-    const key = Math.round(light.e * 60) + weather;
+  paintBackground(light, weather, loop) {
+    const key = Math.round(light.e * 60) + weather + (loop ? 'loop' : '') + (this.morning ? 'm' : '');
     if (key === this.bgKey) return;
     this.bgKey = key;
     const g = this.bg.getContext('2d');
@@ -89,6 +97,10 @@ export class Scene {
     }
     // far hills: moorland ridges, paler with distance
     const L = light.day;
+    // ground colours: under snow everything turns pale, and stays pale in the dark
+    const snow = weather === 'snow';
+    const ground = (night, day, k = 0.8) => (snow ? mix(mix(night, '#8f9bb0', k), mix(day, '#e6ebf1', k), L) : mix(night, day, L));
+    this.ground = ground;
     const haze = mix(hor, '#9aa3a8', 0.3);
     const ridge = (seed, base, amp, colDay, colNight, fade) => {
       const R = rng(seed);
@@ -102,7 +114,7 @@ export class Scene {
       g.beginPath(); g.moveTo(ox - 20, oy + h);
       for (const [x, yy] of pts) g.lineTo(x, yy);
       g.lineTo(ox + w + 20, oy + h); g.closePath();
-      g.fillStyle = mix(mix(colNight, colDay, L), haze, fade);
+      g.fillStyle = mix(ground(colNight, colDay, 0.7), haze, fade);
       g.fill();
     };
     ridge(11, VIEW.horizon - 4, 46, '#7d8a86', '#141a24', 0.55);
@@ -110,7 +122,7 @@ export class Scene {
     ridge(13, VIEW.horizon + 10, 18, '#5d6d43', '#0e1318', 0.15);
     // fields and walls between the hills and the line: a patchwork, hazier with distance
     const fieldTop = VIEW.horizon + 2;
-    g.fillStyle = mix('#0f1416', '#6b7a45', L); g.fillRect(ox, fieldTop, w, oy + h - fieldTop);
+    g.fillStyle = ground('#0f1416', '#6b7a45'); g.fillRect(ox, fieldTop, w, oy + h - fieldTop);
     const R = rng(21);
     const greens = ['#6f8446', '#7b8d4c', '#5f7a3e', '#86914f', '#8a8a52', '#6a7348', '#7f7a4a', '#5b6f3c'];
     const zs = [Z.up + 8];
@@ -122,7 +134,7 @@ export class Scene {
       let x = -z1 * 9;
       while (x < z1 * 9) {
         const fw = (60 + R() * 140) * (z0 / 100) ** 0.75;
-        const col = mix(mix('#0e1214', greens[Math.floor(R() * greens.length)], L), haze, far * 0.55);
+        const col = mix(ground('#0e1214', greens[Math.floor(R() * greens.length)], 0.86), haze, far * 0.55);
         g.fillStyle = col;
         g.beginPath();
         const N = 6;
@@ -155,16 +167,17 @@ export class Scene {
     this.tree(g, 520, 300, 12, L, 8);
     this.tree(g, -60, 420, 10, L, 9);
     // the near bank below the line
-    const bank = g.createLinearGradient(0, proj(0, Z.down - 8).y, 0, oy + h);
-    bank.addColorStop(0, mix('#0e1110', '#5f6b33', L)); bank.addColorStop(1, mix('#090b0a', '#45502a', L));
+    const zb = loop ? 39 : Z.down - 5, zf = loop ? 37.5 : Z.down - 7; // the loop pushes the bank and its fence back towards the box
+    const bank = g.createLinearGradient(0, proj(0, zb).y, 0, oy + h);
+    bank.addColorStop(0, ground('#0e1110', '#5f6b33')); bank.addColorStop(1, ground('#090b0a', '#45502a'));
     g.fillStyle = bank;
     g.beginPath();
-    for (let i = 0; i <= 120; i++) { const th = -TMAX - 0.05 + (i / 120) * (2 * TMAX + 0.1); const x = Math.tan(th) * (Z.down - 5); const p = proj(x, Z.down - 5); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
+    for (let i = 0; i <= 120; i++) { const th = -TMAX - 0.05 + (i / 120) * (2 * TMAX + 0.1); const x = Math.tan(th) * zb; const p = proj(x, zb); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
     g.lineTo(ox + w + 10, oy + h); g.lineTo(ox - 10, oy + h); g.closePath(); g.fill();
     // fence along the cess on your side
     g.strokeStyle = mix('#0a0b0b', '#6a5d4a', L);
     for (let x = -480; x <= 480; x += 3) {
-      const p0 = proj(x, Z.down - 7, 0), p1 = proj(x, Z.down - 7, 1.1);
+      const p0 = proj(x, zf, 0), p1 = proj(x, zf, 1.1);
       if (Math.abs(p0.th) > TMAX + 0.05) continue;
       g.lineWidth = Math.max(0.5, p0.s * 0.09);
       g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
@@ -172,10 +185,11 @@ export class Scene {
     for (const hh of [0.5, 0.95]) {
       g.lineWidth = 0.8;
       g.beginPath();
-      for (let i = 0; i <= 160; i++) { const th = -TMAX + (i / 160) * 2 * TMAX; const x = Math.tan(th) * (Z.down - 7); const p = proj(x, Z.down - 7, hh); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
+      for (let i = 0; i <= 160; i++) { const th = -TMAX + (i / 160) * 2 * TMAX; const x = Math.tan(th) * zf; const p = proj(x, zf, hh); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
       g.stroke();
     }
     this.paintTrack(g, L);
+    if (loop) this.paintLoop(g, L);
     this.paintPoles(g, L);
   }
 
@@ -223,7 +237,7 @@ export class Scene {
       a.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
       for (let i = b.length - 1; i >= 0; i--) g.lineTo(b[i].x, b[i].y);
       g.closePath();
-      g.fillStyle = mix('#111214', '#8d8476', L);
+      g.fillStyle = this.ground('#111214', '#8d8476', 0.6);
       g.fill();
       g.strokeStyle = mix('#0a0a0a', '#5d564b', L); g.lineWidth = 1; g.stroke();
       // sleepers
@@ -241,6 +255,28 @@ export class Scene {
         g.strokeStyle = mix('#1a1c1f', '#3c3a37', L); g.lineWidth = 2.4; g.stroke();
         g.strokeStyle = mix('#4a505a', '#e2ded2', L); g.lineWidth = 1.2; g.stroke();
       }
+    }
+  }
+
+  // the goods loop, laid nearer the box, joining the Down line at both ends
+  paintLoop(g, L) {
+    const xs = [];
+    for (let x = LOOP.in; x <= LOOP.out; x += 1) xs.push(x);
+    const edge = (dz, hh) => xs.map((x) => { const z = loopZ(x) + dz; return proj(x, z, hh); });
+    const line = (ps) => ps.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+    g.beginPath(); line(edge(-2.2, 0)); for (const p of edge(2.0, 0).reverse()) g.lineTo(p.x, p.y); g.closePath();
+    g.fillStyle = this.ground('#141311', '#7d7263', 0.6); g.fill();
+    g.fillStyle = mix('#090909', '#4a3a2a', L);
+    for (let x = LOOP.in; x <= LOOP.out; x += 0.72) {
+      const z = loopZ(x), p = proj(x, z - 1.3), q = proj(x, z + 1.3);
+      if (p.s * 0.72 < 2.2) continue;
+      const wdt = Math.max(1, p.s * 0.24);
+      g.beginPath(); g.moveTo(p.x - wdt / 2, p.y); g.lineTo(p.x + wdt / 2, p.y); g.lineTo(q.x + wdt / 2, q.y); g.lineTo(q.x - wdt / 2, q.y); g.fill();
+    }
+    for (const dz of [-0.72, 0.72]) {
+      g.beginPath(); line(edge(dz, 0.15));
+      g.strokeStyle = mix('#1a1c1f', '#3c3a37', L); g.lineWidth = 2.4; g.stroke();
+      g.strokeStyle = mix('#40444c', '#c9bfa9', L); g.lineWidth = 1.2; g.stroke();
     }
   }
 
@@ -276,9 +312,10 @@ export class Scene {
   // ---------------- per frame ----------------
   draw(g, w, dt, opts) {
     const clock = w.clock();
+    setSun(w.shift.sun);
     const light = lightAt(clock, w.weather);
     this.morning = (clock % 86400) < 12 * 3600;
-    this.paintBackground(light, w.weather);
+    this.paintBackground(light, w.weather, w.shift.loop);
     g.save();
     g.beginPath(); g.rect(VIEW.x0, VIEW.y0, this.w, this.h); g.clip();
     g.drawImage(this.bg, VIEW.x0, VIEW.y0);
@@ -288,8 +325,10 @@ export class Scene {
     const trains = w.trains.filter((t) => !t.gone || w.t - t.exitT < 5);
     this.drawSignals(g, w, 'up', light);
     for (const tr of trains) if (tr.line === 'up') this.drawTrain(g, tr, w, light, dt);
-    for (const tr of trains) if (tr.line === 'down') this.drawTrain(g, tr, w, light, dt);
+    for (const tr of trains) if (tr.line === 'down' && !tr.loop) this.drawTrain(g, tr, w, light, dt);
     this.drawSignals(g, w, 'down', light);
+    for (const tr of trains) if (tr.loop) this.drawTrain(g, tr, w, light, dt);
+    if (w.shift.loop) this.drawSignals(g, w, 'loop', light);
     this.drawPuffs(g, dt, light, w);
     // darkness over the whole view, then the lights on top of it
     if (light.night > 0.02) {
@@ -300,11 +339,17 @@ export class Scene {
     }
     if (w.weather === 'fog') {
       const fg = g.createLinearGradient(0, VIEW.y0, 0, VIEW.y1);
-      fg.addColorStop(0, rgba(mix('#2c3038', '#c9cdd0', light.day), 0.85)); fg.addColorStop(0.55, rgba(mix('#2c3038', '#c9cdd0', light.day), 0.55)); fg.addColorStop(1, rgba(mix('#2c3038', '#c9cdd0', light.day), 0.25));
+      const white = mix('#2c3038', '#c9cdd0', light.day);
+      fg.addColorStop(0, rgba(white, 0.97)); fg.addColorStop(0.38, rgba(white, 0.94)); fg.addColorStop(0.6, rgba(white, 0.45)); fg.addColorStop(1, rgba(white, 0.18));
       g.fillStyle = fg; g.fillRect(VIEW.x0, VIEW.y0, this.w, this.h);
+      // and thicker along the line, the further it is from the box
+      const along = g.createLinearGradient(VIEW.cx - HALF, 0, VIEW.cx + HALF, 0);
+      for (let i = 0; i <= 24; i++) along.addColorStop(i / 24, rgba(white, 1 - fogAt((i / 24 - 0.5) * 2 * TMAX)));
+      g.fillStyle = along; g.fillRect(VIEW.x0, VIEW.y0, this.w, this.h);
     }
     this.drawLights(g, w, light);
     if (w.weather === 'rain') this.drawRain(g, dt, light);
+    if (w.weather === 'snow') this.drawSnow(g, dt, light);
     g.restore();
   }
 
@@ -315,6 +360,7 @@ export class Scene {
       g.restore();
     }
     this.cloudT += dt;
+    if (w.weather === 'fog') return;
     const cov = w.weather === 'clear' ? 0.55 : 1;
     g.save();
     for (const c of this.clouds) {
@@ -330,14 +376,15 @@ export class Scene {
     // your four stop signals are in sight; the distants are round the curve, out of view
     const list = line === 'down'
       ? [['down.hm.home', 'back'], ['down.hm.start', 'front']]
+      : line === 'loop' ? [['down.hm.loop', 'front']]
       : [['up.hm.home', 'back'], ['up.hm.start', 'front']];
-    const z = line === 'down' ? Z.downSig : Z.upSig;
+    const z = line === 'down' ? Z.downSig : line === 'loop' ? Z.loopSig : Z.upSig;
     this.sigLamps = this.sigLamps || {};
     for (const [id, face] of list) {
       const sg = w.sigs[id];
-      const x = sToX(line, sg.s);
+      const x = sToX(sg.line, sg.s);
       const base = proj(x, z, 0), top = proj(x, z, 8.2);
-      const k = 1.7; // drawn a little larger than life, so the arms read from the box
+      const k = line === 'loop' ? 1.25 : 1.7; // drawn a little larger than life, so the arms read from the box
       const s = base.s * k;
       const out = Math.sign(x); // arms point away from the box
       const postH = (base.y - top.y) * 1.25;
@@ -374,27 +421,28 @@ export class Scene {
   }
 
   drawLights(g, w, light) {
-    const n = light.night;
-    if (n < 0.08) return;
+    const fog = w.weather === 'fog', n = fog ? Math.max(0.6, light.night) : light.night;
+    const thin = (x) => (fog ? fogAt((x - VIEW.cx) / F) : 1);
     g.save();
     g.globalCompositeOperation = 'lighter';
-    for (const id in this.sigLamps) {
+    if (n >= 0.08) for (const id in this.sigLamps) {
       const L = this.sigLamps[id];
       let col;
       if (L.face === 'front') col = L.arm > 0.5 ? [90, 255, 160] : [255, 60, 40];
       else { if (L.arm > 0.25) continue; col = [255, 245, 220]; } // the back light shows only with the arm on
-      glow(g, L.x, L.y, Math.max(4, L.s * (L.face === 'front' ? 1.6 : 0.8)), col, n * (L.face === 'front' ? 0.95 : 0.6));
+      glow(g, L.x, L.y, Math.max(4, L.s * (L.face === 'front' ? 1.6 : 0.8)), col, n * (L.face === 'front' ? 0.95 : 0.6) * thin(L.x));
     }
-    for (const b of this.lampsThisFrame || []) glow(g, b.x, b.y, b.r, b.col, n * b.a);
+    for (const b of this.lampsThisFrame || []) if (n >= 0.08 || b.tail) glow(g, b.x, b.y, b.r, b.col, (b.tail ? Math.max(0.55, n) : n) * b.a * thin(b.x));
     g.restore();
   }
 
   // ---------- trains ----------
   drawTrain(g, tr, w, light, dt) {
-    const z = tr.line === 'down' ? Z.down : Z.up;
+    const zm = tr.line === 'down' ? Z.down : Z.up;
+    const zAt = (x) => (tr.loop ? loopZ(x) : zm);
     const dir = tr.line === 'down' ? 1 : -1;
     const xh = sToX(tr.line, tr.s);
-    const vis = visibleX(z);
+    const vis = visibleX(zm), z = zAt(xh);
     const L = light.day;
     const C = tr.C;
     // wheel rotation
@@ -412,8 +460,9 @@ export class Scene {
       any = true;
       minX = Math.min(minX, lo); maxX = Math.max(maxX, hi);
       const last = i === parts.length - 1;
-      drawVehicle(g, p, xa, xb, z, dir, L, turn, tr, last, this.lampsThisFrame, light.night);
+      drawVehicle(g, p, xa, xb, zAt((xa + xb) / 2), dir, L, turn, tr, last, this.lampsThisFrame, light.night);
     }
+    if (tr.rem) return;
     if (any) {
       const a = proj(Math.max(minX, -vis), z, 4.2), b = proj(Math.min(maxX, vis), z, 0);
       this.trainBoxes.push({ tr, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: a.y, y1: b.y });
@@ -493,6 +542,26 @@ export class Scene {
     g.restore();
   }
 
+  drawSnow(g, dt, light) {
+    g.save();
+    g.fillStyle = `rgba(240,244,250,${0.45 + 0.35 * light.day})`;
+    for (const f of this.flakes) {
+      f.y += dt * (26 + 60 * f.d); f.p += dt * 1.3;
+      f.x += dt * (18 + 40 * f.d) + Math.sin(f.p) * 0.4;
+      if (f.y > this.h) { f.y = -4; f.x = Math.random() * this.w; }
+      if (f.x > this.w) f.x -= this.w;
+      const r = 0.7 + f.d * 1.9;
+      g.beginPath(); g.arc(VIEW.x0 + f.x, VIEW.y0 + f.y, r, 0, 7); g.fill();
+    }
+    // a little drift in the corners of the panes
+    g.fillStyle = `rgba(214,222,234,${0.5 + 0.4 * light.day})`;
+    for (const [x0, x1] of [[40, 400], [416, 768], [784, 1136], [1152, 1504], [1520, 1880]]) {
+      g.beginPath(); g.moveTo(x0, VIEW.y1); g.lineTo(x0, VIEW.y1 - 26); g.quadraticCurveTo(x0 + 34, VIEW.y1 - 6, x0 + 120, VIEW.y1 - 3);
+      g.lineTo(x1 - 90, VIEW.y1 - 3); g.quadraticCurveTo(x1 - 24, VIEW.y1 - 5, x1, VIEW.y1 - 18); g.lineTo(x1, VIEW.y1); g.fill();
+    }
+    g.restore();
+  }
+
   trainAt(x, y) {
     for (const b of this.trainBoxes) if (x >= b.x0 && x <= b.x1 && y >= b.y0 - 10 && y <= b.y1 + 6) return b.tr;
     return null;
@@ -503,7 +572,7 @@ export class Scene {
 export function consist(tr) {
   if (tr._consist) return tr._consist;
   const C = tr.C, out = [{ kind: 'loco', len: 11, cls: tr.cls }, { kind: 'tender', len: LOCO_LEN - 11.6, cls: tr.cls }];
-  const R = rng(tr.id * 17 + 3);
+  const R = rng((tr.cutId || tr.id) * 17 + 3);
   if (C.kind === 'pass') for (let i = 0; i < C.cars; i++) out.push({ kind: 'coach', len: COACH_LEN - 0.6, brake: i === 0 || i === C.cars - 1 });
   if (C.kind === 'goods') {
     for (let i = 0; i < C.wagons; i++) {
@@ -511,6 +580,9 @@ export function consist(tr) {
       out.push({ kind: r < 0.45 ? 'open' : r < 0.7 ? 'van' : r < 0.85 ? 'coal' : 'sheeted', len: WAGON_LEN - 0.6, tone: R() });
     }
     out.push({ kind: 'brakevan', len: VAN_LEN - 0.6 });
+    // a divided train: the front part has lost its van, the rest has lost its engine
+    if (tr.cut != null) out.length = 2 + tr.cut;
+    if (tr.cutFrom != null) out.splice(0, 2 + tr.cutFrom);
   }
   tr._consist = out;
   return out;
@@ -675,11 +747,14 @@ function drawVehicle(g, p, xa, xb, z, dir, L, turn, tr, last, lamps, night) {
   if (last && tr.tailLamp) {
     const q = proj(xa, z - 0.6, 1.9);
     g.fillStyle = mix('#5a0d08', '#d4281c', 0.6 + 0.4 * L);
-    g.beginPath(); g.arc(q.x, q.y, Math.max(1.6, q.s * 0.22), 0, 7); g.fill();
+    g.beginPath(); g.arc(q.x, q.y, Math.max(2.2, q.s * 0.36), 0, 7); g.fill();
     g.fillStyle = mix('#222', '#efeae0', L); g.fillRect(q.x - q.s * 0.2, q.y - q.s * 0.55, q.s * 0.4, q.s * 0.18);
-    lamps.push({ x: q.x, y: q.y, r: Math.max(4, q.s * 1.2), col: [255, 40, 24], a: 1 });
+    lamps.push({ x: q.x, y: q.y, r: Math.max(4, q.s * 1.2), col: [255, 40, 24], a: 1, tail: true });
   }
 }
+
+// how much gets through the fog from something on the line, seen at this angle
+function fogAt(th) { return Math.exp(-Math.max(0, Z.down / Math.max(0.03, Math.cos(th)) - Z.down) / 70); }
 
 // ---------- sprites ----------
 function glow(g, x, y, r, col, a) {

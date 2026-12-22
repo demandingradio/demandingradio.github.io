@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>fractal thumb</title>
+<!-- Fractal thumbnail: the world, then three lenses, each a real deeper view of the same map (fractal-0..3.jpg). -->
+<style>
+html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #12304a; }
+#world { position: absolute; left: -60px; top: 0; width: 1080px; height: 540px; background: url(fractal-0.jpg) center/100% 100%; }
+i { position: absolute; border-radius: 50%; background-size: cover; border: 7px solid #fff; box-shadow: 0 10px 26px rgba(8,30,48,.55); box-sizing: border-box; }
+svg { position: absolute; inset: 0; }
+</style></head><body>
+<div id="world"></div>
+<i style="left:36px;top:36px;width:330px;height:330px;background-image:url(fractal-1.jpg)"></i>
+<i style="left:318px;top:262px;width:246px;height:246px;background-image:url(fractal-2.jpg)"></i>
+<i style="left:542px;top:352px;width:158px;height:158px;background-image:url(fractal-3.jpg)"></i>
+</body></html>

@@ -328,7 +328,10 @@ export async function loadPerson(id, { smooth = 3 } = {}) {
     // free what the graphics card holds for them
     dispose() { if (this.mixer) this.mixer.stopAllAction(); group.removeFromParent(); geo.dispose(); skel.dispose(); for (const m of Object.values(mats)) m.dispose(); for (const t of T) if (t) t.dispose(); },
     // sex 'm' or 'f': the cast's own clips too (anims-cast.bin), a man's version of each where there is one
-    async animate(sex) { this.clips = await loadAnims(); if (sex) { const c = new Map(this.clips); for (const [k, v] of await loadAnims('anims-cast.bin')) if (k.startsWith(sex + '_')) c.set(k.slice(2), v); this.clips = c; } this.mixer = new THREE.AnimationMixer(group); return this; },
+    // size: a smaller body (a child's) carries its hips lower in every clip
+    async animate(sex, size = 1) { this.clips = await loadAnims(); if (sex) { const c = new Map(this.clips); for (const [k, v] of await loadAnims('anims-cast.bin')) if (k.startsWith(sex + '_')) c.set(k.slice(2), v); this.clips = c; }
+      if (size !== 1) { const c = new Map(); for (const [k, v] of this.clips) c.set(k, { ...v, clip: new THREE.AnimationClip(k, v.dur, v.clip.tracks.map((t) => (t.name === 'Pelvis.position' ? new THREE.VectorKeyframeTrack(t.name, t.times, t.values.map((x) => x * size)) : t))) }); this.clips = c; }
+      this.mixer = new THREE.AnimationMixer(group); return this; },
     pose(p) { applyPose(bones, rest, p); },
     // turn the eyes to look at a point (world space)
     look(target) {

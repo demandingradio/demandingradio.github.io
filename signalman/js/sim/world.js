@@ -3,8 +3,8 @@
 // w.ev tell the view and the sound what just happened.
 
 import {
-  CLASSES, trainLength, cs, ceq, classByCode, CA, TES, TOS,
-  GEO, SECTION, OVERLAP, LINES, LEVERS, LOCKING, NEIGHBOURS,
+  CLASSES, trainLength, WAGON_LEN, VAN_LEN,
+  GEO, SECTION, LINES, LEVERS, LOCKING, LEVERS_LOOP, LOCKING_LOOP, LOOP, NEIGHBOURS,
 } from './data.js';
 import { TapReader } from './bells.js';
 import { Neighbour } from './neighbour.js';
@@ -23,25 +23,29 @@ const LEVER_TIME = 0.55;
 export class Frame {
   constructor(w) {
     this.w = w;
-    this.levers = LEVERS.map((l) => ({
+    this.locking = w.shift.loop ? LOCKING_LOOP : LOCKING;
+    this.levers = (w.shift.loop ? LEVERS_LOOP : LEVERS).map((l) => ({
       ...l, rev: false, moving: false, pos: 0, dir: 0,
-      sig: l.kind === 'spare' ? null : l.line + '.hm.' + l.kind,
+      sig: l.kind === 'spare' || l.kind === 'points' ? null : l.line + '.hm.' + l.kind,
     }));
   }
   get(n) { return this.levers[n - 1]; }
   // levers holding this one where it is
   blockers(n) {
-    const L = this.get(n);
+    const L = this.get(n), K = this.locking[n] || {};
+    const off = (m) => this.get(m).rev || this.get(m).moving;
+    if (K.free) {
+      const held = K.free.filter(off);
+      return held.length ? held : L.kind === 'points' && this.w.onPoints() ? ['train'] : [];
+    }
     if (!L.rev) {
-      const needs = (LOCKING[n] && LOCKING[n].needs) || [];
-      return needs.filter((m) => !this.get(m).rev || this.get(m).moving);
+      return [
+        ...(K.needs || []).filter((m) => !this.get(m).rev || this.get(m).moving),
+        ...(K.clear || []).filter(off),
+        ...(K.still || []).filter((m) => this.get(m).moving),
+      ];
     }
-    const out = [];
-    for (const k in LOCKING) {
-      const m = +k;
-      if ((LOCKING[k].needs || []).includes(n) && (this.get(m).rev || this.get(m).moving)) out.push(m);
-    }
-    return out;
+    return Object.keys(this.locking).map(Number).filter((m) => (this.locking[m].needs || []).includes(n) && off(m));
   }
   throw(n) {
     const L = this.get(n);
@@ -94,7 +98,11 @@ export class Train {
     this.react = null;
     this.standT = 0;
     this.whistleAt = null;
-    this.tailLamp = entry.noTailLamp ? false : true;
+    this.tailLamp = !entry.lampOut;
+    this.examine = false;   // the box in advance has been told to stop it and look it over
+    this.examined = false;
+    this.examT = 0;
+    this.loop = false;      // on the loop road
     this.spawnT = entry.spawnT;
     this.ideal = (GEO.exit + this.len - s0) / this.C.vmax;
     this.label = entry.label;
@@ -124,15 +132,22 @@ export class World {
     this.lineSigs = { down: [], up: [] };
     for (const line of LINES) {
       for (const owner of ['rear', 'hm', 'adv']) {
-        for (const kind of ['dist', 'home', 'start']) {
-          const g = { id: line + '.' + owner + '.' + kind, line, owner, kind, s: GEO[owner][kind], off: false, arm: 0 };
+        for (const kind of owner === 'hm' && line === LOOP.line && shift.loop ? ['dist', 'home', 'start', 'loop'] : ['dist', 'home', 'start']) {
+          const g = { id: line + '.' + owner + '.' + kind, line, owner, kind, s: GEO[owner][kind === 'loop' ? 'start' : kind], off: false, arm: 0 };
           this.sigs[g.id] = g;
           this.lineSigs[line].push(g);
         }
       }
       this.lineSigs[line].sort((a, b) => a.s - b.s);
     }
-    this.nb = { west: new Neighbour(this, NEIGHBOURS.west), east: new Neighbour(this, NEIGHBOURS.east) };
+    const men = shift.men || {};
+    this.nb = {
+      west: new Neighbour(this, { ...NEIGHBOURS.west, ...men.west }),
+      east: new Neighbour(this, { ...NEIGHBOURS.east, ...men.east }),
+    };
+    this.notes = [...(shift.notes || [])];
+    this.slips = 0;         // codes the neighbours couldn't read
+    this.closing = false;
     this.taps = { west: new TapReader(), east: new TapReader() };
     this.trains = [];
     this.rows = [];
@@ -140,6 +155,19 @@ export class World {
     this.tolDue = { down: null, up: null };
     this.done = [];
     this.entries = (shift.trains || []).map((e, i) => this.makeEntry(e, i)).sort((a, b) => a.spawnT - b.spawnT);
+    this.makeTrouble(shift.trouble || {});
+  }
+
+  // Which trains go wrong is drawn afresh each time the shift is worked.
+  makeTrouble(k) {
+    const n = this.entries.length;
+    const pick = (ok) => {
+      const from = this.entries.filter((e, i) => i > 1 && i < n - 1 && !e.lampOut && !e.divides && !e.obst && ok(e));
+      return from.length ? from[Math.floor(this.rand() * from.length)] : null;
+    };
+    for (let i = 0; i < (k.divide || 0); i++) { const e = pick((x) => x.cls === 'thr' || x.cls === 'fit'); if (e) e.divides = true; }
+    for (let i = 0; i < (k.lamp || 0); i++) { const e = pick(() => true); if (e) e.lampOut = true; }
+    for (let i = 0; i < (k.obst || 0); i++) { const e = pick((x) => x.cls === 'exp' || x.cls === 'ord'); if (e) e.obst = true; }
   }
 
   makeEntry(e, i) {
@@ -181,12 +209,31 @@ export class World {
     }
     return r;
   }
+  // the stretches of the main line a train is standing on (a train in the loop leaves it clear)
+  spans(tr) {
+    if (!tr.loop) return [[tr.tail, tr.s]];
+    const out = [];
+    if (tr.tail < LOOP.in) out.push([tr.tail, Math.min(tr.s, LOOP.in)]);
+    if (tr.s > LOOP.out) out.push([Math.max(tr.tail, LOOP.out), tr.s]);
+    return out;
+  }
+  inLoop(tr) { return tr.loop && tr.s > LOOP.in && tr.tail < LOOP.out; }
+  loopTrain() { return this.trains.find((t) => !t.gone && this.inLoop(t)) || null; }
+  onPoints() {
+    return this.trains.some((t) => !t.gone && t.line === LOOP.line
+      && ((t.s > LOOP.in - 10 && t.tail < LOOP.in + 40) || (t.s > LOOP.out - 8 && t.tail < LOOP.out + 38)));
+  }
   occupied(line, a, b, except = null) {
-    return this.trains.some((tr) => tr !== except && !tr.gone && tr.line === line && tr.s > a && tr.tail < b);
+    return this.trains.some((tr) => tr !== except && !tr.gone && tr.line === line && this.spans(tr).some(([p, q]) => q > a && p < b));
+  }
+  // the whole train is out of the way of anything the box in rear may send
+  clearOfRear(tr) {
+    if (tr.gone || tr.tail >= SECTION.rear[1]) return true;
+    return tr.loop && tr.tail > LOOP.in + 40 && !this.frame.get(4).rev && !this.frame.get(4).moving;
   }
   lastPassed(line) {
     let best = null;
-    for (const tr of this.trains) if (tr.line === line && tr.s >= GEO.hm.box && (!best || tr.s < best.s)) best = tr;
+    for (const tr of this.trains) if (!tr.rem && tr.line === line && tr.s >= (tr.loop ? GEO.hm.start : GEO.hm.box) && (!best || tr.s < best.s)) best = tr;
     return best;
   }
   setSignal(id, off) {
@@ -223,12 +270,17 @@ export class World {
       this.breach('minor', 'Block indicator put back to Line Blocked before "train out of section".', o.train);
     }
     if (pos === 'TOL') this.tolDue[line] = null;
+    if (pos === 'LB' && this.tosHandleDue && this.tosHandleDue.line === line) this.tosHandleDue = null;
   }
   // "train out of section" to the box in rear: the train must be past the clearing point
   // and protected by your home signal at danger.
   checkTOS(line, train) {
     const home = this.frame.get(line === 'down' ? 2 : 7);
-    if (!train.gone && train.tail < SECTION.rear[1]) {
+    if (train.divided && this.trains.includes(train.divided)) {
+      this.breach('major', '"Train out of section" given with part of the train still in the section.', train);
+    } else if (!train.tailLamp && !train.examined) {
+      this.breach('major', '"Train out of section" given for a train that carried no tail lamp.', train);
+    } else if (!this.clearOfRear(train) && !(train.looped && train.tail > LOOP.in + 40)) {
       this.breach('major', '"Train out of section" given before the train had passed the clearing point.', train);
     } else if (home.rev || home.moving) {
       this.breach('major', '"Train out of section" given with your home signal still off.', train);
@@ -244,7 +296,7 @@ export class World {
         const home = this.sigs[id('home')], start = this.sigs[id('start')], dist = this.sigs[id('dist')];
         let th = null, ts = null;
         for (const tr of this.trains) {
-          if (tr.line !== line || tr.gone) continue;
+          if (tr.line !== line || tr.gone || tr.rem) continue;
           if (tr.s < home.s && (!th || tr.s > th.s)) th = tr;
           if (tr.s < start.s && (!ts || tr.s > ts.s)) ts = tr;
         }
@@ -256,6 +308,11 @@ export class World {
             const nb = this.rear(line);
             st = !!nb.offer && nb.offer.train === ts && nb.offer.stage === 'accepted' && this.handles[line] === 'LC';
           }
+        }
+        if (owner === 'adv') {
+          // told there was no tail lamp, he stops it and looks it over
+          if (th && th.examine && !th.examined) h = false;
+          if (ts && ts.examine && !ts.examined) st = false;
         }
         this.setSignal(home.id, h);
         this.setSignal(start.id, st && (ts !== th || h || ts.s > home.s));
@@ -279,7 +336,7 @@ export class World {
     if (e.manual) { tr.spawnT = this.t; tr.ideal = (GEO.exit + tr.len - s0) / tr.C.vmax; }
     this.trains.push(tr);
     this.row(tr);
-    if (!e.noOffer) this.rear(tr.line).q.push(tr);
+    this.rear(tr.line).q.push(tr);
     this.emit({ type: 'spawn', train: tr });
     return tr;
   }
@@ -288,8 +345,12 @@ export class World {
     const C = tr.C, sigs = this.lineSigs[tr.line];
     let allow = C.vmax;
     const lim = (sc, vc, d = C.dec) => Math.sqrt(vc * vc + 2 * d * Math.max(0, sc - tr.s));
+    const loopRoad = tr.loop || (tr.line === LOOP.line && tr.s < LOOP.in && this.shift.loop && this.frame.get(4).rev);
+    if (tr.loop) allow = Math.min(allow, LOOP.vmax);
+    else if (loopRoad && tr.s > GEO.hm.home - this.sight) allow = Math.min(allow, lim(LOOP.in, LOOP.vmax));
     for (const g of sigs) {
       if (g.s <= tr.s) continue;
+      if (g.kind === (loopRoad ? 'start' : 'loop') && g.owner === 'hm') continue;
       const d = g.s - tr.s;
       if (d > 3200) break;
       if (g.kind === 'dist') continue;
@@ -297,18 +358,17 @@ export class World {
       const warned = tr.caution === g.owner;
       if (!g.off && (sees || warned)) { allow = Math.min(allow, lim(g.s - 12, 0)); break; }
       if (warned && g.kind === 'home') allow = Math.min(allow, lim(g.s, 7));
-      if (warned && g.kind === 'start' && !sees) { allow = Math.min(allow, lim(g.s - 12, 0)); break; }
+      if (warned && (g.kind === 'start' || g.kind === 'loop') && !sees) { allow = Math.min(allow, lim(g.s - 12, 0)); break; }
     }
     // something on the line ahead
-    let ahead = null;
+    let ahead = Infinity;
     for (const o of this.trains) {
       if (o === tr || o.gone || o.line !== tr.line || o.s <= tr.s) continue;
-      if (!ahead || o.tail < ahead.tail) ahead = o;
+      if (o.rem && o.tail - tr.s > 110) continue; // wagons with no lamp on them: he won't see them in time
+      for (const [p, q] of this.spans(o)) if (q > tr.s && (!loopRoad || q <= LOOP.in || p >= LOOP.out)) ahead = Math.min(ahead, p);
+      if (loopRoad && this.inLoop(o)) ahead = Math.min(ahead, Math.max(o.tail, LOOP.in));
     }
-    if (ahead) {
-      const gap = ahead.tail - tr.s;
-      if (gap < this.sight) allow = Math.min(allow, lim(ahead.tail - 15, 0, C.dec * 1.6));
-    }
+    if (ahead - tr.s < this.sight) allow = Math.min(allow, lim(ahead - 15, 0, C.dec * 1.6));
 
     let a;
     if (tr.v > allow + 0.25) a = tr.v > allow + 2.5 ? -C.dec * 1.7 : -C.dec;
@@ -324,6 +384,7 @@ export class World {
       tr.standT = this.t;
       tr.whistleAt = this.t + 4 + tr.seed * 3;
       this.emit({ type: 'stand', train: tr });
+      if (tr.s > -1200 && tr.s < 400) this.wantRealtime(3);
     }
     if (tr.standing) {
       if (tr.whistleAt != null && this.t >= tr.whistleAt) {
@@ -351,35 +412,44 @@ export class World {
   }
 
   passes(tr, a, b) {
+    if (tr.line === LOOP.line && this.shift.loop) {
+      if (a < LOOP.in && b >= LOOP.in && this.frame.get(4).rev) tr.loop = tr.looped = true;
+      if (tr.loop && tr.tail > LOOP.out) tr.loop = false;
+    }
     if (a < GEO.hm.box && b >= GEO.hm.box) {
       this.row(tr).passed = this.t;
       this.emit({ type: 'pass', train: tr });
     }
     for (const g of this.lineSigs[tr.line]) {
       if (!(a < g.s && b >= g.s)) continue;
+      if (g.owner === 'hm' && g.kind === (tr.loop ? 'start' : 'loop')) continue;
       if (g.kind === 'dist') {
         tr.caution = g.off ? (tr.caution === g.owner ? null : tr.caution) : g.owner;
         continue;
       }
       if (!g.off) {
         this.emit({ type: 'spad', train: tr, id: g.id });
-        if (g.owner === 'hm') {
+        // thrown to danger for an obstruction, too late for him to stop: that is not your fault
+        if (g.owner === 'hm' && this.adv(tr.line).inb.stage !== 'obst') {
           const n = this.frame.levers.find((L) => L.sig === g.id).n;
           this.breach('major', 'Signal ' + n + ' passed at danger: it was put back in front of the train.', tr);
         }
       }
-      if (g.kind === 'start' && tr.caution === g.owner) tr.caution = null;
-      if (g.owner === 'rear' && g.kind === 'start') this.rear(tr.line).onTrainEntered(tr);
-      if (g.owner === 'hm' && g.kind === 'start') this.adv(tr.line).onOurTrainEntered(tr);
+      const start = g.kind === 'start' || g.kind === 'loop';
+      if (start && tr.caution === g.owner) tr.caution = null;
+      if (g.owner === 'rear' && start) this.rear(tr.line).onTrainEntered(tr);
+      if (g.owner === 'hm' && start) this.adv(tr.line).onOurTrainEntered(tr, g.off);
     }
   }
 
   collisions() {
     for (const line of LINES) {
       const ts = this.trains.filter((x) => x.line === line && !x.gone).sort((p, q) => p.s - q.s);
-      for (let i = 0; i + 1 < ts.length; i++) {
-        const back = ts[i], front = ts[i + 1];
-        if (back.s >= front.tail) {
+      const meet = (p, q) => this.spans(p).some(([a, b]) => this.spans(q).some(([c, d]) => b >= c && a < d))
+        || (this.inLoop(p) && this.inLoop(q) && p.s >= q.tail);
+      for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) {
+        const back = ts[i], front = ts[j];
+        if (meet(back, front)) {
           const speed = Math.abs(back.v - front.v);
           this.emit({ type: 'collision', a: back, b: front, speed });
           this.breach('major', 'Collision on the ' + line + ' line.', back);
@@ -389,6 +459,61 @@ export class World {
         }
       }
     }
+  }
+
+  // ---------- things going wrong ----------
+  troubles(dt) {
+    for (const tr of [...this.trains]) {
+      const e = tr.entry;
+      // a coupling breaks out on the moor, and the back of the train is left standing
+      if (e.divides && !tr.rem && !tr.divided && tr.s > -1050) {
+        const keep = Math.round(tr.C.wagons * (0.5 + 0.25 * tr.seed)), len = trainLength(tr.C) - (tr.C.wagons - keep) * WAGON_LEN - VAN_LEN;
+        const rem = new Train(this, { cls: tr.cls, line: tr.line, label: tr.label, spawnT: this.t }, tr.s - len);
+        rem.rem = true; rem.held = true; rem.v = 0; rem.acc = 0; rem.standing = true;
+        rem.len = tr.len - len; rem.cutFrom = keep; rem.cutId = tr.id; rem.known = false;
+        tr.len = len; tr.cut = keep; tr._consist = null; tr.tailLamp = false; tr.divided = rem;
+        tr.s += 0.6;
+        this.trains.push(rem);
+      }
+      // sheep, a fallen tree: the box ahead rings 6 with a train on its way to you
+      if (e.obst && !tr.gone && tr.s > -1750) {
+        const A = this.adv(tr.line);
+        if (tr.s < -1150 && A.inb.stage === 'accepted' && A.quiet) { e.obst = false; A.obstruct(); }
+        else if (tr.s > -1000) {
+          e.obst = false;
+          const nx = this.entries.find((x) => !x.spawned && (x.cls === 'exp' || x.cls === 'ord'));
+          if (nx) nx.obst = true;
+        }
+      }
+      // the examination: in front of the next box's signal, or in your own loop
+      const inMyLoop = tr.loop && tr.standing;
+      if (!tr.rem && !tr.examined && ((tr.examine && (tr.standing && tr.s > GEO.adv.dist || tr.s > GEO.adv.start)) || (inMyLoop && !tr.tailLamp))) {
+        tr.examT += dt;
+        if (tr.examT > 40) this.examineDone(tr, inMyLoop);
+      }
+      if (tr.rem && tr.known && this.t > tr.clearAt) {
+        this.trains.splice(this.trains.indexOf(tr), 1);
+        this.rear(tr.line).say('has the wagons back: an engine went out for them. The section is clear now.');
+      }
+    }
+  }
+  examineDone(tr, mine) {
+    tr.examined = true;
+    const had = tr.tailLamp;
+    tr.tailLamp = true;
+    const tell = (text, guard) => (mine ? this.emit({ type: 'guard', text: guard }) : this.adv(tr.line).say(text));
+    if (tr.divided) {
+      const n = tr.C.wagons - tr.cut;
+      tr.divided.known = true;
+      tr.divided.clearAt = this.t + 150;
+      tell(`has counted it: ${n} wagons and the van are missing. They are still in your section, behind it. Let nothing in.`,
+        `The guard isn\u2019t on it. ${n} wagons and the van are missing, still standing in the section behind. Let nothing in.`);
+      this.emit({ type: 'divided', train: tr });
+    } else if (had) {
+      tell('stopped it and looked: all there, and the tail lamp burning.', 'All there, and the lamp burning.');
+      this.breach('minor', 'A train stopped for want of a tail lamp it was carrying.', tr);
+    } else tell('has stopped it and counted: every vehicle is there. The lamp had only blown out. You can ring 2-1 behind it.',
+      'The guard has walked up: every vehicle is there. The lamp had only blown out.');
   }
 
   tick(dt) {
@@ -407,7 +532,11 @@ export class World {
     this.frame.tick(dt);
     this.aiSignals();
     if (!this.opts.frozen) for (const tr of this.trains) if (!tr.gone && !tr.held) this.drive(tr, dt);
+    this.troubles(dt);
     this.collisions();
+    // time runs at its own pace while the back of a train goes by: that is when you look for the lamp
+    if (!this.opts.tutorial) for (const tr of this.trains) if (!tr.gone && !tr.rem && tr.v > 1 && tr.tail > -70 && tr.tail < 60) this.wantRealtime(0.3);
+    while (this.notes.length && this.t >= this.notes[0].at && this.nb[this.notes[0].side].quiet) { const n = this.notes.shift(); this.say(n.side, n.text); }
     for (const side of ['west', 'east']) this.nb[side].tick();
     for (const side of ['west', 'east']) {
       const code = this.taps[side].poll(this.t);
@@ -454,25 +583,34 @@ export class World {
     this.trains = this.trains.filter((tr) => !tr.gone || this.t - tr.exitT < 5);
     this.spawnTick();
     if (!this.opts.tutorial && this.entries.length && this.entries.every((e) => e.spawned) && this.done.length === this.entries.length) {
-      if (!this.endAt) this.endAt = this.t + 20;
-      if (this.t > this.endAt) this.over = { reason: 'end', t: this.t };
+      const quiet = ['west', 'east'].every((s) => this.nb[s].quiet && !this.nb[s].awaits.length && !this.nb[s].offer);
+      if (this.shift.closing && quiet) this.closing = true;
+      const ready = !this.shift.closing || (this.nb.west.closed && this.nb.east.closed);
+      if (ready && !this.endAt) this.endAt = this.t + (this.shift.closing ? 9 : 20);
+      if (this.endAt && this.t > this.endAt) this.over = { reason: 'end', t: this.t };
     }
   }
 
-  // delay so far: finished trains, plus whatever the running ones have lost
-  delayMinutes() {
+  // delay so far: finished trains, plus whatever the running ones have lost.
+  // which: 'pass' or 'goods' for just those; a light engine counts with the goods.
+  delayMinutes(which = null) {
+    const want = (cls) => !which || (CLASSES[cls].kind === 'pass') === (which === 'pass');
     let s = 0;
     for (const r of this.rows) {
+      if (!want(r.cls)) continue;
       if (r.delay != null) s += r.delay;
       else if (r.train && !r.train.gone) {
         const tr = r.train;
-        const expected = (tr.s - tr.entry.s0) / tr.C.vmax;
+        const expected = (tr.s - (GEO.exit + tr.len - tr.ideal * tr.C.vmax)) / tr.C.vmax;
         s += Math.max(0, this.t - tr.spawnT - expected);
       }
     }
-    for (const e of this.entries) if (!e.spawned && this.t > e.spawnT) s += this.t - e.spawnT;
+    for (const e of this.entries) if (want(e.cls) && !e.spawned && this.t > e.spawnT) s += this.t - e.spawnT;
     return s / 60;
   }
+
+  // what the timetable office minds: a passenger's minute counts four times a goods train's
+  lostTime() { return this.delayMinutes('pass') + this.delayMinutes('goods') * 0.25; }
 
   clock() { return (this.shift.start || 0) + this.t; }
 }

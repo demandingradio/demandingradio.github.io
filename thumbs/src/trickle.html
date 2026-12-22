@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>trickle thumb</title>
+<!--
+  Trickle thumbnail: a real frame of the game. The beaver towing a log across its pond at dusk.
+  Default view shows trickle-shot.jpg. To re-shoot: serve the site root on port 8811, copy a night 6 save
+  (trickle-dev/save_1.json) to trickle/_t/save_1.json, screenshot this page with #live at 960x540 in headless Chrome,
+  then delete trickle/_t again.
+-->
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #0b1219; } img, iframe { display: block; width: 960px; height: 540px; border: 0; } img { filter: brightness(1.16) saturate(1.08); }</style>
+</head><body><img id="shot" src="trickle-shot.jpg" alt="">
+<script>
+if (location.hash === '#live') {
+  document.getElementById('shot').remove(); const f = document.createElement('iframe'); f.src = '/trickle/'; document.body.append(f);
+  const go = async () => {
+    const X = f.contentWindow.TRICKLE; if (!X) return setTimeout(go, 50);
+    X.app.hold = true; const st = f.contentDocument.createElement('style'); st.textContent = '.hud, #card, #vig, #dark { display: none !important; }'; f.contentDocument.head.append(st);
+    X.build(X.World.load(await (await fetch('/trickle/_t/save_1.json')).json())); X.app.screen = 'play'; X.app.bot = { think: () => ({ x: 0, y: 0 }) };
+    const w = X.w, b = w.me; w.t = 8; if (w.wolf) w.wolf.x = 20; b.x = 114; b.y = 52; b.place(); b.mouth = { kind: 'log' }; X.app.yaw = 2.2; X.app.pitch = 0.1; X.app.dist = 2.5;
+    for (let i = 0; i < 14; i++) { b.a = 0.95; X.app.cut = true; X.frame(0.02); }
+    const hold = () => { X.frame(0); requestAnimationFrame(hold); }; hold();
+  }; f.onload = go;
+}
+</script></body></html>
