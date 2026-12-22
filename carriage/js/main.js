@@ -7,7 +7,7 @@ import { buildTrain, carAt, CX, PITCH } from './train.js';
 import { loadSky } from './sky.js';
 import { buildHandheld, buildCart, buildCase, CARTS, CART_IN, CART_OUT, Emu } from './gameboy.js';
 import { Sound } from './audio.js';
-import { PS1, PSKEY, buildTV, buildConsole, buildPad, buildCable } from './ps1.js';
+import { PS1, PSKEY, DISCS, buildTV, buildConsole, buildPad, buildCable, buildDiscCase } from './ps1.js';
 import { Post } from './post.js';
 import { Library } from './library.js';
 import { makeJune } from './june.js';
@@ -52,7 +52,7 @@ let cast = null;         // the crew and the pianist (cast.js)
 let wife = null;         // your wife, June, who keeps her own day on the train (june.js)
 let inTunnel = 0;
 // the games car's console: ps runs the emulator; PSM.on while you sit at its TV
-let ps = null, tvObj = null, conObj = null; const PSM = { on: false, k: 0 };
+let ps = null, tvObj = null, conObj = null, discObjs = []; const PSM = { on: false, k: 0 };
 const ledMats = {}; const ledOnMat = () => ledMats.on || (ledMats.on = new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 2 })); const ledOffMat = () => ledMats.off || (ledMats.off = new THREE.MeshStandardMaterial({ color: 0x102010, roughness: 0.4 }));
 const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3();
 
@@ -148,11 +148,13 @@ function registerActs() {
     acts.push({ obj: m, reach: 1.9, label: () => P.mode === 'sit' ? null : (s.name === 'daybed' ? 'sit on the daybed' : 'sit in the armchair'), use: () => sitDown(s) });
   }
   if (tvObj) {
-    const tvAct = { label: () => P.mode === 'sit' ? null : 'play HEAVENBREAK on the console', use: () => sitTV() };
+    const tvAct = { label: () => P.mode === 'sit' ? null : `play ${ps.discInfo.title} on the console`, use: () => sitTV() };
     // the TV, and an invisible box round its armchair (the chair itself is part of the car's merged meshes)
     const seat = train.tv.seat, chairBox = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.1, 0.74), new THREE.MeshBasicMaterial({ visible: false }));
     chairBox.position.set(seat.near.x, 0.55, seat.near.z); scene.add(chairBox);
     acts.push({ ...tvAct, obj: tvObj, reach: 2.6 }, { ...tvAct, obj: chairBox, reach: 1.9 });
+    // the two disc cases beside the TV: E on the one that isn't in puts it in (the console starts again on it)
+    discObjs.forEach((o, i) => acts.push({ obj: o, reach: 1.9, label: () => P.mode === 'sit' || ps.disc === i ? null : `put ${DISCS[i].title} in the console`, use: () => insertDisc(i) }));
   }
   if (lib) acts.push(...lib.acts);
   if (use) acts.push(...use.acts);
@@ -217,8 +219,12 @@ function sitTV() {
   sitDown(train.tv.seat); PSM.on = true; ps.boot(); updateHelp();
   if (!ps.ready) toast('the console is warming up', 'a moment while it starts');
 }
+function insertDisc(i) {
+  ps.insert(i); snd && snd.sfx('cartin'); updateHelp();
+  toast(`${DISCS[i].title} goes in`, 'the console starts again');
+}
 function leaveTV() {
-  ps.releaseAll(); PSM.on = false; standUp();
+  ps.releaseAll(); ps.cardStore(); PSM.on = false; standUp();
   P.x = train.tv.seat.eye.x - 0.5; collide();            // up and out behind the armchair, into the aisle
   updateHelp();
 }
@@ -320,7 +326,7 @@ const talking = () => !!((wife && wife.busy()) || (cast && cast.busy()));
 function updateHelp() {
   let h;
   if (lib && lib.reading) h = lib.help();
-  else if (PSM.on) h = '<b>arrows</b> move &nbsp; <b>U</b> <b>I</b> <b>O</b> punch light, medium, heavy &nbsp; <b>J</b> <b>K</b> <b>L</b> kick &nbsp; <b>Enter</b> START<br><b>J</b> choose &nbsp; <b>K</b> back &nbsp; <b>E</b> get up';
+  else if (PSM.on) h = ps.discInfo.help;
   else if (G.swap && G.swap.phase === 'choose') h = '<b>← →</b> choose a cartridge &nbsp; <b>Enter</b> put it in &nbsp; <b>Tab</b> keep the one you had';
   else if (G.swap) h = '';
   else if (talking()) h = '<b>1</b>–<b>5</b> or <b>W</b> <b>S</b> and <b>E</b> choose &nbsp; <b>E</b> go on &nbsp; <b>Esc</b> leave it';
@@ -401,7 +407,10 @@ async function boot() {
     conObj = buildConsole(); conObj.position.set(T.x + 0.02, T.top, zu(11.66)); conObj.rotation.y = T.face; scene.add(conObj);
     const pad = buildPad(); pad.position.set(1.02, T.top, zu(11.99)); pad.rotation.y = T.face + 0.5; scene.add(pad);
     scene.add(buildCable([new THREE.Vector3(1.04, T.top + 0.022, zu(11.72)), new THREE.Vector3(1.0, T.top + 0.008, zu(11.76)), new THREE.Vector3(0.985, T.top + 0.003, zu(11.86)), new THREE.Vector3(1.0, T.top + 0.004, zu(11.94)), new THREE.Vector3(1.03, T.top + 0.012, zu(11.965))]));
-    tvObj.userData.parts = [conObj, pad];
+    // the discs, lying on the shelf the other side of the TV
+    discObjs = DISCS.map((d, i) => { const o = buildDiscCase(d); o.position.set(T.x + 0.01, T.top, zu(10.86 - i * 0.165)); o.rotation.y = T.face + (i ? -0.06 : 0.04); scene.add(o); return o; });
+    ps.onCardSaved = () => toast('saved to the memory card');
+    tvObj.userData.parts = [conObj, pad, ...discObjs];
   }
   status('shelving the books'); await nextFrame();
   try {
