@@ -249,10 +249,10 @@ export class Audio {
   }
   ambience(w, light, dtReal) {
     if (!this.ctx) return;
-    const now = this.ctx.currentTime, rain = w.weather === 'rain';
+    const now = this.ctx.currentTime, rain = w.weather === 'rain', snow = w.weather === 'snow', still = w.weather === 'fog';
     this.gustT += dtReal;
     const gust = 0.5 + 0.5 * Math.sin(this.gustT * 0.31) * Math.sin(this.gustT * 0.13 + 1);
-    this.wind.g.gain.setTargetAtTime((rain ? 0.22 : 0.1) * (0.4 + gust), now, 0.6);
+    this.wind.g.gain.setTargetAtTime((rain ? 0.22 : snow ? 0.17 : still ? 0.03 : 0.1) * (0.4 + gust), now, 0.6);
     this.wind.fl.frequency.setTargetAtTime(300 + gust * 300, now, 0.6);
     this.rain.g.gain.setTargetAtTime(rain ? 0.1 : 0, now, 1);
     if (rain && Math.random() < dtReal * 6) this.noiseBurst({ f: 3000 + Math.random() * 3000, q: 5, dur: 0.02, gain: 0.05, pan: Math.random() * 2 - 1, room: 0 });
@@ -260,7 +260,7 @@ export class Audio {
     this.birdT -= dtReal;
     if (this.birdT < 0) {
       this.birdT = 2 + Math.random() * 9;
-      if (light.day > 0.4 && !rain) this.bird();
+      if (light.day > 0.4 && !rain && !snow && !still) this.bird();
     }
     // the clock on the wall
     this.tickT += dtReal;

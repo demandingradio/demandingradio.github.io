@@ -4,8 +4,10 @@ import { World } from './sim/world.js';
 import { advice } from './sim/advice.js';
 import { Autopilot } from './sim/autopilot.js';
 import { SHIFTS, shiftById, freeShift } from './sim/shifts.js';
-import { CLASSES, cs, ceq, classByCode, CA, TES, TOS, NEIGHBOURS, LOCKING, sToX, codeMeaning } from './sim/data.js';
+import { parDelay, marks } from './sim/par.js';
+import { CLASSES, cs, ceq, classByCode, TES, TOS, NEIGHBOURS, sToX } from './sim/data.js';
 import { talkLine } from './talk.js';
+import { STORY } from './story.js';
 import { Scene, VIEW, lightAt } from './view/scene.js';
 import { BoxView, LAYOUT, dialGeom, stripCells } from './view/box.js';
 import { W, H, FONT, plate, roundRect, wrap, shadow, noShadow, spaced, mix, rgba, wood, grain, canvas } from './view/paint.js';
@@ -20,12 +22,16 @@ const box = new BoxView();
 
 // ---------------- saving ----------------
 const KEY = 'signalman.v1';
-const save = Object.assign({ best: {}, settings: { master: 0.85, sfx: 1, amb: 0.7, hints: true, easyBells: false, speed: 4 }, seen: {} }, JSON.parse(localStorage.getItem(KEY) || '{}'));
-save.settings = Object.assign({ master: 0.85, sfx: 1, amb: 0.7, hints: true, easyBells: false, speed: 4 }, save.settings);
-const persist = () => localStorage.setItem(KEY, JSON.stringify(save));
+const DEFAULTS = { master: 0.85, sfx: 1, amb: 0.7, hints: true, easyBells: false, speed: 8 };
+function stored() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+const save = Object.assign({ best: {}, trains: 0 }, stored());
+save.settings = Object.assign({}, DEFAULTS, save.settings);
+if (!LAYOUT.speeds.includes(save.settings.speed)) save.settings.speed = 8;
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private window: play on without saving */ } };
 function applyVolume() { Object.assign(audio.vol, { master: save.settings.master, sfx: save.settings.sfx, amb: save.settings.amb }); audio.applyVolume(); }
 
-const unlocked = (id) => id === 'first' || id === 'free' || (id === 'early' && save.best.first) || (id === 'late' && save.best.early);
+// each shift opens when the one before it has been worked
+const unlocked = (id) => { const i = SHIFTS.findIndex((s) => s.id === id); return i <= 0 || !!save.best[SHIFTS[i - 1].id]; };
 
 // ---------------- app state ----------------
 const app = {
@@ -36,7 +42,7 @@ const app = {
   register: [], captions: [], toast: null,
   mouse: { x: -1, y: -1, down: false },
   buttons: [], hover: null, popup: null,
-  t: 0, report: null, freeOpts: { start: 6, hours: 2, traffic: 'busy', weather: 'clear' },
+  t: 0, report: null, freeOpts: { start: 6, hours: 1, traffic: 'busy', weather: 'clear', trouble: true },
   attract: null, attractPilot: null, started: false, fade: 0,
 };
 
@@ -50,8 +56,9 @@ function startAttract() {
 }
 
 function beginShift(shift) {
-  const w = new World(shift, { seed: (Math.random() * 1e6) | 0, tutorial: !!shift.tutorial });
-  app.w = w; app.shift = shift;
+  app.seed = (Math.random() * 1e6) | 0;
+  const w = new World(shift, { seed: app.seed, tutorial: !!shift.tutorial });
+  app.w = w; app.shift = shift; app.overAt = null; app.fade = 0;
   app.tut = shift.tutorial ? makeTutorial(w) : null;
   app.register = []; app.captions = []; app.talk = { west: [], east: [] }; app.lastCode = { west: {}, east: {} }; app.toast = null; app.popup = null; app.overlay = null;
   app.paused = false;
@@ -127,13 +134,26 @@ function playFrame(dt) {
   drawToast(dt);
   if (app.tut) drawCoach(w);
   if (app.popup) drawPopup(w);
+  if (w.nb.west.closed && w.nb.east.closed) drawClosing(dt);
   if (app.paused && !app.overlay) banner('PAUSED', 'Press Space or the \u25b6 buttons to carry on');
   if (app.overlay) drawOverlay(w);
+  if (w.over && w.over.reason === 'end' && app.popup) app.popup = null;
   if (w.over && !app.overlay) {
     if (!app.overAt) app.overAt = app.t;
     if (w.over.reason === 'collision') drawCollision(w);
     if (app.t - app.overAt > (w.over.reason === 'collision' ? 5 : 1.2)) { app.overAt = null; finishShift(w); }
   }
+}
+
+// the last turn: both boxes have answered, and the lamp goes down
+function drawClosing(dt) {
+  app.fade = Math.min(1, app.fade + dt / 9);
+  const k = app.fade * app.fade * (3 - 2 * app.fade);
+  g.save();
+  const lg = g.createRadialGradient(960, 250, 60 + 500 * (1 - k), 960, 400, 1500 - 700 * k);
+  lg.addColorStop(0, `rgba(4,4,8,${0.35 * k})`); lg.addColorStop(1, `rgba(4,4,8,${0.97 * k})`);
+  g.fillStyle = lg; g.fillRect(0, 0, W, H);
+  g.restore();
 }
 
 function playUI(w) {
@@ -156,7 +176,10 @@ function timetableRows(w) {
     const tr = w.rows.find((r) => r.train && r.train.entry === e);
     const done = tr && tr.passed != null;
     const now = tr && !done;
-    return { at: e.at, time: fmtClock(w.shift.start + e.at, true), line: e.line, code: cs(CLASSES[e.cls].code), short: CLASSES[e.cls].short, done, now };
+    // word comes up the line when a train is running late
+    const mins = Math.round(e.late / 60);
+    const late = !done && mins >= 1 && w.t > e.at - 720 ? mins : 0;
+    return { late, at: e.at, time: fmtClock(w.shift.start + e.at, true), line: e.line, code: cs(CLASSES[e.cls].code), short: CLASSES[e.cls].short, done, now };
   }).sort((a, b) => a.at - b.at);
   const firstOpen = rows.findIndex((r) => !r.done);
   const from = Math.max(0, (firstOpen < 0 ? rows.length : firstOpen) - 3);
@@ -167,7 +190,7 @@ export function fmtClock(sec, short = false) {
   const c = Math.floor(((sec % 86400) + 86400) % 86400);
   const h = Math.floor(c / 3600), m = Math.floor(c / 60) % 60;
   const h12 = h % 12 || 12;
-  return short ? `${h}.${String(m).padStart(2, '0')}` : `${h12}.${String(m).padStart(2, '0')}`;
+  return short ? `${h12}.${String(m).padStart(2, '0')}` : `${h12}.${String(m).padStart(2, '0')}`;
 }
 
 function reg(w, text, bad = false) {
@@ -185,13 +208,15 @@ function handleEvents(w) {
         audio.locked(e.n); box.anim.shake[e.n] = 1;
         for (const m of e.blockers) box.anim.flash[m] = 1.4;
         const L = w.frame.get(e.n);
-        toast(L.rev ? `Lever ${e.n} is held: put ${e.blockers.join(' and ')} back first.` : `Lever ${e.n} is locked: pull ${e.blockers.join(' and ')} first.`);
+        toast(lockText(w, e.n));
         if (e.n === 1) w._locked1 = true;
         break;
       }
       case 'handle': audio.handle(e.line === 'down' ? 'west' : 'east'); break;
       case 'needle': audio.needle(e.side); break;
       case 'arm': if (e.owner === 'hm') { const sg = w.sigs[e.id]; audio.arm(sToX(sg.line, sg.s)); } break;
+      case 'guard': toast(e.text, 9); reg(w, 'Guard reports from the loop'); audio.whistle(0, false); break;
+      case 'obstruct': toast(`${w.nb[e.side].name} rings 6: OBSTRUCTION DANGER. Signals to danger, now.`, 7, true); reg(w, `${w.nb[e.side].name}: 6, obstruction danger`, true); break;
       case 'whistle': audio.whistle(sToX(e.train.line, e.train.s), e.long); break;
       case 'collision': audio.crash(); break;
       case 'say': pushTalk(e.side, { who: w.nb[e.side].name.toUpperCase(), text: e.text.replace(w.nb[e.side].name + ' ', '').replace(/^: /, ''), note: true }); break;
@@ -203,7 +228,7 @@ function handleEvents(w) {
       case 'accepted': reg(w, `Accepted ${cs(e.train.C.code)} ${e.train.C.short.toLowerCase()} from ${w.nb[e.side].name}`); break;
       case 'acceptedOn': reg(w, `${w.nb[e.side].name} accepts`); break;
       case 'pass': reg(w, `${e.train.C.short} passed the box`); break;
-      case 'stand': if (e.train.s > -1200 && e.train.s < 400) reg(w, `${e.train.C.short} stood at your signal`, true); break;
+      case 'stand': if (e.train.s > -1200 && e.train.s < 400 && !e.train.loop) reg(w, `${e.train.C.short} stood at your signal`, true); break;
       case 'code':
         pushTalk(e.side, talkLine(w, app.lastCode[e.side], e.side, e.dir, e.code));
         if (e.dir === 'in') {
@@ -215,6 +240,8 @@ function handleEvents(w) {
       case 'heard':
         if (e.res === 'tes') reg(w, `2 to ${w.nb[e.side].name}`);
         if (e.res === 'tos') reg(w, `2-1 to ${w.nb[e.side].name}`);
+        if (e.res === 'nolamp') reg(w, `9 to ${w.nb[e.side].name}: no tail lamp`);
+        if (e.res === 'close') reg(w, `7-5-5 to ${w.nb[e.side].name}`);
         if (e.res === 'offer') reg(w, `Offered ${cs(e.code)} to ${w.nb[e.side].name}`);
         if (app.tut) tutorialHeard(app.tut, w, e.side, e.code, e.res);
         break;
@@ -223,6 +250,18 @@ function handleEvents(w) {
   w.ev.length = 0;
 }
 
+// why a lever won't move, in words
+function lockText(w, n) {
+  const L = w.frame.get(n), b = w.frame.blockers(n);
+  if (!b.length) return '';
+  if (b[0] === 'train') return `Lever ${n} is held: a train is standing on the points.`;
+  const and = (l) => (l.length > 2 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join(' and '));
+  const K = w.frame.locking[n] || {}, needs = L.rev ? [] : b.filter((m) => (K.needs || []).includes(m)), back = b.filter((m) => !needs.includes(m));
+  const parts = [];
+  if (back.length) parts.push(`put ${and(back)} back`);
+  if (needs.length) parts.push(`pull ${and(needs)}`);
+  return `Lever ${n} is ${L.rev ? 'held' : 'locked'}: ${parts.join(', then ')} first.`;
+}
 function toast(text, secs = 3.2, bad = false) { app.toast = { text, t: app.t, secs, bad }; }
 function drawToast() {
   const t = app.toast;
@@ -366,7 +405,7 @@ function targetRect(w, t) {
 }
 
 // ---------------- easy bells: pick a code, the box taps it for you ----------------
-const POPUP_CODES = [[1], [4], [3, 1], [1, 3, 1], [3, 2], [2, 3], [2], [2, 1], [3, 5]];
+const POPUP_CODES = [[1], [4], [3, 1], [1, 3, 1], [3, 2], [2, 3], [2], [2, 1], [3, 5], [6], [9], [7, 5, 5]];
 function drawPopup(w) {
   const p = app.popup, side = p.side, d = dialGeom(side).tapper;
   const pw = 330, ph = 40 + POPUP_CODES.length * 34;
@@ -385,7 +424,7 @@ function drawPopup(w) {
 function shortMeaning(c) {
   const k = classByCode(c);
   if (k) return 'Is line clear: ' + CLASSES[k].short.toLowerCase();
-  return { '1': 'Call attention', '2': 'Train entering section', '2-1': 'Train out of section', '3-5': 'Cancelling' }[cs(c)] || '';
+  return { '1': 'Call attention', '2': 'Train entering section', '2-1': 'Train out of section', '3-5': 'Cancelling', '6': 'Obstruction danger', '9': 'No tail lamp', '7-5-5': 'Closing the box' }[cs(c)] || '';
 }
 const autoTaps = [];
 function autoTap(w, side, code) {
@@ -434,11 +473,14 @@ function drawOverlay(w) {
       ['', 'You accept a train by repeating its code. Stay silent to refuse it.'],
       ['2', 'Train entering section. Answer with 2.'],
       ['2-1', 'Train out of section. Only once the tail lamp is past your clearing point.'],
-      ['3-5', 'Cancelling: "the train I offered isn\u2019t coming after all".'],
+      ['3-5', 'Cancelling: the train I offered isn\u2019t coming after all.'],
+      ['6', 'Obstruction danger. Signals to danger first, then answer with 6. Send nothing until 2-1.'],
+      ['9', 'Train passed without a tail lamp. Ring it to the box ahead, and give no 2-1 behind it.'],
+      ['7-5-5', 'Closing of signal box.'],
       ['', 'Tap quickly within a group; pause a moment between groups.'],
     ];
     rows.forEach(([c, m], i) => {
-      const y = 250 + i * 58;
+      const y = 236 + i * 47;
       g.fillStyle = '#231a12'; g.textAlign = 'right'; g.font = 'bold 26px ' + FONT.plate; g.fillText(c, 640, y);
       g.textAlign = 'left'; g.font = (c ? '' : 'italic ') + '20px ' + FONT.plate;
       wrap(g, m, 720).forEach((l, k) => g.fillText(l, 680, y + k * 24 - (wrap(g, m, 720).length - 1) * 12));
@@ -449,23 +491,24 @@ function drawOverlay(w) {
 
 // ---------------- the end of a shift ----------------
 function finishShift(w) {
-  const delay = w.delayMinutes();
+  const pass = w.delayMinutes('pass'), goods = w.delayMinutes('goods'), delay = pass + goods;
+  const par = app.shift.tutorial ? 0 : parDelay(app.shift, app.seed);
   const major = w.breaches.filter((b) => b.sev === 'major'), minor = w.breaches.filter((b) => b.sev === 'minor');
   const crashed = w.over.reason === 'collision';
-  let score = crashed ? 0 : Math.round(Math.max(0, Math.min(100, 100 - delay * 2.5 - minor.length * 6 - major.length * 28)));
-  const stars = crashed ? 0 : score >= 90 && !major.length ? 3 : score >= 72 && !major.length ? 2 : score >= 45 ? 1 : 0;
+  const { score, stars } = marks(w, par);
   const grade = crashed ? 'Suspended from duty' : ['Unsatisfactory', 'Fair', 'Good', 'Commended'][stars];
   const trains = w.done.length;
   const stood = w.rows.filter((r) => r.delay > 30).length;
-  const r = { shift: app.shift, delay, major, minor, score, stars, grade, crashed, trains, stood, tutorial: !!app.tut, w };
+  const extra = Math.max(0, w.lostTime() - par - 0.5); // minutes lost that a careful man would have saved
+  save.trains = (save.trains || 0) + trains;
+  const r = { shift: app.shift, pass, goods, extra, delay, major, minor, score, stars, grade, crashed, trains, stood, tutorial: !!app.tut, w };
   r.letter = inspectorLetter(r);
   const id = app.shift.id;
   if (!crashed && !app.shift.free) {
     const prev = save.best[id];
     if (!prev || score > prev.score) save.best[id] = { score, stars, grade };
-    if (app.tut) save.best.first = save.best.first || { score, stars, grade };
-    persist();
   }
+  persist();
   app.report = r;
   app.screen = 'report';
   app.w = null;
@@ -480,17 +523,20 @@ function inspectorLetter(r) {
     out.push('Tomorrow it\u2019s the early turn on your own. I\u2019ll be at Fell End if you need me. Ring 1 and ask for Albert.');
     return { from: 'Albert Ince, Relief Signalman', lines: out };
   }
+  const story = STORY[r.shift.id];
+  if (story && story.letter && !r.crashed) return story.letter;
   if (r.crashed) {
-    out.push('I attended Harrow Moor following the collision this evening. The block register and the evidence of the drivers show that a train was admitted to an occupied section.');
+    out.push('I attended Harrow Moor following the collision. The block register and the evidence of the drivers show that a train was admitted to an occupied section.');
     out.push('You are suspended from duty pending the inquiry. When you return, it will be to the first lesson of the block system: one train in a section, and nothing on trust.');
     return { from: 'H. Pryor, District Inspector', lines: out };
   }
-  out.push(`I have examined the train register for your ${r.shift.title.toLowerCase()} at Harrow Moor: ${r.trains} trains worked.`);
+  out.push(`I have examined the Harrow Moor register for ${story ? story.date : 'your turn'}: ${r.trains} trains worked.`);
   if (r.delay < 0.5) out.push('Every train ran through your section without a check. That is what we expect, and not as often as we\u2019d like.');
-  else if (r.delay < 4) out.push(`Trains lost ${r.delay.toFixed(1)} minutes between them in your section. Accept promptly, and offer on as soon as you have accepted.`);
-  else out.push(`Trains lost ${r.delay.toFixed(1)} minutes in your section, and ${r.stood} were brought to a stand. Drivers have remarked on it.`);
-  if (r.major.length) out.push('More serious: ' + r.major.map((b) => b.text.replace(/\.$/, '')).slice(0, 2).join('; ') + '. Such things end careers, and sometimes lives.');
-  if (r.minor.length) out.push(`I note ${r.minor.length} irregularit${r.minor.length === 1 ? 'y' : 'ies'} in signalling. ` + r.minor.slice(0, 2).map((b) => b.text.replace(/\.$/, '')).join('; ') + '.');
+  else if (r.extra < 0.1) out.push('What time was lost could not have been helped by anyone.');
+  else if (r.extra < 3) out.push('A little time was lost that need not have been. Accept promptly, and offer on as soon as you have accepted.');
+  else out.push('Passenger trains lost more time than they should have.' + (r.shift.loop ? ' Think about which train ought to go first: that is what the loop is for.' : ' Drivers have remarked on it.'));
+  if (r.major.length) out.push('More serious: ' + r.major[0].text.replace(/\.$/, '') + '. Such things end careers, and sometimes lives.');
+  if (r.minor.length) out.push(`I note ${r.minor.length} irregularit${r.minor.length === 1 ? 'y' : 'ies'} in signalling. ` + (r.minor.length > 1 ? 'Among them: ' : '') + r.minor[0].text);
   if (!r.major.length && !r.minor.length) out.push('Your bell signals and block working were correct throughout.');
   out.push(r.stars === 3 ? 'A commendation will go on your record.' : r.stars === 2 ? 'Good work.' : r.stars === 1 ? 'I expect better next turn.' : 'You will work under supervision until I am satisfied.');
   return { from: 'H. Pryor, District Inspector', lines: out };
@@ -543,43 +589,43 @@ function titleScreen() {
 }
 
 function shiftsScreen() {
-  title('Shifts at Harrow Moor', 960, 140, '#f4ecd6');
+  g.fillStyle = 'rgba(8,6,4,0.6)'; g.fillRect(0, 0, W, H);
+  title('Harrow Moor, 1905 to 1947', 960, 78, '#f4ecd6');
   SHIFTS.forEach((s, i) => {
-    const x = 210 + i * 510, y = 220, open = unlocked(s.id), best = save.best[s.id];
-    card(x, y, 480, 520, open);
+    const x = 210 + (i % 3) * 510, y = 130 + Math.floor(i / 3) * 268, open = unlocked(s.id), best = save.best[s.id];
+    card(x, y, 480, 250, open);
     g.fillStyle = open ? '#231a12' : '#7a6a5a'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = 'bold 34px ' + FONT.plate; g.fillText(s.title, x + 240, y + 70);
-    g.font = 'italic 20px ' + FONT.plate; wrap(g, s.sub, 400).forEach((l, k) => g.fillText(l, x + 240, y + 115 + k * 26));
-    g.font = '20px ' + FONT.plate;
-    g.fillText(`${fmtClock(s.start, true)} start \u00b7 ${s.trains.length} trains`, x + 240, y + 200);
-    g.fillText(s.weather === 'clear' ? 'Fair weather' : s.weather === 'rain' ? 'Rain, and dark by seven' : s.weather, x + 240, y + 232);
+    g.font = 'bold 28px ' + FONT.plate; g.fillText(s.title, x + 240, y + 42);
+    g.font = '16px ' + FONT.plate; g.fillText(`${STORY[s.id].date}   \u00b7   ${s.trains.length} trains`, x + 240, y + 72);
+    g.font = 'italic 17px ' + FONT.plate; wrap(g, s.sub, 410).forEach((l, k) => g.fillText(l, x + 240, y + 102 + k * 21));
     if (best) {
-      g.font = '40px ' + FONT.plate; g.fillStyle = '#9a7420';
-      g.fillText('\u2605'.repeat(best.stars) + '\u2606'.repeat(3 - best.stars), x + 240, y + 320);
-      g.font = '20px ' + FONT.plate; g.fillStyle = '#4a3a2a'; g.fillText(`${best.grade} \u00b7 ${best.score} marks`, x + 240, y + 365);
+      g.font = '26px ' + FONT.plate; g.fillStyle = '#9a7420';
+      g.fillText('\u2605'.repeat(best.stars) + '\u2606'.repeat(3 - best.stars), x + 110, y + 196);
+      g.font = '15px ' + FONT.plate; g.fillStyle = '#4a3a2a'; g.fillText(`${best.grade}, ${best.score}`, x + 110, y + 222);
     } else if (!open) {
-      g.font = 'italic 20px ' + FONT.plate; g.fillText(i === 1 ? 'After your first morning' : 'After the early turn', x + 240, y + 330);
+      g.font = 'italic 17px ' + FONT.plate; g.fillText('After \u201c' + SHIFTS[i - 1].title + '\u201d', x + 240, y + 205);
     }
-    if (open) button({ x: x + 90, y: y + 430, w: 300, h: 60 }, best ? 'Work it again' : 'Work this shift', () => { app.pending = s; app.screen = 'brief'; }, { size: 22 });
+    if (open) button({ x: x + (best ? 220 : 120), y: y + 180, w: 240, h: 48 }, best ? 'Work it again' : 'Work this shift', () => { app.pending = s; app.screen = 'brief'; }, { size: 19 });
   });
-  button({ x: 810, y: 900, w: 300, h: 56 }, '\u25c2 Back', () => { app.screen = 'title'; }, { size: 21 });
+  button({ x: 810, y: 956, w: 300, h: 56 }, '\u25c2 Back', () => { app.screen = 'title'; }, { size: 21 });
 }
 
 function freeScreen() {
   title('A free turn', 960, 150, '#f4ecd6');
   g.fillStyle = '#d9c9a0'; g.font = 'italic 22px ' + FONT.plate; g.textAlign = 'center';
-  g.fillText('A timetable made up to order. Nothing is marked, nothing is saved.', 960, 200);
+  g.fillText('A timetable made up to order. It doesn\u2019t go on your record.', 960, 200);
   const o = app.freeOpts;
   const row = (y, label, opts, key) => {
     g.fillStyle = '#f4ecd6'; g.font = '24px ' + FONT.plate; g.textAlign = 'right'; g.fillText(label, 650, y + 30);
     opts.forEach(([v, l], i) => button({ x: 690 + i * 200, y, w: 186, h: 58 }, l, () => { o[key] = v; }, { size: 20, on: o[key] === v }));
   };
   row(270, 'Starting at', [[6, 'Dawn'], [11, 'Midday'], [17.5, 'Dusk'], [22, 'Night']], 'start');
-  row(360, 'Weather', [['clear', 'Fair'], ['rain', 'Rain'], ['fog', 'Fog']], 'weather');
+  row(360, 'Weather', [['clear', 'Fair'], ['rain', 'Rain'], ['fog', 'Fog'], ['snow', 'Snow']], 'weather');
   row(450, 'Traffic', [['light', 'Light'], ['busy', 'Busy'], ['heavy', 'Heavy']], 'traffic');
   row(540, 'Length', [[1, '1 hour'], [2, '2 hours'], [3, '3 hours']], 'hours');
-  button({ x: 760, y: 680, w: 400, h: 64 }, 'Take over the box', () => {
-    app.pending = freeShift({ start: o.start * 3600, hours: o.hours, traffic: o.traffic, weather: o.weather, seed: (Math.random() * 1e9) | 0 });
+  row(630, 'Trouble', [[true, 'Expect some'], [false, 'None']], 'trouble');
+  button({ x: 760, y: 750, w: 400, h: 64 }, 'Take over the box', () => {
+    app.pending = freeShift({ start: o.start * 3600, hours: o.hours, traffic: o.traffic, weather: o.weather, trouble: o.trouble, seed: (Math.random() * 1e9) | 0 });
     app.screen = 'brief';
   }, { size: 24 });
   button({ x: 810, y: 900, w: 300, h: 56 }, '\u25c2 Back', () => { app.screen = 'title'; }, { size: 21 });
@@ -592,7 +638,7 @@ function briefScreen() {
   spaced(g, 'NORTH VALE RAILWAY \u00b7 HARROW MOOR', 960, 190, 3);
   title(s.title, 960, 250);
   g.font = 'italic 22px ' + FONT.plate; g.fillStyle = '#4a3a2a';
-  g.fillText(s.sub, 960, 296);
+  g.fillText(STORY[s.id] ? STORY[s.id].date : s.sub, 960, 296);
   const lines = briefing(s);
   g.font = '22px ' + FONT.plate; g.fillStyle = '#231a12'; g.textAlign = 'left';
   let y = 360;
@@ -606,14 +652,21 @@ function briefing(s) {
     'This morning Albert Ince will show you how it\u2019s worked. Listen to him, and do what he says, in the order he says it.',
     'Time stops while he\u2019s talking. Take as long as you like.',
   ];
+  const story = STORY[s.id];
+  if (story) {
+    const out = [...story.brief, s.closing ? '' : `${s.trains.length} trains are booked.`].filter(Boolean);
+    if (save.settings.hints && s.id === 'early') out.push('The slate at the bottom left will tell you what\u2019s due next. When you know the job, turn that off in Settings.');
+    return out;
+  }
   const n = s.trains.length;
   const exp = s.trains.filter((t) => t.cls === 'exp').length, goods = s.trains.filter((t) => t.cls === 'thr' || t.cls === 'fit').length;
   const out = [`${n} trains booked through your section: ${exp} express${exp === 1 ? '' : 'es'}, ${goods} goods, and the rest stopping trains and light engines.`];
   if (s.weather === 'rain') out.push('Rain is forecast off the moor, and it will be dark before you\u2019re relieved. Watch the tail lamps: in the wet they\u2019re all you\u2019ll see.');
   else if (s.weather === 'fog') out.push('Fog. Drivers will be slow to see your signals, and you\u2019ll be slow to see their tail lamps. Take nothing for granted.');
+  else if (s.weather === 'snow') out.push('Snow. Everything outside will be white or black.');
   else out.push('Fair weather is forecast.');
-  out.push('Slow goods ahead of expresses are the danger to good time. Accept promptly, offer on at once, and give "out of section" the moment you have seen the tail lamp past.');
-  if (save.settings.hints) out.push('Hints are on: the slate will tell you what\u2019s due next. You can turn them off in Settings.');
+  out.push('Put a slow goods in the loop when something faster is close behind it: pull 4, then 2.');
+  if (s.trouble) out.push('Watch every tail for its lamp. None: ring 9 to the box ahead. And if a box rings you 6, signals to danger first, then answer.');
   return out;
 }
 
@@ -621,21 +674,39 @@ function reportScreen() {
   const r = app.report;
   paper(460, 70, 1000, 940);
   g.fillStyle = '#5a3a20'; g.font = 'bold 16px ' + FONT.sans; g.textAlign = 'center'; g.textBaseline = 'middle';
-  spaced(g, r.tutorial ? 'A NOTE LEFT ON THE DESK' : 'NORTH VALE RAILWAY \u00b7 REPORT ON SIGNALMAN', 960, 128, 3);
+  const last = r.shift.closing && !r.crashed;
+  spaced(g, last ? 'HARROW MOOR SIGNAL BOX \u00b7 CLOSED 31 DECEMBER 1947' : r.tutorial ? 'A NOTE LEFT ON THE DESK' : 'NORTH VALE RAILWAY \u00b7 REPORT ON SIGNALMAN', 960, 128, 3);
   title(r.shift.title, 960, 186);
-  if (!r.tutorial) {
+  if (last) {
+    g.font = 'italic 21px ' + FONT.plate; g.fillStyle = '#4a3a2a';
+    g.fillText(`Forty-two years. ${save.trains} trains worked by you, and every one of them somebody\u2019s.`, 960, 238);
+  } else if (!r.tutorial) {
     g.font = '44px ' + FONT.plate; g.fillStyle = r.crashed ? '#8a1a10' : '#9a7420';
     g.fillText(r.crashed ? '\u2717' : '\u2605'.repeat(r.stars) + '\u2606'.repeat(3 - r.stars), 960, 250);
     g.font = 'bold 24px ' + FONT.plate; g.fillStyle = '#231a12';
     g.fillText(r.grade + (r.crashed ? '' : ` \u00b7 ${r.score} marks`), 960, 300);
     g.font = '20px ' + FONT.plate; g.fillStyle = '#4a3a2a';
-    g.fillText(`Trains worked ${r.trains}   \u00b7   Minutes lost ${r.delay.toFixed(1)}   \u00b7   Irregularities ${r.minor.length}   \u00b7   Serious ${r.major.length}`, 960, 340);
+    g.fillText(`Trains ${r.trains}   \u00b7   Minutes lost: passengers ${r.pass.toFixed(1)}, goods ${r.goods.toFixed(1)}   \u00b7   Irregularities ${r.minor.length}   \u00b7   Serious ${r.major.length}`, 960, 340);
   }
-  g.textAlign = 'left'; g.font = '22px ' + FONT.hand; g.fillStyle = '#20223a';
-  let y = r.tutorial ? 260 : 400;
-  for (const p of r.letter.lines) { for (const l of wrap(g, p, 820)) { g.fillText(l, 550, y); y += 33; } y += 14; }
+  // a long letter is written smaller, to leave room for the note under it
+  g.font = '22px ' + FONT.hand;
+  const long = r.letter.lines.reduce((n, p) => n + wrap(g, p, 820).length, 0) > 7, lh = long ? 27 : 33;
+  g.textAlign = 'left'; g.font = (long ? 19 : 22) + 'px ' + FONT.hand; g.fillStyle = '#20223a';
+  let y = last ? 320 : r.tutorial ? 260 : 396;
+  for (const p of r.letter.lines) { for (const l of wrap(g, p, 820)) { g.fillText(l, 550, y); y += lh; } y += long ? 9 : 14; }
   g.textAlign = 'right'; g.font = 'italic 22px ' + FONT.hand;
-  g.fillText('\u2014 ' + r.letter.from, 1370, y + 10);
+  g.fillText('\u2014 ' + r.letter.from, 1370, y + 4);
+  // and something less official, pushed under the door
+  const note = !r.crashed && STORY[r.shift.id] && STORY[r.shift.id].after;
+  if (note) {
+    g.font = '21px ' + FONT.hand;
+    const ls = note.lines.flatMap((p) => wrap(g, p, 760)), nh = ls.length * 30 + 66, ny = Math.min(y + 40, 880 - nh);
+    g.save(); g.translate(960, ny + nh / 2); g.rotate(-0.008); g.translate(-960, -(ny + nh / 2));
+    shadow(g, 10, 4, 0.35); g.fillStyle = '#fbf6e4'; g.fillRect(540, ny, 840, nh); noShadow(g);
+    g.fillStyle = '#20223a'; g.textAlign = 'left'; ls.forEach((l, i) => g.fillText(l, 575, ny + 30 + i * 30));
+    g.textAlign = 'right'; g.font = 'italic 19px ' + FONT.hand; g.fillText('\u2014 ' + note.from, 1345, ny + nh - 22);
+    g.restore();
+  }
   const next = !r.shift.free && SHIFTS[SHIFTS.indexOf(shiftById(r.shift.id)) + 1];
   if (next && unlocked(next.id)) button({ x: 1010, y: 900, w: 380, h: 62 }, 'Next: ' + next.title + ' \u25b8', () => { app.pending = next; app.screen = 'brief'; }, { size: 22 });
   button({ x: 560, y: 900, w: 380, h: 62 }, r.shift.free ? 'Another free turn' : 'Back to the shifts', () => { app.screen = r.shift.free ? 'free' : 'shifts'; }, { size: 22 });
@@ -666,7 +737,7 @@ function drawSettings(back) {
   toggle(510, 'Hints on the slate', 'hints', 'What the rules say comes next. Off: chalk notes of the bells.');
   toggle(600, 'Easy bells', 'easyBells', 'Clicking a tapper offers you a list of codes.');
   g.fillStyle = '#231a12'; g.font = '22px ' + FONT.plate; g.fillText('Fast time runs at', 640, 690);
-  [2, 4, 8].forEach((v, i) => button({ x: 960 + i * 110, y: 666, w: 100, h: 48 }, v + '\u00d7', () => { S.speed = v; app.speed = v; persist(); }, { size: 20, on: S.speed === v }));
+  [3, 8, 16].forEach((v, i) => button({ x: 960 + i * 110, y: 666, w: 100, h: 48 }, v + '\u00d7', () => { S.speed = v; app.speed = v; persist(); }, { size: 20, on: S.speed === v }));
   button({ x: 640, y: 760, w: 300, h: 54 }, document.fullscreenElement ? 'Leave full screen' : 'Full screen', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }, { size: 20 });
   button({ x: 980, y: 760, w: 300, h: 54 }, 'Keys', () => { toast('Levers 1\u20138 \u00b7 Q and P ring Ellerby and Saltram \u00b7 Space pauses \u00b7 [ and ] change speed \u00b7 Esc for the menu', 6); }, { size: 20 });
   button({ x: 810, y: 850, w: 300, h: 56 }, 'Done', back, { size: 22 });
@@ -716,21 +787,22 @@ function drawTooltip() {
   if (h) {
     if (h.type === 'lever') {
       const L = w.frame.get(h.n);
-      if (L.kind === 'spare') text = `Lever ${h.n}: spare. It works nothing.`;
+      if (L.kind === 'points') text = 'Lever 4: the points at both ends of the goods loop. ' + (lockText(w, 4) || (L.rev ? 'Set for the loop. Put it back for the main line.' : 'Set for the main line. Pull it to turn a train into the loop, or let one out.'));
+      else if (L.kind === 'spare') text = `Lever ${h.n}: spare. It works nothing.`;
       else {
         const b = w.frame.blockers(h.n);
-        text = `Lever ${h.n}: ${L.name}. ` + (L.rev ? (b.length ? `Held over by ${b.join(' and ')}: put those back first.` : 'Off. Push it back to put the signal to danger.') : (b.length ? `Locked: pull ${b.join(' and ')} first.` : 'Pull it to clear the signal.'));
+        text = `Lever ${h.n}: ${L.name}. ` + (b.length ? lockText(w, h.n) : L.rev ? 'Off. Push it back to put the signal to danger.' : L.kind === 'loop' ? 'Pull it to let the train in the loop go.' : 'Pull it to clear the signal.');
       }
     } else if (h.type === 'tap') text = `Ring ${NEIGHBOURS[h.side].name}\u2019s bell (key ${h.side === 'west' ? 'Q' : 'P'}).` + (save.settings.easyBells ? ' Easy bells: choose a code from the list.' : ' Tap quickly within a group, pause between groups.');
     else if (h.type === 'handle') {
       const nb = NEIGHBOURS[h.side];
-      text = { LC: `LINE CLEAR: you have accepted a train from ${nb.name}, and his starting signal is free.`, LB: 'LINE BLOCKED: nothing accepted, nothing in the section. The normal position.', TOL: `TRAIN ON LINE: ${nb.name}\u2019s train is in the section, on its way to you.` }[h.pos] + ' Click to turn your handle here.';
-    } else if (h.type === 'repeater') text = `${NEIGHBOURS[h.side].name}\u2019s handle, for trains you send him. He turns it, not you. LINE CLEAR means he has accepted your train.`;
+      text = { LC: `CLEAR: you have accepted a train from ${nb.name}, and it may be sent.`, LB: 'BLOCKED: nothing accepted, nothing in the section. The normal position.', TOL: `ON LINE: ${nb.name}\u2019s train is in the section, on its way to you.` }[h.pos] + ' Click to turn your handle here.';
+    } else if (h.type === 'repeater') text = `${NEIGHBOURS[h.side].name}\u2019s handle, for the trains you send there. It\u2019s turned at the other end, not by you. CLEAR means your train has been accepted.`;
     else if (h.type === 'bell') text = `${NEIGHBOURS[h.side].name}\u2019s bell. Each box has its own note.`;
     else if (h.type === 'book') text = 'Working timetable and train register. Click to read the register in full.';
     else if (h.type === 'card') text = 'Bell codes. Click for the whole card.';
     else if (h.type === 'diagram') text = 'The map of the line: you in the middle, Ellerby and Saltram at the ends. Each stretch between two boxes is a section, coloured by its block instrument: green CLEAR means a train may enter, red TRAIN ON LINE means one is in it. The dots are your signals (green = off), and the dark bars are trains.';
-    else if (h.type === 'speed') text = ['Pause (Space)', 'Normal time', 'Twice as fast', 'Four times', 'Eight times'][h.i] + '. Time drops back to normal whenever a bell rings.';
+    else if (h.type === 'speed') text = ['Pause (Space)', 'Normal time', 'Three times as fast', 'Eight times', 'Sixteen times'][h.i] + '. Time drops back to normal whenever a bell rings or a tail goes by.';
     else if (h.type === 'window') {
       const tr = scene.trainAt(m.x, m.y);
       if (tr) text = `${tr.label}. ${tr.C.name}, bell code ${cs(tr.C.code)}. ${Math.round(tr.v * 2.237)} mph.`;
@@ -795,9 +867,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { app.overlay = app.overlay ? null : 'menu'; e.preventDefault(); return; }
   if (app.overlay) return;
   if (e.key === ' ') { if (app.tut && app.tut.steps[app.tut.i]?.next) { tutorialNext(app.tut); audio.page(); } else app.paused = !app.paused; e.preventDefault(); return; }
-  if (e.key === ']') { app.speed = { 1: 2, 2: 4, 4: 8, 8: 8 }[app.speed]; app.paused = false; return; }
-  if (e.key === '[') { app.speed = { 1: 1, 2: 1, 4: 2, 8: 4 }[app.speed]; return; }
+  if (e.key === ']') { app.speed = { 1: 3, 3: 8, 8: 16, 16: 16 }[app.speed]; app.paused = false; return; }
+  if (e.key === '[') { app.speed = { 1: 1, 3: 1, 8: 3, 16: 8 }[app.speed]; return; }
   if (e.repeat) return;
+  if (w.over) return;
   if (app.tut) { const st = app.tut.steps[app.tut.i]; if (st && st.next) return; }
   if (/^[1-8]$/.test(e.key)) { app.paused = false; w.pull(+e.key); }
   if (e.key === 'q' || e.key === 'Q') { app.paused = false; w.tap('west'); }

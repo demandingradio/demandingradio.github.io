@@ -3,7 +3,7 @@
 //  - box in advance on its advLine: it takes trains you offer, and tells you when they're clear.
 // They keep the rules exactly. The only way things go wrong is through you.
 
-import { CLASSES, CA, TES, TOS, CANCEL, cs, ceq, classByCode, SECTION, GEO, OVERLAP } from './data.js';
+import { CA, TES, TOS, CANCEL, OBST, NOLAMP, CLOSE, cs, ceq, classByCode, SECTION, GEO } from './data.js';
 import { beatTimes } from './bells.js';
 
 export class Neighbour {
@@ -95,7 +95,7 @@ export class Neighbour {
     this.offer.stage = 'ca';
     this.ring(CA, 0.4, () => this.expect(CA, 25, () => this.onCAack(), () => {
       this.offer.tries++;
-      if (this.offer.tries === 2) this.say('rings again. He is waiting for you to answer.');
+      if (this.offer.tries === 2) this.say(`rings again: ${this.he}’s waiting for you to answer.`);
       this.ringCA();
     }));
   }
@@ -134,7 +134,7 @@ export class Neighbour {
     if (inb.stage === 'refused') {
       if (t - inb.since > 300) inb.stage = 'idle';
       else if (this.quiet && this.advClear()) {
-        this.say('rings back: the line is clear now, and he accepts your ' + cs(inb.desc) + '.');
+        this.say('rings back: the line is clear now, and ' + this.he + ' accepts your ' + cs(inb.desc) + '.');
         this.accept(inb.desc);
       }
     }
@@ -146,20 +146,42 @@ export class Neighbour {
     }
     if (inb.train && !inb.tosQueued) {
       const tr = inb.train;
+      // nobody told him, but he can see the back of a train as well as you can
+      if (!tr.tailLamp && !tr.examine && !tr.gone && tr.tail > GEO.adv.box) {
+        tr.examine = true;
+        w.breach('minor', 'Train passed you without a tail lamp, and ' + this.name + ' was not told.', tr);
+        this.say('saw no tail lamp on that one. ' + this.he[0].toUpperCase() + this.he.slice(1) + ' has stopped it to count the wagons.');
+      }
       if (tr.gone || tr.s - tr.len > SECTION.adv[1]) {
         inb.tosQueued = true;
-        this.ring(TOS, this.rnd() + 1.5, () => {
-          this.w.row(tr).tosIn = this.w.t;
-          this.setHandle('LB');
-          this.inb = { stage: 'idle', since: this.w.t, desc: null, train: null };
-          const send = (n) => this.expect(TOS, 30, null, () => {
-            if (n === 0) w.breach('minor', this.name + '\u2019s "train out of section" was not acknowledged.', tr);
-            this.ring(TOS, 0.5, () => send(n + 1));
-          });
-          send(0);
-        });
+        this.ringTOS(tr);
       }
     }
+    if (inb.stage === 'obst' && !inb.train && !inb.tosQueued && t > inb.until && this.quiet) {
+      inb.tosQueued = true;
+      this.say('says the line is clear again.');
+      this.ringTOS(null);
+    }
+  }
+  ringTOS(tr) {
+    this.ring(TOS, this.rnd() + 1.5, () => {
+      if (tr) this.w.row(tr).tosIn = this.w.t;
+      this.setHandle('LB');
+      this.inb = { stage: 'idle', since: this.w.t, desc: null, train: null };
+      const send = (n) => this.expect(TOS, 30, null, () => {
+        if (n === 0) this.w.breach('minor', this.name + '\u2019s "train out of section" was not acknowledged.', tr);
+        this.ring(TOS, 0.5, () => send(n + 1));
+      });
+      send(0);
+    });
+  }
+  // something is on the line ahead: whatever he had accepted, he takes back
+  obstruct() {
+    this.inb = { stage: 'obst', since: this.w.t, desc: null, train: null, until: this.w.t + 170 };
+    this.setHandle('TOL');
+    const send = () => this.ring(OBST, 0.1, () => this.expect(OBST, 25, null, send));
+    send();
+    this.w.emit({ type: 'obstruct', side: this.side });
   }
   advClear() {
     const L = this.advLine;
@@ -177,9 +199,19 @@ export class Neighbour {
     });
   }
   // your train has passed your starting signal into their section
-  onOurTrainEntered(train) {
+  onOurTrainEntered(train, off) {
     const w = this.w, inb = this.inb;
     const row = w.row(train);
+    if (inb.stage === 'obst') {
+      if (off) w.breach('major', 'Train sent into ' + this.name + '\u2019s section after "obstruction danger".', train);
+      else this.say('stopped it short of the trouble. That was close.');
+      inb.stage = 'insection';
+      inb.train = train;
+      inb.tosQueued = false;
+      row.tesOut = w.t;
+      row.enteredAdv = w.t;
+      return;
+    }
     if (inb.stage !== 'accepted' && inb.stage !== 'insection') {
       w.breach('major', 'Train sent into ' + this.name + '\u2019s section without line clear.', train);
     } else if (inb.desc && !ceq(inb.desc, train.C.code)) {
@@ -194,6 +226,19 @@ export class Neighbour {
   // ---------- what they make of a code you send them ----------
   hear(code) {
     const w = this.w;
+    if (ceq(code, CLOSE) && w.closing) {
+      if (!this.closed) this.ring(CLOSE, 1.6, () => { this.closed = true; if (this.farewell) this.say(this.farewell); });
+      return 'close';
+    }
+    if (ceq(code, NOLAMP)) {
+      const tr = this.inb.train || w.lastPassed(this.advLine);
+      if (tr && !tr.gone && !tr.examine && !tr.examined && tr.tail > GEO.hm.home) {
+        tr.examine = true;
+        this.ring(NOLAMP, null, () => this.say('is putting ' + this.his + ' signals to danger, to stop it and count the wagons.'));
+        return 'nolamp';
+      }
+      if (tr && tr.examine) return 'ignored';
+    }
     const a = this.awaits.find((x) => ceq(x.code, code));
     if (a) {
       this.awaits.splice(this.awaits.indexOf(a), 1);
@@ -201,23 +246,25 @@ export class Neighbour {
       return 'ack';
     }
     if (ceq(code, CA)) {
-      this.ring(CA, null, () => { this.inb.stage = this.inb.stage === 'accepted' || this.inb.stage === 'insection' ? this.inb.stage : 'ca'; this.inb.since = w.t; });
+      this.calledAt = w.t;
+      this.ring(CA, null, () => { this.inb.stage = ['accepted', 'accepting', 'insection', 'obst'].includes(this.inb.stage) ? this.inb.stage : 'ca'; this.inb.since = w.t; });
       return 'ca';
     }
     if (classByCode(code)) {
-      const inb = this.inb;
+      const inb = this.inb, t0 = w.t - (this.calledAt ?? -999); // you may stop to think after calling attention
       if (inb.stage === 'accepted' || inb.stage === 'insection' || inb.stage === 'accepting') {
         w.breach('minor', 'Offered a second train to ' + this.name + ' before the first was clear.');
-        this.say('ignores it: he has already accepted a train from you.');
+        this.say(`ignores it: ${this.he} has already accepted a train from you.`);
         return 'ignored';
       }
-      if (inb.stage !== 'ca') w.breach('minor', 'Offered a train to ' + this.name + ' without calling attention first.');
+      if (inb.stage === 'obst') { this.say('can\u2019t take it: there\u2019s something on the line.'); return 'ignored'; }
+      if (inb.stage !== 'ca' && !(t0 < 100)) w.breach('minor', 'Offered a train to ' + this.name + ' without calling attention first.');
       inb.desc = code;
       inb.since = w.t;
       if (this.advClear()) this.accept(code);
       else {
         inb.stage = 'refused';
-        this.say('does not repeat it: his line is not clear yet. He will accept when it is.');
+        this.say(`does not repeat it: ${this.his} line is not clear yet. ${this.he[0].toUpperCase() + this.he.slice(1)} will accept when it is.`);
       }
       return 'offer';
     }
@@ -253,7 +300,8 @@ export class Neighbour {
         return 'cancel';
       }
     }
-    w.breach('minor', 'Irregular bell signal (' + cs(code) + ') to ' + this.name + '.');
+    // a fumbled code costs you the time to send it again, and nothing else
+    w.slips++;
     this.say(': "Say again?"');
     return 'irregular';
   }
