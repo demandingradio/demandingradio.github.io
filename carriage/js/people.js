@@ -179,10 +179,10 @@ export const FINGERS = (curl) => {
 // its frames at a fixed rate, the pelvis's position and every body bone's local rotation, measured down
 // this skeleton. Clips are plain three.js AnimationClips, mixed with an AnimationMixer; the face isn't in
 // them, so the face stays the game's own (blinks, the jaw when she talks, a smile, where her eyes go).
-let animsP = null;
-export function loadAnims() {
-  return animsP || (animsP = (async () => {
-    const buf = await (await fetch(BASE + 'anims.bin')).arrayBuffer(), dv = new DataView(buf);
+const animsP = {};
+export function loadAnims(file = 'anims.bin') {
+  return animsP[file] || (animsP[file] = (async () => {
+    const buf = await (await fetch(BASE + file)).arrayBuffer(), dv = new DataView(buf);
     if (dv.getUint32(0, true) !== 0x4d494e41) throw new Error('not an anims file');
     const hlen = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hlen)));
     const D = new Int16Array(buf, Math.ceil((hlen + 8) / 4) * 4), out = new Map();
@@ -260,29 +260,32 @@ function lookLayer(p, dt) {
 }
 
 // ---------- a person ----------
+// (a person may have no hair cards, or a pair of glasses: the file's parts say which textures there are)
 export async function loadPerson(id, { smooth = 3 } = {}) {
-  const [{ head, a }, ...T] = await Promise.all([readPerson(BASE + id + '.person'),
+  const { head, a } = await readPerson(BASE + id + '.person'), has = (m) => head.groups.some((g) => g.mat === m);
+  const T = await Promise.all([
     ...['body_color', 'head_color'].map((n) => tex(BASE + `${id}_${n}.webp`, true)),
     ...['body_normal', 'head_normal', 'body_surface', 'head_surface'].map((n) => tex(BASE + `${id}_${n}.webp`, false)),
-    tex(BASE + `${id}_hair.webp`, true)]);
-  const [bodyC, headC, bodyN, headN, bodyS, headS, hairC] = T;
+    has('opacity') ? tex(BASE + `${id}_hair.webp`, true) : null, has('glasses') ? tex(BASE + `${id}_glasses.webp`, true) : null]);
+  const [bodyC, headC, bodyN, headN, bodyS, headS, hairC, glassC] = T;
   // the head's two 86-triangle pieces are the eyes
-  const groups = head.groups.map((g) => ({ ...g, part: g.mat === 'head' && g.count === 86 * 3 ? 'eye' : g.mat === 'opacity' ? 'hair' : g.mat }));
+  const groups = head.groups.map((g) => ({ ...g, part: g.part ? g.part : g.mat === 'head' && g.count === 86 * 3 ? 'eye' : g.mat === 'opacity' ? 'hair' : g.mat }));
   // the face stays exactly as modelled: its folds (lids, nostrils, the line of the lips) are meant to be
   // sharp. The file flags its vertices (bit 1); also anything moved by a bone below the head.
   const hi = head.bones.findIndex((b) => b.name === 'Head'), under = new Set();
   head.bones.forEach((b, i) => { for (let p = b.parent; p >= 0; p = head.bones[p].parent) if (p === hi) { under.add(i); break; } });
   const stiff = (v) => { if (a.flags && a.flags[v] & 1) return true; for (let k = 0; k < 4; k++) if (a.skinWeight[v * 4 + k] > 8 && under.has(a.skinIndex[v * 4 + k])) return true; return false; };
-  const { geo, groups: gs } = tessellate(a, groups, smooth, (g) => g.part === 'hair', stiff);
+  const { geo, groups: gs } = tessellate(a, groups, smooth, (g) => g.part === 'hair' || g.part === 'glasses', stiff);
   // materials: one per part
   const mats = {
     body: skinWrap(new THREE.MeshPhysicalMaterial({ map: bodyC, normalMap: bodyN, roughnessMap: bodyS, roughness: 1, metalness: 0, sheen: 0.35, sheenRoughness: 0.75, sheenColor: new THREE.Color(0.55, 0.45, 0.4), specularIntensity: 0.6 }), 0.52),
     head: skinWrap(new THREE.MeshPhysicalMaterial({ map: headC, normalMap: headN, roughnessMap: headS, roughness: 1, metalness: 0, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.6, 0.45, 0.4), specularIntensity: 0.7 }), 0.46),
     eye: new THREE.MeshPhysicalMaterial({ map: headC, roughness: 0.35, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 0.3 }),
     hair: new THREE.MeshPhysicalMaterial({ map: hairC, roughness: 0.42, metalness: 0, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide, sheen: 0.4, sheenRoughness: 0.35, sheenColor: new THREE.Color(0.35, 0.28, 0.24), specularIntensity: 0.6 }),
+    glasses: new THREE.MeshPhysicalMaterial({ map: glassC, roughness: 0.25, metalness: 0.1, alphaTest: 0.5, side: THREE.DoubleSide, clearcoat: 1 }),
   };
   mats.head.normalScale.set(0.8, 0.8); mats.body.normalScale.set(0.9, 0.9);
-  const order = ['body', 'head', 'eye', 'hair'], list = order.map((k) => mats[k]);
+  const order = ['body', 'head', 'eye', 'hair', 'glasses'], list = order.map((k) => mats[k]);
   for (const g of gs) geo.addGroup(g.start, g.count, order.indexOf(g.part));
   // the skeleton, in its rest (bind) pose
   const bones = {}, arr = head.bones.map((b) => { const bone = new THREE.Bone(); bone.name = b.name; bone.position.fromArray(b.p); bone.quaternion.fromArray(b.q); bones[b.name] = bone; return bone; });
@@ -322,7 +325,10 @@ export async function loadPerson(id, { smooth = 3 } = {}) {
       faceLayer(this, dt); lookLayer(this, dt);
       if (this.lookAt.k > 0.01 && this.lookAt.target) this.look(this.lookAt.target, true);
     },
-    async animate() { this.clips = await loadAnims(); this.mixer = new THREE.AnimationMixer(group); return this; },
+    // free what the graphics card holds for them
+    dispose() { if (this.mixer) this.mixer.stopAllAction(); group.removeFromParent(); geo.dispose(); skel.dispose(); for (const m of Object.values(mats)) m.dispose(); for (const t of T) if (t) t.dispose(); },
+    // sex 'm' or 'f': the cast's own clips too (anims-cast.bin), a man's version of each where there is one
+    async animate(sex) { this.clips = await loadAnims(); if (sex) { const c = new Map(this.clips); for (const [k, v] of await loadAnims('anims-cast.bin')) if (k.startsWith(sex + '_')) c.set(k.slice(2), v); this.clips = c; } this.mixer = new THREE.AnimationMixer(group); return this; },
     pose(p) { applyPose(bones, rest, p); },
     // turn the eyes to look at a point (world space)
     look(target) {

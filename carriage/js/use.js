@@ -204,7 +204,7 @@ export function buildUse(scene, train, room, A) {
   for (const car of train.cars) for (const s of car.seats) {
     allSeats.push(s);
     const [w, h, d] = s.box, m = hitBox(car.k, s.near.x, Math.max(s.near.y, h / 2), s.near.z, w, h, d, s.face);
-    act(m, () => (sitting() ? null : SEAT[s.kind] || 'sit down'), () => A.sitDown(s), 1.9);
+    act(m, () => (sitting() || (A.taken && A.taken(s)) ? null : SEAT[s.kind] || 'sit down'), () => A.sitDown(s), 1.9);
   }
 
   // ---------- lamps that switch ----------

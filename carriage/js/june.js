@@ -65,7 +65,7 @@ const TIMEOF = (h) => (h >= 5 && h < 7 ? 'early' : h < 12 && h >= 7 ? 'morning' 
 
 // ---------- the walking map: the train's floor as a grid, furniture and walls grown by her size ----------
 const CELL = 0.08, RAD = 0.19;
-function buildGrid(train, room) {
+export function buildGrid(train, room) {
   const x0 = XC - 0.12, z0 = TRAIN_Z0, W = Math.ceil((XW + 0.12 - x0) / CELL), Hn = Math.ceil((TRAIN_Z1 - z0) / CELL);
   const g = new Uint8Array(W * Hn);
   const mark = (b, r = RAD) => {
@@ -92,7 +92,7 @@ function nearestFree(G, i, j) {
   }
   return null;
 }
-function findPath(G, from, to) {
+export function findPath(G, from, to) {
   const s = nearestFree(G, ...G.cell(from.x, from.z)), t = nearestFree(G, ...G.cell(to.x, to.z));
   if (!s || !t) return null;
   const W = G.W, N = W * G.Hn, start = s[1] * W + s[0], goal = t[1] * W + t[0];
@@ -125,7 +125,7 @@ function findPath(G, from, to) {
   return pts;
 }
 // where a segment crosses a box, as a fraction along it (or -1)
-function crossT(ax, az, bx, bz, b) {
+export function crossT(ax, az, bx, bz, b) {
   let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
   for (const [p, d, lo, hi] of [[ax, dx, b[0], b[2]], [az, dz, b[1], b[3]]]) {
     if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return -1; continue; }
@@ -136,9 +136,9 @@ function crossT(ax, az, bx, bz, b) {
 }
 
 // ---------- the dialogue: conditions ----------
-const HOURS = { early: [5, 7], morning: [7, 12], noon: [12, 14], afternoon: [14, 18], evening: [18, 22], night: [22, 5] };
-const inHour = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
-const inRange = (v, r) => (typeof r === 'number' ? v === r : (r.min === undefined || v >= r.min) && (r.max === undefined || v <= r.max));
+export const HOURS = { early: [5, 7], morning: [7, 12], noon: [12, 14], afternoon: [14, 18], evening: [18, 22], night: [22, 5] };
+export const inHour = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
+export const inRange = (v, r) => (typeof r === 'number' ? v === r : (r.min === undefined || v >= r.min) && (r.max === undefined || v <= r.max));
 function holds(w, S) {
   if (!w) return true;
   if (w.place !== undefined && !list(w.place).includes(S.place)) return false;
@@ -163,7 +163,7 @@ function holds(w, S) {
 const specific = (w) => (w ? Object.keys(w).filter((k) => k !== 'chance').reduce((n, k) => n + (k === 'you' ? list(w.you).length : 1), 0) : 0);
 
 // her gestures: a line's tag picks a face, and (standing) a clip
-const TAG = {
+export const TAG = {
   laugh: { face: { smile: 1, raise: 0.4 }, stand: 'gestic_laugh_low', sit: 'sit_chair_idle_look_around', once: 3.2 },
   smile: { face: { smile: 0.8 } }, shrug: { face: { raise: 0.6 }, stand: 'gestic_shrug_01', sit: 'sit_chair_gestic_shrug_01', once: 1.6 },
   nod: { face: { smile: 0.3 }, stand: 'gestic_listen_accept_01', once: 1.9 }, shake: { face: { frown: 0.4 }, stand: 'gestic_listen_deny_01', once: 2.6 },
@@ -174,11 +174,11 @@ const TAG = {
   yawn: { face: {}, stand: 'idle_yawn_01', sit: 'sit_chair_idle_yawn', once: 5 }, wave: { face: { smile: 0.7 }, stand: 'wave_01', once: 3 },
   drink: { face: {}, stand: 'drink_drinking', once: 5 },
 };
-const parseLine = (s) => { const m = /^\[(\w+)\]\s*/.exec(s); return m ? { tag: m[1], text: s.slice(m[0].length) } : { tag: null, text: s }; };
-const html = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*([^*]+)\*/g, '<em>$1</em>');
+export const parseLine = (s) => { const m = /^\[(\w+)\]\s*/.exec(s); return m ? { tag: m[1], text: s.slice(m[0].length) } : { tag: null, text: s }; };
+export const html = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
 // ---------- what you see of the conversation ----------
-const CSS = `
+export const CSS = `
 #june { position: fixed; left: 50%; bottom: 8vh; transform: translateX(-50%); width: min(760px, 86vw); z-index: 14; pointer-events: none;
   font-family: Georgia, 'Times New Roman', serif; color: #f3e9d2; text-shadow: 0 1px 3px rgba(0,0,0,.9); opacity: 0; transition: opacity .25s; }
 #june.on { opacity: 1; }
@@ -486,7 +486,7 @@ export async function makeJune(ctx) {
   }
   // a line said in passing
   function bark(trigger, extra = {}, chance = 1) {
-    if (talk || me.pose === 'lie' && trigger !== 'wake') return false;
+    if (talk || me.pose === 'lie' && trigger !== 'wake' || ctx.quiet && ctx.quiet()) return false;
     const now = performance.now() / 1000; if (now - (lastBark[trigger] || -999) < (trigger === 'idle' ? 80 : trigger === 'near' ? 50 : 20) || now - barkT < 6) return false;
     if (Math.random() > chance) return false;
     const S = snapshot(extra); const b = best(E.bark, S, (e) => e.trigger === trigger); if (!b) return false;
@@ -625,7 +625,7 @@ export async function makeJune(ctx) {
   { const h = ctx.getHours(), e = dayAt(h, mem.day, false); const sp = chooseSpot(e); if (sp) settleAt(e, sp); }
 
   return {
-    person: p, get mem() { return mem; }, update, key, click,
+    person: p, me, where: () => (me.act ? (me.mode === 'walk' ? 'corridor' : me.act[3]) : null), get mem() { return mem; }, update, key, click,
     busy: () => !!talk, talking: () => !!talk,
     // you can't walk through her
     solids: () => (p.group.visible && me.pose !== 'lie' ? [[me.x - 0.17, me.z - 0.17, me.x + 0.17, me.z + 0.17]] : []),

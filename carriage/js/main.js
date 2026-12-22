@@ -11,6 +11,7 @@ import { PS1, PSKEY, buildTV, buildConsole, buildPad, buildCable } from './ps1.j
 import { Post } from './post.js';
 import { Library } from './library.js';
 import { makeJune } from './june.js';
+import { makeCast, castFurniture } from './cast.js';
 import { buildUse } from './use.js';
 import { Weather, WX_U, STATES } from './weather.js';
 import { clamp, damp, lerp } from './util.js';
@@ -47,6 +48,7 @@ function setLayer(o, l) { o.traverse((m) => m.layers.set(l)); }
 let room, train, world, gb, cartObjs = [], caseObj, emu, snd, roms = {};
 let use = null;          // everything else on the train you can use: doors, blinds, seats, food, games (use.js)
 let lib = null;          // the library car's books (library.js): lib.reading while one is open in your hands
+let cast = null;         // the crew and the pianist (cast.js)
 let wife = null;         // your wife, June, who keeps her own day on the train (june.js)
 let inTunnel = 0;
 // the games car's console: ps runs the emulator; PSM.on while you sit at its TV
@@ -155,6 +157,7 @@ function registerActs() {
   if (lib) acts.push(...lib.acts);
   if (use) acts.push(...use.acts);
   if (wife) acts.push(wife.act);
+  if (cast) acts.push(...cast.acts());
   acts.push({ obj: gb, reach: 1.6, label: () => G.at === 'table' ? 'pick up the Game Boy' : null, use: () => pickUp() });
   C.forEach((c, i) => acts.push({ obj: c.obj, reach: 1.7, label: () => {
     if (G.at !== 'table' || G.swap) return null;
@@ -266,6 +269,7 @@ function swapTableStep() {
 const GBKEY = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyX: 'A', KeyK: 'A', Space: 'A', KeyZ: 'B', KeyJ: 'B', Enter: 'start', Backspace: 'select', ShiftLeft: 'select', ShiftRight: 'select' };
 addEventListener('keydown', (e) => {
   if (!started) return;
+  if (cast && cast.key(e)) { e.preventDefault(); return; }
   if (wife && wife.key(e)) { e.preventDefault(); return; }             // talking to June: the numbers choose, E goes on
   if (use && use.key(e)) { if (snd) snd.a.resume(); return; }        // a menu open, the piano, shuffleboard, a sip
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code)) e.preventDefault();
@@ -305,20 +309,21 @@ addEventListener('mousemove', (e) => {
   if (G.at !== 'table') { view.x = clamp(view.x + e.movementX * 0.002, -1, 1); view.y = clamp(view.y - e.movementY * 0.002, -1, 1); }
 });
 addEventListener('wheel', (e) => { if (G.at === 'hand') zoom = clamp(zoom + e.deltaY * 0.0001, 0.1, 0.24); }, { passive: true });
-canvas.addEventListener('click', () => { if (started && !locked) lockPointer(); else if (wife) wife.click(); });
+canvas.addEventListener('click', () => { if (started && !locked) lockPointer(); else if (!(cast && cast.click()) && wife) wife.click(); });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   $('paused').classList.toggle('hidden', locked || !started);
 });
 $('paused').addEventListener('click', () => canvas.requestPointerLock());
 
+const talking = () => !!((wife && wife.busy()) || (cast && cast.busy()));
 function updateHelp() {
   let h;
   if (lib && lib.reading) h = lib.help();
   else if (PSM.on) h = '<b>arrows</b> move &nbsp; <b>U</b> <b>I</b> <b>O</b> punch light, medium, heavy &nbsp; <b>J</b> <b>K</b> <b>L</b> kick &nbsp; <b>Enter</b> START<br><b>J</b> choose &nbsp; <b>K</b> back &nbsp; <b>E</b> get up';
   else if (G.swap && G.swap.phase === 'choose') h = '<b>← →</b> choose a cartridge &nbsp; <b>Enter</b> put it in &nbsp; <b>Tab</b> keep the one you had';
   else if (G.swap) h = '';
-  else if (wife && wife.busy()) h = '<b>1</b>–<b>5</b> or <b>W</b> <b>S</b> and <b>E</b> choose &nbsp; <b>E</b> go on &nbsp; <b>Esc</b> leave it';
+  else if (talking()) h = '<b>1</b>–<b>5</b> or <b>W</b> <b>S</b> and <b>E</b> choose &nbsp; <b>E</b> go on &nbsp; <b>Esc</b> leave it';
   else if (G.at === 'table' && use && use.helpNow() !== null) h = use.helpNow();
   else if (G.at === 'hand') h = '<b>arrows</b> or <b>WASD</b> d-pad &nbsp; <b>X</b> A &nbsp; <b>Z</b> B &nbsp; <b>Enter</b> START &nbsp; <b>Backspace</b> SELECT<br><b>E</b> put it down &nbsp; <b>Tab</b> change cartridge &nbsp; <b>wheel</b> closer / further';
   else h = '<b>WASD</b> walk &nbsp; <b>mouse</b> look &nbsp; <b>E</b> use &nbsp; <b>Space</b> stand up &nbsp; <b>hold C</b> crouch &nbsp; <b>hold T</b> let the hours pass';
@@ -333,6 +338,7 @@ function collide() {
   if (room.door.k < 0.85) boxes.push(room.door.box);
   if (use) boxes.push(...use.solids());
   if (wife) boxes.push(...wife.solids());
+  if (cast) boxes.push(...cast.solids());
   for (const [a, b, c, d] of boxes) {
     const nx = clamp(P.x, a, c), nz = clamp(P.z, b, d), dx = P.x - nx, dz = P.z - nz, l = Math.hypot(dx, dz);
     if (l < r) {
@@ -358,7 +364,7 @@ function move(dt) {
   }
   const crouch = keys.has('KeyC') && G.at === 'table';         // hold C to crouch: the low shelves, under tables
   P.eye = damp(P.eye, crouch ? 1.0 : 1.62, 7, dt);
-  if (G.at !== 'table' || (lib && lib.reading) || (use && use.busy()) || (wife && wife.busy())) return;
+  if (G.at !== 'table' || (lib && lib.reading) || (use && use.busy()) || talking()) return;
   let fx = 0, fz = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) fz -= 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) fz += 1;
@@ -425,14 +431,17 @@ async function boot() {
   for (let i = 0; i < C.length; i++) { cartTarget(i).decompose(C[i].obj.position, C[i].obj.quaternion, tmpS); C[i].obj.userData.lock = true; }
   scene.traverse((o) => { if (o.isMesh && o.material && o.material.envMapIntensity !== undefined && o.material.envMapIntensity !== 1 && !o.layers.isEnabled(L_OUT)) envOwn.add(o.material); });
   room.group.traverse((o) => { if (o.material && o.material.userData && o.material.userData.isWindow) glassMat = o.material; });
-  use = buildUse(scene, train, room, { P, cam, keys, sitDown, standUp, toast, snd: () => snd, getHours: () => hours, setHours: (h) => { hours = h; }, help: () => updateHelp() });
+  castFurniture(train);
+  use = buildUse(scene, train, room, { taken: (s) => (cast ? cast.inSeat(s) : null), P, cam, keys, sitDown, standUp, toast, snd: () => snd, getHours: () => hours, setHours: (h) => { hours = h; }, help: () => updateHelp() });
   status('your wife is getting ready'); await nextFrame();
   try {
-    wife = await makeJune({ scene, train, room, use, P, cam, getHours: () => hours, getWeather: () => weather.name, getTunnel: () => inTunnel > 0.5,
+    const ctx = { scene, train, room, use, P, cam, getHours: () => hours, getWeather: () => weather.name, getTunnel: () => inTunnel > 0.5,
       busy: () => G.at !== 'table' || PSM.on || !!(lib && lib.reading) || use.busy(), sfx: (k) => snd && snd.sfx(k), onTalk: () => updateHelp(),
       you: () => { const y = new Set(); y.add(P.mode === 'sit' ? 'sitting' : 'standing'); if (keys.has('KeyC') && P.mode !== 'sit') y.add('crouching');
         if (lib && lib.carrying !== null) y.add('book'); if (G.at === 'hand') y.add('gameboy'); if (use.holding()) y.add('food'); if (use.wet()) y.add('wet');
-        if (keys.has('KeyT')) y.add('fast'); return y; } });
+        if (keys.has('KeyT')) y.add('fast'); return y; } };
+    try { cast = await makeCast({ ...ctx, june: () => wife, snd: () => snd, renderer }); } catch (err) { console.warn('no crew:', err); cast = null; }
+    wife = await makeJune({ ...ctx, quiet: () => !!(cast && cast.busy()) });
   } catch (err) { console.warn('she missed the train:', err); wife = null; }
   registerActs();
   status('warming the compartment'); await nextFrame();
@@ -452,6 +461,7 @@ async function begin() {
   started = true;
   $('start').classList.add('hidden');
   snd = new Sound();
+  if (cast) cast.board(() => registerActs());
   const M = await window.Binjgb();
   emu = new Emu(M, snd.a, snd.gbOut);
   power(true);
@@ -503,6 +513,7 @@ function frame(ms) {
   room.group.visible = train.visible(16);
   inTunnel = ws.inTunnel;
   if (wife && started) wife.update(dt);
+  if (cast && started) cast.update(dt);
   // the window glass: wet in rain, frosted in snow
   WX_U.gRain.value = weather.glass * (1 - ws.inTunnel * 0.5); WX_U.gFrost.value = weather.frost; WX_U.gSnow.value = weather.v.snow;
   WX_U.gTime.value = t; WX_U.gRun.value += dt * speed / 31; WX_U.gSpeed.value = speed;
@@ -569,7 +580,7 @@ function frame(ms) {
     glassMat.emissive.copy(out).multiplyScalar(0.22 * (1 - ws.inTunnel)).addScalar(sunOn * 0.02); }
   if (t - envAt > 2 || lightKey !== refreshEnv.key) { envAt = t; refreshEnv.key = lightKey; refreshEnv(dayK, world.fog.color.clone().lerp(skyCol.setRGB(0.5, 0.65, 0.9), 0.3 * dayK), ws.inTunnel); }
   // what you are looking at
-  if (started && locked && G.at === 'table' && !G.swap && !PSM.on && !(lib && lib.reading) && !(use && use.busy()) && !(wife && wife.busy())) {
+  if (started && locked && G.at === 'table' && !G.swap && !PSM.on && !(lib && lib.reading) && !(use && use.busy()) && !talking()) {
     focus = findAct();
     $('prompt').innerHTML = focus ? `<b>E</b> ${focus.label()}` : '';
     $('dot').classList.toggle('hot', !!focus);
@@ -594,4 +605,4 @@ function frame(ms) {
 }
 boot().catch((e) => { $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
 // a handle for testing from the console
-window.CARRIAGE = { step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; }, get ps() { return ps; }, sitTV, leaveTV, PSM, get lib() { return lib; }, get use() { return use; }, get wife() { return wife; } };
+window.CARRIAGE = { get cast() { return cast; },  step(n = 1) { for (let i = 0; i < n; i++) frame(performance.now() + 50 * (i + 1)); last = 0; }, skip: (m) => { travelAbs += m; world.state.travel = ((world.state.travel + m) % 8192 + 8192) % 8192; }, P, G, C, keys, post, renderer, scene, get emu() { return emu; }, get room() { return room; }, get train() { return train; }, get world() { return world; }, cam, setLocked(v) { locked = v; $('paused').classList.toggle('hidden', true); }, setHours(h) { hours = h; }, weather, setWeather(name, instant = true) { weather.set(name, instant); }, setSpeed(v) { speedHold = v; }, pickUp, putDown, startSwap, chooseCart, confirmCart, sitDown, standUp, get focus() { return focus; }, get ps() { return ps; }, sitTV, leaveTV, PSM, get lib() { return lib; }, get use() { return use; }, get wife() { return wife; } };
