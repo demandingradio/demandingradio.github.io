@@ -4,7 +4,8 @@
 // chosen the way June's are (june.js) by where they are, what they're doing, the hour, the weather, the
 // day of the week, how well you know them, what you've learned from the others, and how it stands with
 // June. What has passed between you is kept (localStorage). Bodies are loaded one at a time once you're
-// aboard; nobody is on the train until theirs has arrived.
+// aboard; nobody is on the train until theirs has arrived. Since then, five more: Hartwell (butler to the
+// suites), Nico (ten, an explorer), Professor Munro, Enid Thackeray (who sets the crossword) and Finch.
 import * as THREE from '../vendor/three.module.js';
 import { loadPerson, STANDING, FINGERS } from './people.js';
 import { carFront, carAt } from './train.js';
@@ -41,8 +42,16 @@ export function castFurniture(train) {
       sheet(60, 350, 250, 130, 0.02, '#f2edda', ['one grey glove, left', 'enquire at the counter'], 'FOUND'); sheet(400, 306, 260, 170, -0.02, '#dfe6e4', ['The next station', 'is as advised.'], 'NOTICE');
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.65), b); m.position.set(x, 1.45, z - 0.05); m.rotation.y = Math.PI; c.g.add(m);
+    train.clueCard = { x, y: 1.925, z: z - 0.045, g: c.g };        // where Enid pins the day's clue, over the board
     for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.04, 0.03), M.mWalnutDark); a.position.set(x, 1.45 + s * 0.345, z - 0.05); c.g.add(a); const d = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.73, 0.03), M.mWalnutDark); d.position.set(x + s * 0.47, 1.45, z - 0.05); c.g.add(d); }
   }
+  { add(car(9), 0.38, 0.08, 0.38, M.velvet, -1.48, 0.56, 3.07); }                               // the cushion the dining car keeps for Nico
+  // Nico's berth, let down: a boarded tray on two straps, a mattress, a pillow, and a ladder up to it
+  { const c = car(4), u0 = 11.5, x = -0.33, y = 1.42, u = u0 + 0.5;
+    add(c, 1.9, 0.045, 0.72, M.mWalnut, x, y - 0.1, u); add(c, 1.9, 0.12, 0.025, M.mWalnutDark, x, y - 0.05, u + 0.36); add(c, 1.84, 0.09, 0.66, M.white, x, y - 0.035, u);
+    const pil = add(c, 0.34, 0.08, 0.5, M.white, -1.0, y + 0.055, u); pil.rotation.z = -0.1;
+    for (const s of [-1, 1]) add(c, 0.03, 0.55, 0.008, M.mHide, x + s * 0.88, y + 0.2, u + 0.35).rotation.x = 0;
+    for (const s of [-1, 1]) add(c, 0.025, 1.42, 0.025, M.mBrass, 0.42 + s * 0.14, 0.71, u + 0.41); for (let i = 1; i < 5; i++) add(c, 0.28, 0.02, 0.03, M.mBrass, 0.42, i * 0.29, u + 0.41); }
 }
 
 // ---------- which lines fit ----------
@@ -105,6 +114,7 @@ function makeProp(kind) {
   const g = new THREE.Group(), m = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
   if (kind === 'lamp') { m(new THREE.CylinderGeometry(0.045, 0.055, 0.03, 16), propMat.brass, 0, -0.27, 0); m(new THREE.CylinderGeometry(0.036, 0.036, 0.11, 16), propMat.glow, 0, -0.2, 0); m(new THREE.CylinderGeometry(0.02, 0.05, 0.05, 16), propMat.brass, 0, -0.12, 0); m(new THREE.TorusGeometry(0.045, 0.004, 8, 20), propMat.brass, 0, -0.055, 0); }
   if (kind === 'cup') { m(new THREE.CylinderGeometry(0.036, 0.026, 0.075, 18), propMat.china, 0, 0, 0); m(new THREE.TorusGeometry(0.02, 0.004, 8, 14), propMat.china, 0.042, 0, 0); }
+  if (kind === 'ball') { const s = m(new THREE.IcosahedronGeometry(0.075, 3), new THREE.MeshStandardMaterial({ color: 0xd8d2c2, roughness: 1 }), 0, 0, 0); const P = s.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 + 0.05 * Math.sin(P.getX(i) * 90 + P.getY(i) * 60); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k, P.getZ(i) * k); } s.geometry.computeVertexNormals(); const b = m(new THREE.TorusGeometry(0.07, 0.009, 8, 28), propMat.cloth, 0, 0, 0); b.rotation.x = 0.5; }       // a pair of socks, rolled
   if (kind === 'book') { for (const s of [-1, 1]) { const c = m(new THREE.BoxGeometry(0.13, 0.008, 0.19), propMat.cloth, s * 0.064, 0, 0); c.rotation.z = s * 0.22; const pg = m(new THREE.BoxGeometry(0.12, 0.012, 0.18), propMat.page, s * 0.06, 0.011, 0); pg.rotation.z = s * 0.2; } }
   return g;
 }
@@ -159,7 +169,7 @@ export async function makeCast(ctx) {
   }
 
   // ---------- one of them ----------
-  const SEAT = { armchair: [0.07, -0.035, 'chair'], chair: [0.02, 0, 'table'], sofa: [0.1, -0.02, 'chair'], bench: [0, -0.02, 'table'], stool: [0, 0.34, 'chair'], piano: [0.02, 0.06, 'table'], sauna: [0.08, 0.02, 'chair'] };
+  const SEAT = { armchair: [0.07, -0.035, 'chair'], chair: [0.02, 0, 'table'], sofa: [-0.09, 0.015, 'chair'], bench: [0, -0.02, 'table'], stool: [0, 0.34, 'chair'], piano: [0.02, 0.06, 'table'], sauna: [0.08, 0.02, 'chair'] };
   const CLIP = { chair: ['sit_down_chair_01', 'sit_stand_up_chair_01'], table: ['sit_down_table_right', 'sit_stand_up_table_right'] };
   const seatsOf = (k) => train.cars.find((c) => c.k === k).seats;
   function findSeat([k, kind, x, u]) { let best = null, bd = 0.6; for (const s of seatsOf(k)) { if (s.kind !== kind) continue; const d = Math.hypot(s.near.x - x, s.near.z - U(k, u)); if (d < bd) { bd = d; best = s; } } return best; }
@@ -173,10 +183,14 @@ export async function makeCast(ctx) {
     const E = { greet: [], bark: [], topic: [], beat: [] }; for (const e of LINES) if (E[e.kind]) E[e.kind].push(e);
     const blanket = new THREE.Mesh(new THREE.CapsuleGeometry(0.31, 0.85, 6, 18), train.M.blanket); blanket.rotation.z = Math.PI / 2; blanket.scale.set(0.5, 1, 1.05); blanket.castShadow = blanket.receiveShadow = true; blanket.visible = false; scene.add(blanket);
     const props = {}; let prop = null;
+    // a story that waits for somebody who isn't on the train yet goes on without them
+    for (const e of E.beat) if (e.stage && e.when && e.when.with && list(e.when.with).every((w) => w !== 'june' && !WHO[w])) delete e.when.with;
+    const ball = W.ball ? makeProp('ball') : null; if (ball) { ball.visible = false; scene.add(ball); } let ballX = 0, ballK = 0;
     const me = { id, x: 0, z: 0, y: 0, yaw: 0, mode: 'idle', pose: 'stand', row: null, seat: null, path: null, s: 0, len: 0, doors: [], wait: 0, ghost: 0, t: 0, idleNext: 5, once: 0, after: null, leg: 0, dir: 1, pause: 0, side: 0, settled: false };
     train.movers.push({ get x() { return me.x; }, get z() { return me.z; } });
     const hit = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.7, 0.5), new THREE.MeshBasicMaterial({ visible: false })); scene.add(hit);
-    if (W.specs) addSpecs(p); if (p.mats.glasses) p.mats.glasses.visible = false;
+    const worn = W.wears ? hang(p, W.wears) : null;
+    if (W.specs) addSpecs(p); if (p.mats.glasses) p.mats.glasses.visible = false; if (W.bald) p.mats.hair.visible = false;
     if (W.lamp) { props.lamp = hold('lamp', 'L'); }
 
     function hold(kind, side) { const g = makeProp(kind); g.visible = false; g.userData.side = side; scene.add(g); return g; }
@@ -186,17 +200,19 @@ export async function makeCast(ctx) {
     function setPose() { p.group.position.set(me.x + me.side * Math.cos(me.yaw), me.y, me.z - me.side * Math.sin(me.yaw)); if (me.pose === 'lie') p.group.quaternion.copy(lieQ); else p.group.quaternion.setFromAxisAngle(UP, me.yaw); }
     const idles = () => { const s = spot();
       if (me.pose === 'seat') return me.seat.how === 'table' ? ['sit_table_idle_neutral_01', 'sit_table_idle_relaxed_01'] : ['sit_chair_idle_neutral_01', 'sit_chair_idle_relaxed_01', 'sit_chair_breathe_01'];
-      if (s.clip && me.mode !== 'walk') return [s.clip];
+      if (s.clip && me.mode !== 'walk' && !(s.walk && s.walk[me.leg][4])) return [s.clip];
       return ['idle_neutral_01', 'idle_neutral_02', 'idle_neutral_03', 'idle_neutral_04', 'idle_neutral_05']; };
     const extras = () => { const s = spot(); if (s.piano || s.still || s.doze) return []; const face = W.sex === 'm' ? 'touch_face' : 'touch_hair';
       if (me.pose === 'seat') return me.seat.how === 'table' ? [] : ['sit_chair_idle_look_around', 'sit_chair_idle_' + face];
       return s.clip ? ['idle_look_around_01', 'idle_neutral_02', 'idle_neutral_03'] : ['idle_look_around_01', W.sex === 'm' ? pick(['idle_touch_face_01', 'idle_scratch_head_01']) : 'idle_touch_hair_01']; };
     function settle(fade = 0.5) { me.mode = 'idle'; me.once = 0; p.play(pick(idles()), { fade }); me.idleNext = 9 + Math.random() * 14; }
+    // has somebody else got that seat, or are they about to?
+    function taken(s) { if (cast.some((c) => c.id !== id && (c.me.seat && c.me.seat.src === s || c.me.mode !== 'idle' && c.me.T && c.me.T.src === s))) return true; const j = june(); return !!(j && Math.hypot(j.me.x - s.near.x, j.me.z - s.near.z) < 0.45); }
     // a spot, made exact: { x, z, yaw, y, how, src }
     function resolve(sp) {
       if (sp.lie) { const [k, x, y, u] = sp.lie; return { kind: 'lie', x, y: y + 0.075, z: U(k, u) }; }
-      if (sp.seat) { const ps = playerSeat(); let s = findSeat(sp.seat); if (ps && s === ps) s = (sp.or && findSeat(sp.or)) || s; if (!s) { console.warn(id, 'no seat', sp.seat); return { kind: 'stand', x: sp.seat[2], z: U(sp.seat[0], sp.seat[3]), y: 0, yaw: 0 }; }
-        const [back, y, how] = SEAT[s.kind] || SEAT.armchair, fx = Math.sin(s.face), fz = Math.cos(s.face); return { kind: 'seat', x: s.near.x - fx * back, z: s.near.z - fz * back, y, yaw: s.face, how, src: s }; }
+      if (sp.seat) { const ps = playerSeat(); let s = findSeat(sp.seat); if (s && (ps && s === ps || taken(s))) { const o = sp.or && findSeat(sp.or); if (o && o !== ps && !taken(o)) s = o; } if (!s) { console.warn(id, 'no seat', sp.seat); return { kind: 'stand', x: sp.seat[2], z: U(sp.seat[0], sp.seat[3]), y: 0, yaw: 0 }; }
+        const [back0, y0, how] = SEAT[s.kind] || SEAT.armchair, back = back0 + (W.seat ? W.seat[0] - (s.kind === 'sofa' ? 0.07 : 0) : 0), y = y0 + (W.seat ? W.seat[1] : 0) + (W.size && sp.seat[0] === 9 ? 0.07 : 0), fx = Math.sin(s.face), fz = Math.cos(s.face); return { kind: 'seat', x: s.near.x - fx * back, z: s.near.z - fz * back, y, yaw: s.face, how, src: s }; }
       const [k, x, u, yaw] = sp.walk ? sp.walk[me.leg % sp.walk.length] : sp.at; return { kind: 'stand', x, z: U(k, u), yaw, y: sp.y || 0 };
     }
     // where they must stand to begin sitting down there (the clip carries them the rest of the way)
@@ -205,13 +221,13 @@ export async function makeCast(ctx) {
     function beThere() {                 // put them where they should be at once
       const T = resolve(spot()); me.path = null; me.doors = []; me.settled = true; me.after = null; blanket.visible = false; me.seat = null; me.via = null;
       me.x = T.x; me.z = T.z; me.y = T.y || 0; me.yaw = T.yaw || 0; me.pause = 6 + Math.random() * 20;
-      if (T.kind === 'lie') { me.pose = 'lie'; me.mode = 'lie'; letGo(p); p.mixer.stopAllAction(); p.current = null; p.group.quaternion.identity(); p.group.position.set(0, 0, 0); p.group.scale.set(1, 1, 1); p.group.updateMatrixWorld(true); p.pose(LYING); p.group.scale.set(...sc); blanket.position.set(T.x - 0.55, T.y - 0.01, T.z); setPose(); return; }
+      if (T.kind === 'lie') { me.pose = 'lie'; me.mode = 'lie'; letGo(p); p.mixer.stopAllAction(); p.current = null; p.group.quaternion.identity(); p.group.position.set(0, 0, 0); p.group.scale.set(1, 1, 1); p.group.updateMatrixWorld(true); p.pose(LYING); p.group.scale.set(...sc); blanket.scale.set(W.quilt || 0.5, W.size || 1, W.size ? 0.85 : 1.05); blanket.position.set(T.x - 0.55 * (W.size || 1) + (W.quilt ? 0.09 : 0), T.y - 0.01, T.z); setPose(); return; }
       me.pose = T.kind === 'seat' ? 'seat' : 'stand'; if (T.kind === 'seat') me.seat = T; setPose(); settle(0);
     }
     // get up (if sitting or lying) and set off for the row's spot
     function setOff() {
       me.settled = false; me.after = null; blanket.visible = false;
-      if (me.pose === 'lie') { me.pose = 'stand'; me.y = 0; const own = castPlace(0, me.z); me.x = own === 'own' && carAt(me.z) === 4 ? 0.1 : 0.98; me.z -= carAt(me.z) === 4 ? 1.2 : 0.65; me.yaw = Math.PI / 2; setPose(); p.play('idle_stretch_arms_01', { fade: 0 }); }
+      if (me.pose === 'lie') { me.pose = 'stand'; me.y = 0; const crew = carAt(me.z) === 3; me.x = crew ? 0.98 : 0.1; me.z -= crew ? 0.65 : 1.2; me.yaw = Math.PI / 2; setPose(); p.play('idle_stretch_arms_01', { fade: 0 }); }
       if (me.pose === 'seat') {
         const up = CLIP[me.seat.how][1], c = p.clipInfo(up), v = c.clip.tracks.find((t) => t.name === 'Pelvis.position').values, yaw = me.seat.yaw + (c.turn || 0) * Math.PI / 180, cs = Math.cos(yaw), sn = Math.sin(yaw), px = v[0] * sc[0], pz = v[2] * sc[2];
         me.x = me.seat.x - (px * cs + pz * sn); me.z = me.seat.z - (-px * sn + pz * cs); me.yaw = yaw; me.y0 = me.y; me.pose = 'stand'; me.seat = null; setPose();
@@ -221,7 +237,7 @@ export async function makeCast(ctx) {
     }
     // the walk there: over the map, and by way of any points the spot gives (behind the bar, say)
     function walkOn() {
-      const T = resolve(spot()), G = T.kind === 'seat' ? startOf(T) : T.kind === 'lie' ? { x: T.x > 0.5 && carAt(T.z) === 3 ? 0.98 : 0.1, z: T.z - (carAt(T.z) === 4 ? 1.2 : 0.65), yaw: Math.PI / 2 } : T;
+      const T = resolve(spot()), G = T.kind === 'seat' ? startOf(T) : T.kind === 'lie' ? { x: carAt(T.z) === 3 ? 0.98 : 0.1, z: T.z - (carAt(T.z) === 3 ? 0.65 : 1.2), yaw: Math.PI / 2 } : T;
       me.T = T; me.goal = G; let pts = [new THREE.Vector2(me.x, me.z)];
       const inStrip = me.via && spot().line && spot().via === me.via;
       if (inStrip) pts.push(new THREE.Vector2(G.x, G.z));
@@ -249,7 +265,7 @@ export async function makeCast(ctx) {
 
     // ---------- what they say ----------
     let following = 0, leaveWatch = 0, lastPlace = null, lastSeat = null, idleQuiet = 0, awayH = 0, backT = 0, sinceTalk = 99, lastG = null; const lastBark = {};
-    const placeNow = () => (me.row[4].walk || me.settled ? me.row[2] : 'corridor');
+    const placeNow = () => { const w = me.row[4].walk; return w && me.mode !== 'walk' && w[me.leg % w.length][4] || (w || me.settled ? me.row[2] : 'corridor'); };
     const actNow = () => (me.row[4].walk || me.settled ? me.row[3] : 'walking');
     const youNow = () => { const y = ctx.you(), P = ctx.P; if (following > 8) y.add('following'); if (awayH >= 6 || backT > 0) y.add('away_long'); if (woke > 0) y.add('just_woke'); const s = playerSeat(); if (s && Math.hypot((s.near || s.eye).x - me.x, (s.near || s.eye).z - me.z) < 1.9) y.add('with'); const j = june(); if (j && Math.hypot(j.me.x - P.x, j.me.z - P.z) < 3) y.add('with_june'); return y; };
     const near = (a, b) => a === b || a === 'bar' && b === 'piano' || a === 'piano' && b === 'bar';
@@ -316,7 +332,7 @@ export async function makeCast(ctx) {
       barkEl.innerHTML = `<small>${W.name.toUpperCase()}${to ? ', TO ' + (to === 'june' ? 'JUNE' : WHO[to].name.toUpperCase()) : ''}</small>${html(lines.map((l) => l.text).join(' '))}`; barkEl.classList.add('on');
       clearTimeout(bark.h); clearTimeout(cast.h); cast.h = setTimeout(() => barkEl.classList.remove('on'), 2800 + lines.reduce((t, l) => t + l.text.length, 0) * 48);
       gesture(lines[0].tag, false); p.face.talking = true; setTimeout(() => { if (talker !== api) p.face.talking = false; }, Math.min(5000, 700 + lines.reduce((t, l) => t + l.text.length, 0) * 45));
-      const o = to && to !== 'june' && cast.find((q) => q.id === to); p.lookAt.target = o ? new THREE.Vector3(o.me.x, 1.5, o.me.z) : ctx.cam.position; p.lookAt.weight = 0.9; setTimeout(() => { if (talker !== api) p.lookAt.target = null; }, 3800); return true;
+      const o = to && to !== 'june' && cast.find((q) => q.id === to); p.lookAt.target = o ? new THREE.Vector3(o.me.x, o.me.pose === 'seat' ? 1.15 : WHO[o.id].size ? 1.2 : 1.55, o.me.z) : ctx.cam.position; p.lookAt.weight = 0.9; setTimeout(() => { if (talker !== api) p.lookAt.target = null; }, 3800); return true;
     }
 
     // ---------- each frame ----------
@@ -336,7 +352,7 @@ export async function makeCast(ctx) {
       }
       if (me.waitBed && me.mode === 'idle' && (!seen || d > 5 || ctx.busy())) { me.waitBed = false; beThere(); }
       if (me.mode === 'walk' && me.path && !me.paused) {
-        let v = W.sex === 'm' ? 1.12 : 1.16; if (spot().walk && !spot().line) v *= 0.86; if (spot().line) v = 0.8; if (!seen) v *= Math.max(9, dh / dt * 180);
+        let v = W.sex === 'm' ? 1.12 : 1.16; if (spot().walk && !spot().line) v *= 0.86; if (spot().line) v = 0.8; v *= W.pace || 1; if (!seen) v *= Math.max(9, dh / dt * 180);
         if (seen) for (const D of me.doors) {
           if (!D.done && me.s > D.at - 0.9 && me.s < D.at + 0.5) { if (!D.d.open) { D.d.open = true; D.mine = true; if (d < 8 && ctx.sfx) ctx.sfx('door'); } D.done = true; }
           if (D.done && !D.shut && me.s < D.at + 0.3 && D.d.k < 0.8) v = 0;
@@ -348,7 +364,7 @@ export async function makeCast(ctx) {
         if (Math.hypot(lx - x, lz - z) > 0.05) me.yaw += wrap(Math.atan2(lx - x, lz - z) - me.yaw) * Math.min(1, dt * 6);
         // passing somebody: a half-step to the right each
         let pass = 0; for (const o of [...cast.map((q) => q.me), june() && june().me]) if (o && o !== me && Math.hypot(o.x - me.x, o.z - me.z) < 1.3) pass = -0.17; me.side += (pass - me.side) * Math.min(1, dt * 3);
-        const clip = v > 0 ? (v < 0.95 ? 'walk_slow_01' : 'walk_neutral_01') : 'idle_neutral_02'; if (me.walkClip !== clip) { p.play(clip, { fade: 0.3 }); me.walkClip = clip; }
+        const clip = v > 0 ? (v < 0.95 ? 'walk_slow_01' : 'walk_neutral_01') : 'idle_neutral_02'; if (me.walkClip !== clip) { p.play(clip, { fade: 0.3, speed: v > 0 && W.size ? (W.pace || 1) / W.size : v > 0 ? W.pace || 1 : 1 }); me.walkClip = clip; }
         if (me.s >= me.len - 0.01) { me.walkClip = null; arrive(); }
         if (d < 5 && ahead < -0.3 && same) { following += dt; if (following > 8 && following - dt <= 8) { bark('follow', {}, 0.9); effects({ close: 1 }); } } else following = Math.max(0, following - dt * 0.5);
       } else if (me.mode === 'turn') {
@@ -383,8 +399,9 @@ export async function makeCast(ctx) {
       sinceTalk += dt;
       // a promise kept: the Wednesday after he said he'd sit in, he does, whether or not you were there
       if (id === 'desmond' && mem.outcome === 'played' && !mem.flags.desmond_played_done && (weekdayOf(day) === 'wed' && h >= 22 || day > mem.outDay + 7)) { mem.flags.desmond_played_done = true; save(); }
-      const lying = me.pose === 'lie'; hit.position.set(lying ? me.x - 0.75 : me.x, lying ? me.y + 0.12 : me.pose === 'seat' ? me.y + 0.7 : 0.9, me.z); hit.scale.set(lying ? 3 : 1, lying ? 0.3 : me.pose === 'seat' ? 0.8 : 1, lying ? 1.2 : 1); hit.updateMatrixWorld();
-      p.group.visible = seen; blanket.visible = seen && lying; const at0 = me.settled && me.mode === 'idle' || me.mode === 'walk' && W.lamp;
+      const lying = me.pose === 'lie'; hit.position.set(lying ? me.x - 0.75 : me.x, lying ? me.y + 0.12 : me.pose === 'seat' ? me.y + 0.7 : 0.9, me.z); hit.scale.set(lying ? 3 : 1, lying ? 0.3 : (me.pose === 'seat' ? 0.8 : 1) * (W.size && !spot().still ? 0.85 : 1), lying ? 1.2 : 1); if (W.size && !lying) hit.position.y *= 0.86; hit.updateMatrixWorld();
+      if (ball) { ball.visible = seen && !!spot().ball; if (ball.visible) { const go = me.mode === 'walk'; ballK += dt * (go ? 1 : 0); const f = go ? 0.42 + 0.22 * Math.abs(Math.sin(ballK * 2.6)) : 0.3; ballX += (f - ballX) * Math.min(1, dt * 8); ball.position.set(me.x + Math.sin(me.yaw) * ballX, 0.075, me.z + Math.cos(me.yaw) * ballX); ball.rotation.set(go ? ballK * 9 : ball.rotation.x, me.yaw, 0, 'YXZ'); } }
+      p.group.visible = seen; blanket.visible = seen && lying; if (worn) worn.visible = !lying; const at0 = me.settled && me.mode === 'idle' || me.mode === 'walk' && W.lamp;
       showProp(!seen || !at0 ? null : W.lamp && spot().walk && me.row[3] === 'rounds' ? 'lamp' : me.mode === 'idle' ? spot().prop || null : null);
       if (seen) { letGo(p); p.update(dt); after(dt); }
       // the piano is heard from further off than he's seen
@@ -412,6 +429,19 @@ export async function makeCast(ctx) {
       act: { obj: hit, reach: 2.1, label: () => (talk || !p.group.visible ? null : (me.asleep ? 'wake ' : 'talk to ') + (mem.met ? W.name : W.role)), use: () => start() } };
     return api;
   }
+  // something on a cord round the neck, lying on the chest: Nico's notebook, Munro's stopwatch, Enid's pencil
+  function hang(p, kind) {
+    p.group.updateMatrixWorld(true); const B = p.bones, neck = at(B.Neck, new THREE.Vector3()), top = neck.y, k = top / 1.5, ray = new THREE.Raycaster(), g = new THREE.Group();
+    const cx = p.group.position.x, cz = p.group.position.z, drop = (kind === 'pencil' ? 0.2 : 0.25) * k;
+    const on = (x, y) => { ray.set(new THREE.Vector3(cx + x, y, cz + 1.5), new THREE.Vector3(0, 0, -1)); const h = ray.intersectObject(p.mesh, false)[0]; return new THREE.Vector3(cx + x, y, (h ? h.point.z : neck.z + 0.1) + (kind === 'pencil' ? 0.016 : 0.007)); };
+    const cord = new THREE.MeshStandardMaterial({ color: kind === 'pencil' ? 0x15151a : kind === 'notebook' ? 0xb8a88a : 0x7a1a1a, roughness: 0.9 }), end = on(0, top - drop - 0.02 * k);
+    for (const s of [-1, 1]) { const pts = [1, 0.75, 0.5, 0.25, 0].map((t) => on(s * 0.062 * k * Math.pow(t, 0.8), top - 0.03 * k - (drop - 0.03 * k) * (1 - t))); for (let i = pts.length - 2; i >= 0; i--) pts[i].z = Math.max(pts[i].z, pts[i + 1].z - 0.004); g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0016, 5), cord)); }
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(end.x + x, end.y + y, end.z + z); m.castShadow = true; g.add(m); return m; };
+    if (kind === 'notebook') { add(new THREE.BoxGeometry(0.075, 0.105, 0.012), new THREE.MeshStandardMaterial({ color: 0x2c4a3a, roughness: 0.7 }), 0, -0.05, 0.008); add(new THREE.BoxGeometry(0.069, 0.099, 0.009), propMat.page, 0.004, -0.05, 0.007); add(new THREE.CylinderGeometry(0.003, 0.003, 0.09, 6), new THREE.MeshStandardMaterial({ color: 0xd8a020, roughness: 0.6 }), 0.041, -0.05, 0.01); }
+    if (kind === 'stopwatch') { const steel = new THREE.MeshStandardMaterial({ color: 0xc8c8c4, metalness: 0.9, roughness: 0.25 }); add(new THREE.CylinderGeometry(0.025, 0.025, 0.012, 28), steel, 0, -0.03, 0.01).rotation.x = Math.PI / 2; add(new THREE.CylinderGeometry(0.0215, 0.0215, 0.0125, 28), propMat.china, 0, -0.03, 0.0105).rotation.x = Math.PI / 2; add(new THREE.CylinderGeometry(0.004, 0.004, 0.012, 10), steel, 0, 0, 0.01); add(new THREE.BoxGeometry(0.0015, 0.016, 0.001), propMat.cloth, 0, -0.023, 0.0175); }
+    if (kind === 'pencil') { const s = new THREE.MeshStandardMaterial({ color: 0xc0a060, metalness: 0.9, roughness: 0.3 }); add(new THREE.CylinderGeometry(0.0035, 0.0035, 0.085, 10), s, 0, -0.045, 0.004); add(new THREE.ConeGeometry(0.0035, 0.014, 10), s, 0, -0.094, 0.004).rotation.x = Math.PI; }
+    g.updateMatrixWorld(true); scene.add(g); B.Spine2.attach(g); return g;
+  }
   // round wire glasses, hung on the head bone in front of the eyes
   function addSpecs(p) {
     p.group.updateMatrixWorld(true); const B = p.bones, H = B.Head, L = at(B.LEye, new THREE.Vector3()), R = at(B.REye, new THREE.Vector3()), g = new THREE.Group(), wire = new THREE.MeshStandardMaterial({ color: 0x9a7a44, metalness: 0.9, roughness: 0.3 });
@@ -421,13 +451,23 @@ export async function makeCast(ctx) {
     g.position.copy(mid); g.updateMatrixWorld(true); scene.add(g); H.attach(g);
   }
 
+  // ---------- the clue on the board: Enid's, one a day from nine, and the next only when you have solved the last ----------
+  const CLUES = [['Teach a line of carriages.', 5], ['Instrument in Utopian orchestra.', 5], ['Silent, disturbed: pay attention.', 6], ['Sleep for each smoked fish.', 6], ['Bridge, turned round: short sleeps.', 4], ['Cow swallows king: a black bird.', 4], ['Visitor guessed aloud.', 5], ['Starts to count all berths in night compartment.', 5]];
+  let clueOn = -2, clueT = 0, clue = null;
+  function clueCard(dt) {
+    if ((clueT -= dt) > 0 || !train.clueCard || !store.p.enid) return; clueT = 3; const q = store.p.enid.flags, h = ctx.getHours(), d = dayNow() - (h < 9 ? 1 : 0); let n = 0; while (n < CLUES.length && q['enid_solved_' + (n + 1)]) n++;
+    n = Math.min(n, d - 1, CLUES.length - 1); if (d < 1) n = -1; if (n === clueOn) return; clueOn = n; const C = train.clueCard;
+    if (!clue) { const c = document.createElement('canvas'); c.width = 640; c.height = 220; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; clue = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 })); clue.position.set(C.x, C.y, C.z); clue.rotation.set(0, Math.PI, 0.012); C.g.add(clue); clue.userData.c = c; }
+    clue.visible = n >= 0; if (n < 0) return; const c = clue.userData.c, g = c.getContext('2d'), [text, len] = CLUES[n]; g.fillStyle = '#f3ecd6'; g.fillRect(0, 0, 640, 220); g.textAlign = 'center'; g.fillStyle = '#7a5a2a'; g.font = '22px Georgia'; g.fillText('T O D A Y \u2019 S   C L U E', 320, 44); g.fillStyle = '#1a1612'; let s = 38; do { g.font = `${s}px Georgia`; s -= 2; } while (g.measureText(`${text} (${len})`).width > 590); g.fillText(`${text} (${len})`, 320, 118); g.font = 'italic 27px Georgia'; g.fillText('Corvid', 320, 180); g.fillStyle = '#a02818'; g.beginPath(); g.arc(320, 14, 8, 0, 7); g.fill(); clue.material.map.needsUpdate = true;
+  }
+
   // ---------- everyone comes aboard ----------
   let woke = 0, prevH = ctx.getHours(), ready = null;
   async function board(onEach) {
     for (let k = 3; k < 18; k++) { through(k); await new Promise((r) => setTimeout(r, 40)); }
     for (const id of Object.keys(WHO)) {
       try {
-        const [p, L] = await Promise.all([loadPerson(id, { smooth: 2 }).then((q) => q.animate(WHO[id].sex)), fetch(BASE + id + '-lines.json').then((r) => r.json())]);
+        const [p, L] = await Promise.all([loadPerson(id, { smooth: 2 }).then((q) => q.animate(WHO[id].sex, WHO[id].size)), fetch(BASE + id + '-lines.json').then((r) => r.json())]);
         if (ctx.renderer) for (const m of Object.values(p.mats)) for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) { ctx.renderer.initTexture(t); await new Promise((r) => setTimeout(r, 30)); }       // (one at a time, so the train doesn't stutter)
         const one = makeOne(id, p, L); cast.push(one); onEach && onEach(one);
       } catch (e) { console.warn(id, 'missed the train:', e); }
@@ -435,7 +475,7 @@ export async function makeCast(ctx) {
   }
   function update(dt) {
     const h = ctx.getHours(); let dh = h - prevH; if (dh < -12) dh += 24; prevH = h; if (dh > 1) woke = 600; woke = Math.max(0, woke - dt);
-    for (const c of cast) c.update(dt, dh);
+    for (const c of cast) c.update(dt, dh); clueCard(dt);
     // two of them in one room, and you near enough to overhear
     if ((asideT -= dt) <= 0) { asideT = 14 + Math.random() * 16; const P = ctx.P, q = cast.filter((c) => c.person.group.visible && Math.hypot(c.me.x - P.x, c.me.z - P.z) < 7 && c.snapshot().with.size); if (q.length && !talk) pick(q).bark('aside', {}, 0.8); }
   }

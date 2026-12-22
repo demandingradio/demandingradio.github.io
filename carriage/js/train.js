@@ -1208,6 +1208,8 @@ export function buildTrain(scene, R, status) {
     ensuite(14.54, 16.18, -1);
     floor(c.st.floor, 16.18, uB, XK, XW); sitting(uB, 16.22, -1, `Suite ${k}B`);
     if (mine) { sideWall(1, 0, 1.5, W); sideWall(1, 6.86, LEN, W); } else sideWall(1, 0, LEN, W);
+    // three chairs at the rear window, and a small table for the tea
+    if (k === 18) { for (const x of [0.98, 0.28, -1.12]) chair(x, 22.2, F_BACK, M.velvet); table(0.63, 22.3, 0.24, 0.34, 0.6, M.mWalnut); cyl(0.05, 0.035, 0.09, M.mPorcelain, 0.63, 0.65, 22.25, 20); cyl(0.03, 0.022, 0.05, M.mPorcelain, 0.6, 0.63, 22.4, 16); }
     for (let u = uA + 1.25; u < uB - 0.5; u += 2.5) dome((XC + XK) / 2, u, 0.7);
     cars.push(c);
   }
