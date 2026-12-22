@@ -74,10 +74,10 @@ button.pri{background:#203540;border-color:var(--blue)}
 .board .box{border:2px solid var(--yel);border-radius:10px;padding:2px 12px;display:inline-block}
 .board .sub{font-size:.85em;color:#bdbdbd}
 .board .b{color:var(--blue)}.board .g{color:var(--gold)}.board .y{color:var(--yel)}.board .r{color:var(--red)}.board .t{color:var(--teal)}
-.col{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;background:#1a1511;border:1.5px dashed #6e4c30;border-radius:14px;padding:16px 18px;margin:28px 0;max-width:760px;color:#eadccb}
-.col svg{width:52px;height:52px}
-.col p{margin:0}
-.col .who{display:block;color:var(--cu);font-weight:700;font-size:15px;margin-top:6px}
+.dig{border:1px solid var(--line);border-radius:14px;background:var(--pan);margin:14px 0;max-width:760px}
+.dig summary{cursor:pointer;padding:13px 18px;color:var(--yel);font:700 19px/1.35 Kalam,"Comic Sans MS",cursive;list-style-position:inside}
+.dig summary:focus-visible{outline:2px solid var(--yel);outline-offset:2px;border-radius:10px}
+.dig p{margin:0;padding:0 18px 14px}
 .ledger{display:grid;gap:0;margin:20px 0;max-width:900px;border-top:1px solid var(--line)}
 .lrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
 .lrow b{display:block;font-weight:600}
@@ -129,16 +129,13 @@ footer.band{color:var(--mut);font-size:15px}
   <h2>Almost every word of that is wrong, or more than anyone knows</h2>
   <p>Not an explosion. Not necessarily a point. Not something that happened <em>in</em> space. And nothing at all about where it came from. That sentence is the most dramatic thing you can say if you take the maths and run it to the very end, handed over without the working. No wonder it doesn't stick.</p>
   <p>Here's the version the evidence actually supports:</p>
-  <p class="key">The universe is expanding, and it used to be hotter and denser. Run it backwards and about 13.8 billion years ago it was so hot and dense that our physics stops working.</p>
+  <p class="key">The universe is expanding, and it used to be hotter and more tightly packed. Run it backwards and about 13.8 billion years ago it was so hot and packed that our physics stops working.</p>
+  <p>(By "expanding" we mean the gaps between galaxies are growing. A galaxy is a huge island of stars. Ours, the Milky Way, has at least a hundred billion of them, and the Sun is one.)</p>
   <p>That's the Big Bang theory. It's a story about what happened <em>after</em> that moment, not about a bang. We're going to build it from the ground up: five things you can check, each one followed by "but why?", until the conclusion is something you worked out rather than something you were told.</p>
   </div>
   <h3>The ledger: everything we'll lean on</h3>
   <p class="prose">No assumption gets in for free. Here's every one this page uses, and how you'd check it.</p>
   <div class="ledger" id="ledger"></div>
-  <div class="col">
-   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
-   <p>Customer rings up: "It just started leaking." Nothing just starts. I don't argue with 'em, I go look at the puddle. Where's it wet, where's it dry, which way's it run? You work back from the puddle to the pipe. Same thing here, only the puddle's the whole sky.<span class="who">Col, plumber, 31 years in the trade</span></p>
-  </div>
  </div>
 </section>
 
@@ -152,10 +149,10 @@ footer.band{color:var(--mut);font-size:15px}
   </div>
   <div class="board">
    <h4>Let's check that with shells</h4>
-   <p><span class="n">1.</span>Chop the universe into thin shells around you, like onion layers, each the same thickness.</p>
-   <p><span class="n">2.</span>A shell at distance <span class="y">r</span> has area 4πr², so it holds a number of stars proportional to <span class="b">r²</span>.</p>
-   <p><span class="n">3.</span>Each of those stars looks dimmer by <span class="g">1/r²</span> (we'll prove that in the next section).</p>
-   <p><span class="n">4.</span>Light from the whole shell: r² × 1/r² = <span class="box">the same for every shell</span></p>
+   <p><span class="n">1.</span>Chop the universe into thin shells around you, like onion layers, each the same thickness. Call the distance to a shell <span class="y">r</span>.</p>
+   <p><span class="n">2.</span>A shell twice as far away is twice as wide <em>and</em> twice as tall, so it has 2 × 2 = 4 times the area and holds 4 times the stars. Three times as far, 3 × 3 = 9 times. So the number of stars grows as r × r, written <span class="b">r²</span>.</p>
+   <p><span class="n">3.</span>But each star looks dimmer by exactly the same amount: twice as far, a quarter as bright. That's <span class="g">1/r²</span> (we'll work out why in the next section).</p>
+   <p><span class="n">4.</span>Light from the whole shell: 4 times the stars, each a quarter as bright. r² × 1/r² = <span class="box">the same for every shell</span></p>
    <p><span class="n">5.</span>Infinitely many shells, each adding the same amount. The sky should be blazing, as bright as the surface of the Sun, day and night.</p>
    <p class="sub">This puzzle is called Olbers' paradox (1823), though Kepler worried about it 200 years earlier.</p>
   </div>
@@ -171,7 +168,7 @@ footer.band{color:var(--mut);font-size:15px}
    </div>
   </div>
   <div class="prose">
-  <p>With 13.8 billion years of light, the stars cover about one part in ten trillion of the sky. You'd need light to have been travelling for something like 10<sup>23</sup> years (a rough figure) before the sky filled in. So the dark sky is telling you, very plainly: <b>the stars haven't been shining forever</b>. Something about the universe has a beginning, or at least a "since". The poet Edgar Allan Poe guessed this in 1848, before anyone had the numbers.</p>
+  <p>With 13.8 billion years of light, the stars cover about one part in ten trillion of the sky (10<sup>13</sup>, a 1 with 13 zeros after it). You'd need light to have been travelling for something like 10<sup>23</sup> years (23 zeros this time, and a rough figure) before the sky filled in. So the dark sky is telling you, very plainly: <b>the stars haven't been shining forever</b>. Something about the universe has a beginning, or at least a "since". The poet Edgar Allan Poe guessed this in 1848, before anyone had the numbers.</p>
   <p class="mut">Expansion helps too: it stretches far-off light into colours your eyes can't see. But the finite age is the main reason. Keep it in your pocket; we'll get a number for it from a completely different direction.</p>
   </div>
  </div>
@@ -182,7 +179,7 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>Clue two, part one: you can measure how far away a light is by how dim it looks</h2>
-  <p>To say anything about the universe you need distances, and you can't run a tape measure to a galaxy. But you can measure brightness. The rule connecting the two comes from pure geometry: light from a bulb spreads out over a bigger and bigger area.</p>
+  <p>To say anything about the universe you need distances, and you can't run a tape measure to a galaxy. But you can measure brightness. The rule connecting the two comes from the shape of space around a bulb: the light from a bulb spreads out over a bigger and bigger area.</p>
   </div>
   <div class="wid wgrid">
    <canvas id="inv" aria-label="Side view: light from a bulb spreading out. At distance 1 it covers one tile; at distance d it covers d by d tiles."></canvas>
@@ -195,13 +192,15 @@ footer.band{color:var(--mut);font-size:15px}
    <h4>Turning dimness into distance</h4>
    <p><span class="n">1.</span>The same light that hits 1 tile at distance 1 is spread over <span class="y">d × d</span> tiles at distance d.</p>
    <p><span class="n">2.</span>So each tile gets <span class="box">1/d² as much</span> That's the inverse-square law. (It's also step 3 of the sky shells.)</p>
-   <p><span class="n">3.</span>Flip it round. If you <span class="b">know</span> how bright something really is, and it looks 1/100 as bright as it would up close, then d² = 100, so it's <span class="y">10 times farther</span>.</p>
+   <p><span class="n">3.</span>Flip it round. If you <span class="b">know</span> how bright something really is, and it looks 1/100 as bright as it would up close, then d × d = 100. 10 × 10 = 100, so it's <span class="y">10 times farther</span>.</p>
    <p><span class="n">4.</span>The catch: you need a light whose real brightness you know. A "standard candle".</p>
-   <p><span class="n">5.</span>Henrietta Leavitt found one in 1912. Stars called Cepheids pulse, and the slower they pulse, the brighter they really are. Time the pulse → know the real brightness → compare with how bright it looks → distance.</p>
+   <p><span class="n">5.</span>Henrietta Leavitt found one in 1912. Stars called Cepheids (say "SEF-ee-ids") swell and shrink, getting brighter and dimmer on a steady beat, and the slower they pulse, the brighter they really are. Time the pulse → know the real brightness → compare with how bright it looks → distance.</p>
   </div>
   <div class="prose">
   <p>Notice what this needs: that a Cepheid in another galaxy behaves like one nearby. That's the "same physics everywhere" line on the ledger, and the next clue is how we check it.</p>
   </div>
+  <details class="dig"><summary>But why would a slower pulse mean a brighter star?</summary><p>Size. A bigger star takes longer to swell and shrink, the way a big bell rings lower than a small one. And a bigger star has more surface to shine from.</p></details>
+  <details class="dig"><summary>But how do you know the real brightness of the first one?</summary><p>You measure a few nearby ones another way. Hold up a finger, close one eye, then swap eyes: the finger jumps against the background, and the closer it is, the more it jumps. Astronomers do that with the whole Earth. They photograph a star, wait six months until we're on the other side of the Sun, and photograph it again. The size of the jump gives the distance with nothing but triangles. Distance plus how bright it looks gives how bright it really is.</p></details>
  </div>
 </section>
 
@@ -210,10 +209,12 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>Clue two, part two: every galaxy's barcode is stretched towards red</h2>
-  <p>Heat a gas of one element and pass its light through a prism, and you get a pattern of sharp lines at exact colours. Hydrogen always makes the same pattern; so does calcium. It's a barcode, and you can see it in any school lab.</p>
-  <p>Now look at the light from a distant galaxy. The <em>same barcode</em> is there, the same spacing ratios, so it really is hydrogen and calcium, behaving exactly like ours. (That's the ledger's "same atoms everywhere" item, checked.) But every line has slid towards the red end. Not by the same number of nanometres: every wavelength has been <em>multiplied</em> by the same factor. We call that factor \(1+z\), and \(z\) is the redshift.</p>
-  <p>Your turn. Stretch the lab barcode until it lines up with the galaxy's. Each galaxy comes with a distance from its Cepheids. When it lines up, record it, and it goes on the chart in the next section.</p>
+  <p>Light is a wave, and its colour is its <em>wavelength</em>: the distance from one crest to the next. Red light's is longer than blue's. They're tiny, so they're measured in nanometres (nm), which are millionths of a millimetre.</p>
+  <p>A prism is a wedge of glass that spreads light out by colour. Put sunlight through one and you get a rainbow. But heat up a gas made of just one kind of atom, like hydrogen, and you don't. You get a few sharp lines at exact colours, and nothing between. Hydrogen always makes the same lines. Calcium makes different ones, also always the same. It's a barcode. You can see one at home: catch a fluorescent light's reflection in the back of a CD, and you'll see separate bands of colour where a sunlit CD shows a smooth rainbow.</p>
+  <p>Now look at the light from a distant galaxy. The <em>same barcode</em> is there, with its lines in the same proportions, so it really is hydrogen and calcium, behaving exactly like ours. (That's the ledger's "same atoms everywhere" item, checked.) But every line has slid towards the red end. And they haven't all slid by the same number of nanometres. Every wavelength has been <em>multiplied</em> by the same number. If that number is 1.05, every wave is 5% longer than it should be. The extra part, 0.05 here, is called the <em>redshift</em>, and it's written \(z\).</p>
+  <p>Your turn. Stretch the lab barcode until it lines up with the galaxy's. Each galaxy comes with its distance already measured, in megaparsecs (Mpc). That's the unit astronomers use for the gaps between galaxies: 1 Mpc is 3.26 million light-years. When it lines up, record it, and it goes on the chart in the next section.</p>
   </div>
+  <details class="dig"><summary>But why does each kind of atom have its own colours?</summary><p>The electrons in an atom can't have just any amount of energy. They sit on steps, like a ladder, with nothing in between. When one drops to a lower step it gives off light carrying exactly the difference, and the amount of energy sets the colour. Each kind of atom has its steps in different places, so each has its own set of colours.</p></details>
   <div class="wid">
    <canvas id="spec" aria-label="Two spectrum strips. Top: the lab barcode of hydrogen and calcium lines, which you can stretch. Bottom: the galaxy's barcode, shifted towards red."></canvas>
    <div class="wgrid" style="margin-top:14px">
@@ -225,7 +226,7 @@ footer.band{color:var(--mut);font-size:15px}
    </div>
   </div>
   <div class="prose">
-  <p>For small stretches, a redshift \(z\) means the galaxy is moving away at about \(v \approx c\,z\), where \(c\) is the speed of light, 299,792 km/s. That's the same effect as a siren dropping in pitch as it drives off. (For big redshifts it's better to say the light itself was stretched on the way here, which we'll come to. For the galaxies here, both pictures give the same number.)</p>
+  <p>So why does stretched light mean the galaxy is moving away? Picture something sending out wave crests as it leaves. Each crest starts from a bit farther back than the one before, so the crests arrive more spread out. If it's leaving at 5% of the speed of light, each wave ends up 5% longer. It's also why a siren drops in pitch as it drives off. So for small stretches: speed ≈ \(c \times z\), where \(c\) is the speed of light, 299,792 km/s, and ≈ means "about". (For big redshifts it's better to say the light itself was stretched on the way here, which we'll come to. For the galaxies here, both pictures give the same number.)</p>
   </div>
  </div>
 </section>
@@ -242,8 +243,10 @@ footer.band{color:var(--mut);font-size:15px}
    <div class="read" id="hubRead" style="margin-top:10px"></div>
   </div>
   <div class="prose">
-  <p>They fall on a straight line through zero. Twice the distance, twice the speed. That's <b>Hubble's law</b>, \(v = H_0\,d\), and the slope \(H_0\) is the Hubble constant. Your slope should come out near 70 km/s for every megaparsec of distance (a megaparsec is 3.26 million light-years).</p>
-  <p>A bit of honest history: when Edwin Hubble first drew this chart in 1929, his slope was about 500. His distances were off by a big factor, because the Cepheids had been calibrated wrong. That gave the universe an age of about 2 billion years, younger than the rocks of the Earth, which was a real problem. It got fixed in the 1950s when the distance scale was redone. That's what showing your working buys you: other people can find your mistake.</p>
+  <p>They fall on a straight line through zero. Twice the distance, twice the speed. That's <b>Hubble's law</b>:</p>
+  \[\text{speed} = H_0 \times \text{distance}\]
+  <p>\(H_0\) (say "H nought") is the steepness of the line: how much extra speed you get for each extra megaparsec. It's called the Hubble constant. Yours should come out near 70 km/s per megaparsec, so a galaxy 100 megaparsecs away is leaving at about 7,000 km/s.</p>
+  <p>A bit of honest history: when Edwin Hubble first drew this chart in 1929, his slope was about 500. His distances were much too short, partly because there turned out to be two kinds of Cepheid with different brightnesses, and nobody knew that yet. That gave the universe an age of about 2 billion years, younger than the rocks of the Earth, which was a real problem. It got fixed in the 1950s when the distance scale was redone. That's what showing your working buys you: other people can find your mistake.</p>
   <p>But why a straight line? Why not some other curve? That's the most important "but why" on the page.</p>
   </div>
  </div>
@@ -265,16 +268,14 @@ footer.band{color:var(--mut);font-size:15px}
   </div>
   <div class="board">
    <h4>Why stretching gives a straight line</h4>
-   <p><span class="n">1.</span>Say every distance in the universe is multiplied by a scale factor <span class="y">a</span>, which grows with time. A galaxy's distance from you is <span class="b">d = a × x</span>, where x is fixed (its "address" on the grid).</p>
-   <p><span class="n">2.</span>Its speed is how fast d changes. x doesn't change, so speed = (how fast a changes) × x.</p>
-   <p><span class="n">3.</span>Swap x for d/a: &nbsp;speed = (how fast a changes ÷ a) × d.</p>
-   <p><span class="n">4.</span>The bit in brackets is the same for every galaxy. Call it H. So &nbsp;<span class="box">v = H × d</span></p>
-   <p><span class="n">5.</span>The other way round also works: if v = H × d for everyone, everywhere, every distance is growing by the same fraction each second. Uniform stretching and Hubble's law are the same statement.</p>
+   <p><span class="n">1.</span>Try it with numbers. Stretch everything by 10%. A galaxy 10 away is now 11 away: it moved <span class="b">1</span>. A galaxy 20 away is now 22 away: it moved <span class="b">2</span>.</p>
+   <p><span class="n">2.</span>Both moves took the same time. So <span class="y">twice as far, twice as fast.</span> At 30 away it's three times as fast. That's a straight line.</p>
+   <p><span class="n">3.</span>It works from any galaxy, because every gap grew by the same 10%, whichever one you measure from.</p>
+   <p><span class="n">4.</span>So a galaxy's speed is always the same fraction of its distance. Call that fraction H, and you get &nbsp;<span class="box">speed = H × distance</span></p>
+   <p><span class="n">5.</span>It works the other way round too. If speed = H × distance for everyone, everywhere, then every gap is growing by the same fraction. Even stretching and Hubble's law are the same statement.</p>
   </div>
-  <div class="col">
-   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
-   <p>Run ninety-degree water through thirty metres of copper and the pipe grows about three centimetres. That's why you put in expansion loops. Thing is, every bit of it grows. Stand at any joint: the joint a metre along moves a hair, the one ten metres along moves ten hairs. There's no middle of the pipe doing the pushing. That's your Hubble's law, and I've been fitting it for thirty years.<span class="who">Col</span></p>
-  </div>
+  <details class="dig"><summary>But what is it all stretching into?</summary><p>It doesn't need anything. Everything we measure is a distance between one thing and another, and those distances are growing. The theory never mentions an edge or an outside. If there is one, nothing we've measured has shown it.</p></details>
+  <details class="dig"><summary>But then why aren't we stretching too?</summary><p>Because you're held together. The atoms in you grip each other far harder than the stretching pulls. Gravity does the same job for the Earth, the Sun and whole galaxies. Only the big gaps, between groups of galaxies, are free to grow.</p></details>
  </div>
 </section>
 
@@ -283,20 +284,20 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>Run it backwards and you get an age, about 14 billion years</h2>
-  <p>If everything is moving apart now, then in the past everything was closer together. How long ago was everything on top of everything else? Take any galaxy: distance \(d\), speed \(v = H_0 d\). Time to cover that distance:</p>
-  \[t = \frac{d}{v} = \frac{d}{H_0\, d} = \frac{1}{H_0}\]
-  <p>The distance cancels. Every galaxy gives the same answer. That's the moment where it stops being a coincidence and starts being a picture.</p>
+  <p>If everything is moving apart now, then in the past everything was closer together. How long ago was everything on top of everything else? If you drive 100 km at 50 km/h, it takes 100 ÷ 50 = 2 hours. Time is distance divided by speed. Do the same for any galaxy, using Hubble's law for its speed:</p>
+  \[\text{time} = \frac{\text{distance}}{\text{speed}} = \frac{\text{distance}}{H_0 \times \text{distance}} = \frac{1}{H_0}\]
+  <p>There's a distance on the top and the same distance on the bottom, so they cancel. Every galaxy gives the same answer. That's the moment where it stops being a coincidence and starts being a picture.</p>
   </div>
   <div class="board">
    <h4>Let's actually do the sum</h4>
-   <p><span class="n">1.</span>H₀ = 70 km/s per megaparsec. One megaparsec = 3.09 × 10¹⁹ km.</p>
-   <p><span class="n">2.</span>1/H₀ = (3.09 × 10¹⁹ km) ÷ (70 km/s) = 4.4 × 10¹⁷ seconds.</p>
+   <p><span class="n">1.</span>H₀ = 70 km/s per megaparsec. One megaparsec = 3.09 × 10¹⁹ km. (10¹⁹ is a 1 with 19 zeros. It saves writing them out.)</p>
+   <p><span class="n">2.</span>How long does it take to cover one megaparsec at 70 km/s? (3.09 × 10¹⁹ km) ÷ (70 km/s) = 4.4 × 10¹⁷ seconds.</p>
    <p><span class="n">3.</span>A year is 3.16 × 10⁷ seconds. So 4.4 × 10¹⁷ ÷ 3.16 × 10⁷ = <span class="box">1.4 × 10¹⁰ years, about 14 billion</span></p>
    <p><span class="n">4.</span>Honest caveat: this assumes the expansion rate never changed. It did: gravity slowed it for billions of years, then something (we call it dark energy) sped it up. Put those in and you get 13.8 billion. The two effects nearly cancel, which is a happy accident for back-of-the-envelope work.</p>
   </div>
   <div class="prose">
   <p>And now go back to the dark sky. That said "light has only been travelling for a limited time". This says "about 14 billion years". Two completely different measurements, one with your eyes and one with a prism, pointing at the same thing. That's how a theory starts to earn trust: not by one striking result, but by different roads arriving at the same place.</p>
-  <p>But "everything was closer together" is still just an extrapolation. If it's true, it should leave fingerprints we haven't looked for yet. It does. Two of them.</p>
+  <p>But "everything was closer together" is still just us following a line back past where we've looked. If it's true, it should leave fingerprints we haven't looked for yet. It does. Two of them.</p>
   </div>
  </div>
 </section>
@@ -306,15 +307,12 @@ footer.band{color:var(--mut);font-size:15px}
  <div class="in">
   <div class="prose">
   <h2>If it was squeezed, it was hot, and the glow should still be here</h2>
-  <p>Squeeze a gas and it heats up. You know this already:</p>
+  <p>Squeeze a gas and it heats up. A diesel engine runs on this: it has no spark plugs, it just squeezes air until it's hot enough to light the fuel. You can feel a small version by pumping up a bike tyre and touching the end of the pump.</p>
   </div>
-  <div class="col">
-   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
-   <p>Pump up a bike tyre and feel the end of the pump. Warm. You squashed the air, the air got hot. Let it out fast and the valve goes cold. No mystery, it's the same physics as the compressor on your fridge.<span class="who">Col</span></p>
-  </div>
+  <details class="dig"><summary>But why would squeezing make something hot?</summary><p>Heat is movement: the hotter a gas, the faster its particles fly about. Push a pump in and the moving wall hits particles back faster than they arrived, like a bat hitting a ball.</p><p>The universe has no pump, but running the film backwards has the same effect. Every distance shrinks, including the wavelength of every bit of light, and light with a shorter wavelength carries more energy. More energy in less space is hotter.</p></details>
   <div class="prose">
-  <p>So run the film back far enough and the whole universe was a hot, dense gas, too hot for atoms to hold together. A gas like that is opaque, like fog or the inside of the Sun: light can't get far before bumping into a loose electron.</p>
-  <p>Keep running it forwards. It expands, it cools, and at about 3,000 degrees (around 380,000 years in) electrons settle onto nuclei and make atoms. Suddenly the fog clears. The glow that was there at that moment is set free, and it's still travelling. It should be arriving from every direction at once, because it was everywhere.</p>
+  <p>So run the film back far enough and the whole universe was a hot, tightly packed gas, too hot for atoms to hold together. An atom is a tiny heavy middle, the <em>nucleus</em>, with much lighter <em>electrons</em> around it. Get it hot enough and the electrons are knocked loose. You can't see through a gas like that. It's like fog: light can't get far before bumping into a loose electron.</p>
+  <p>Keep running it forwards. It expands, it cools, and at about 3,000 degrees (around 380,000 years in) an electron settles around each nucleus and they make atoms. Suddenly the fog clears. The glow that was there at that moment is set free, and it's still travelling. It should be arriving from every direction at once, because it was everywhere.</p>
   <p>But it won't look like a 3,000-degree glow any more. Since then, every distance, including every wavelength of that light, has been stretched about 1,100 times. Stretch the light and see what happens:</p>
   </div>
   <div class="wid">
@@ -329,10 +327,11 @@ footer.band{color:var(--mut);font-size:15px}
   </div>
   <div class="board">
    <h4>Working out the temperature</h4>
-   <p><span class="n">1.</span>A hot glow's colour peaks at a wavelength set by its temperature: <span class="y">peak wavelength × temperature = 2.9 mm·K</span> (Wien's law; you can check it on a stove element or a light bulb).</p>
-   <p><span class="n">2.</span>At 3,000 K: peak = 2.9 mm ÷ 3,000 ≈ 0.001 mm, just past red. An orange-red glow.</p>
-   <p><span class="n">3.</span>Stretch every wavelength 1,100 times. The peak moves to about 1 mm, so the temperature drops 1,100 times: 3,000 ÷ 1,100 ≈ <span class="box">2.7 K</span></p>
-   <p><span class="n">4.</span>1 mm is microwaves. So: <span class="t">a faint microwave hiss, the same in every direction, at about 2.7 degrees above absolute zero.</span></p>
+   <p><span class="n">1.</span>A stove element glows red, and a hotter light bulb glows yellow-white. The hotter the thing, the shorter the wavelength it glows brightest at. Multiply the two and you always get the same number: <span class="y">brightest wavelength (in mm) × temperature = 2.9</span>. That's Wien's law.</p>
+   <p style="padding-left:1.6em">The temperature is in kelvin (K), which counts up from the coldest anything can be, −273 °C. So 3,000 K is about 2,700 °C.</p>
+   <p><span class="n">2.</span>At 3,000 K: 2.9 ÷ 3,000 ≈ 0.001 mm, just past red. An orange-red glow.</p>
+   <p><span class="n">3.</span>Stretch every wavelength 1,100 times. The brightest wavelength moves to about 1 mm. The two still multiply to 2.9, so the temperature is 1,100 times lower: 3,000 ÷ 1,100 ≈ <span class="box">2.7 K</span></p>
+   <p><span class="n">4.</span>Light that long is called microwaves. Your eyes can't see it, but an antenna can pick it up. So: <span class="t">a faint microwave hiss, the same in every direction, at about 2.7 degrees above the coldest anything can be.</span></p>
   </div>
   <div class="prose">
   <p>That prediction was made (as "about 5 K") by Ralph Alpher and Robert Herman in 1948, and then mostly forgotten. In 1965 Arno Penzias and Robert Wilson, testing a horn antenna in New Jersey, found a hiss they couldn't get rid of. Same in every direction, day and night, at about 3 K. They famously cleaned out the pigeons nesting in it first. In 1990 the COBE satellite measured its spectrum: a perfect glowing-body curve at 2.725 K, one of the most exact curves ever measured in nature.</p>
@@ -345,17 +344,20 @@ footer.band{color:var(--mut);font-size:15px}
 <section class="band" id="helium">
  <div class="in">
   <div class="prose">
-  <h2>A hot start is a fusion reactor, and it gives a recipe: one quarter helium</h2>
-  <p>Earlier still, in the first few minutes, the whole universe was as hot as the core of a star. Hot enough for fusion. So it should have cooked some of its hydrogen into helium, and we can work out how much, from things measured on Earth.</p>
+  <h2>A hot start cooks, and it gives a recipe: one quarter helium</h2>
+  <p>Every nucleus is made of two kinds of particle, <em>protons</em> and <em>neutrons</em>. Hydrogen's is the simplest there is: a single proton. Helium's is two protons and two neutrons. Slam small nuclei (that's the plural) together hard enough and they stick and make bigger ones. That's <em>fusion</em>, and it's how the Sun shines.</p>
+  <p>In the first few minutes the whole universe was hot enough for fusion. So it should have cooked some of its hydrogen into helium, and we can work out how much, from things measured on Earth.</p>
   </div>
   <div class="board">
    <h4>Why about 1 neutron for every 7 protons</h4>
-   <p><span class="n">1.</span>Very early on, neutrons and protons kept turning into each other. A neutron is slightly heavier, so it costs a bit of energy (1.3 MeV) to make one.</p>
-   <p><span class="n">2.</span>When the universe cooled to where that swapping stopped (energy per particle ≈ 0.7 MeV), the ratio froze at about e<sup>−1.3/0.7</sup> = e<sup>−1.9</sup> ≈ <span class="y">1 neutron per 6 protons</span></p>
-   <p><span class="n">3.</span>A loose neutron decays in about 15 minutes (measured in labs). By the time it was cool enough for nuclei to stick, a few minutes later, some had gone: about <span class="box">1 neutron per 7 protons</span></p>
+   <p><span class="n">1.</span>Very early on, neutrons and protons kept turning into each other. A neutron is slightly heavier, so it costs a bit of energy to make one: 1.3 MeV. (An MeV is a unit of energy sized for single particles. We only need to compare two of them.)</p>
+   <p><span class="n">2.</span>The swapping stopped when the energy to go round had dropped to about 0.7 MeV per particle. Making a neutron then cost 1.3 ÷ 0.7 ≈ <span class="b">1.9</span> times the going rate.</p>
+   <p><span class="n">3.</span>Things that cost more energy are rarer, and there's a rule for how much: for each 1 on that number, about 2.7 times rarer. A cost of 1 is 2.7 times rarer, and a cost of 2 is 2.7 × 2.7 ≈ 7.4 times. Ours is 1.9, a little under 2, so a little under 7.4. It comes to about <span class="y">1 neutron per 6 protons</span></p>
+   <p><span class="n">4.</span>A neutron on its own doesn't last. It falls apart into a proton, after about 15 minutes on average (measured in labs). By the time it was cool enough for nuclei to stick, a few minutes later, some had gone: about <span class="box">1 neutron per 7 protons</span></p>
   </div>
+  <details class="dig"><summary>But why 2.7 times rarer each time?</summary><p>The energy gets shared out at random, by countless collisions. A big share for one particle needs a run of lucky ones, and each extra bit of luck cuts the odds by the same factor. The number is 2.718…, called e, and it turns up whenever something shrinks by a steady fraction.</p><p>You can see the same rule in the air. Climb about 5.5 km and the air is half as thick. Climb another 5.5 and it halves again, because getting up there costs energy too.</p></details>
   <div class="prose">
-  <p>Nearly every surviving neutron ends up in helium, which is 2 protons plus 2 neutrons. So count it out. Take 16 particles and choose how many are neutrons:</p>
+  <p>Nearly every surviving neutron ends up in helium, with 2 protons and 2 neutrons in each. So count it out. Take 16 particles and choose how many are neutrons:</p>
   </div>
   <div class="wid wgrid">
    <div>
@@ -367,7 +369,7 @@ footer.band{color:var(--mut);font-size:15px}
    </div>
   </div>
   <div class="prose">
-  <p>With 2 neutrons in 16 (that's 1 to 7), you get one helium nucleus, 4 of the 16 units of mass: <b>25% helium</b>. Measure the oldest, least-processed gas in the universe, and it's about 24 to 25% helium by mass, everywhere you look. Stars can't have made that much: in all of cosmic history, they've added only a few percent. The same calculation also predicts tiny traces of deuterium and lithium, and those are found too, in about the right amounts.</p>
+  <p>With 2 neutrons in 16 (that's 1 to 7), you get one helium nucleus. Protons and neutrons weigh almost the same, so that's 4 of the 16 units of weight: <b>25% helium</b>. Measure the oldest gas we can find, the gas stars have changed the least, and it's about 24 to 25% helium by mass, everywhere you look. Stars can't have made that much: in all of cosmic history, they've added only a few percent. The same calculation predicts tiny traces of two other things. One is deuterium, which is hydrogen with a neutron attached, and that matches closely. The other is lithium, and there's only about a third as much as predicted. Nobody is sure why yet.</p>
   </div>
  </div>
 </section>
@@ -386,7 +388,7 @@ footer.band{color:var(--mut);font-size:15px}
   <div class="recap">
    <ol>
     <li>The night sky is dark, so starlight hasn't been travelling forever.</li>
-    <li>Every galaxy's barcode is stretched, and the stretch grows in proportion to distance. That's the signature of the whole universe stretching, with no centre.</li>
+    <li>Every galaxy's barcode is stretched, and the stretch grows in step with distance: twice as far, twice the stretch. That's the signature of the whole universe stretching, with no centre.</li>
     <li>Run the stretching back: everything was together about 14 billion years ago. Different road, same answer as clue one.</li>
     <li>Together means squeezed, squeezed means hot. A hot past predicts a 2.7 K microwave glow from every direction. Predicted 1948, found 1965, measured perfectly 1990.</li>
     <li>Hot enough for fusion predicts 25% helium. Found, everywhere.</li>
@@ -395,16 +397,12 @@ footer.band{color:var(--mut);font-size:15px}
   </div>
   <h3>Who worked it out</h3>
   <div class="steps" id="steps"></div>
-  <div class="col">
-   <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#2a1f16"/><path d="M15 37 L29 23" stroke="#d08a52" stroke-width="6" stroke-linecap="round"/><path d="M28 14 a8 8 0 1 0 10 10 l-5 -1 -3 -3 -1 -5z" fill="#d08a52"/><circle cx="15" cy="37" r="2" fill="#2a1f16"/></svg>
-   <p>Those two blokes with the antenna had a hiss they couldn't shift. Checked the wiring, cleaned out the pigeons, cleaned out what the pigeons left behind. Still there. Every direction, day and night. When a noise won't go away no matter what you fix, mate, it's not a fault in the gear. It's the job telling you something.<span class="who">Col</span></p>
-  </div>
  </div>
 </section>
 
 <footer class="band">
  <div class="in prose">
-  <p>The galaxies on this page are made up but behave like real ones (slope 70 km/s per megaparsec, with realistic scatter). Everything else, the dates, the measurements and the sums, is real. Col is made up. Figures marked "about" are rounded.</p>
+  <p>The galaxies on this page are made up but behave like real ones (slope 70 km/s per megaparsec, with realistic scatter). Everything else, the dates, the measurements and the sums, is real. Figures marked "about" are rounded.</p>
   <p><a href="/why/">← But why?</a> &nbsp;·&nbsp; <a href="/why/entanglement/">Entanglement</a> &nbsp;·&nbsp; <a href="/">mondayjeffrey.com</a></p>
  </div>
 </footer>
@@ -444,9 +442,9 @@ const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();r
 
 /* ledger */
 $('ledger').innerHTML=[
- ['Light travels at a fixed, finite speed.','Ole Rømer timed it from Jupiter\'s moons in 1676. You can do it in a microwave oven with a plate of chocolate: the melted spots sit half a wavelength apart, and wavelength × frequency (on the label) gives the speed of light.'],
- ['So looking far away is looking back in time.','Follows from the line above. Sunlight is 8 minutes old; light from the nearest big galaxy is 2.5 million years old.'],
- ['Light spreads out, so it dims with distance.','Pure geometry, worked out below. Check it with a torch and a wall.'],
+ ['Light travels at a fixed, finite speed.','Ole Rømer timed it from Jupiter\'s moons in 1676. You can do it in a microwave oven with a plate of chocolate: the melted spots sit half a wavelength apart, so double the gap is one whole wave. The label says how many waves go by each second (2,450 million). Multiply the two and you get the speed.'],
+ ['So looking far away is looking back in time.','Follows from the line above. Sunlight is 8 minutes old. Light from the nearest big galaxy is 2.5 million years old, so we say it\'s 2.5 million light-years away. A light-year is how far light gets in a year, about 9.5 trillion km.'],
+ ['Light spreads out, so it dims with distance.','Worked out below. Check it with a torch and a wall.'],
  ['Atoms out there are the same as atoms here.','Checked directly: distant galaxies show the exact barcodes of hydrogen and calcium we see in a lab, just stretched.'],
  ['Squeezed gas heats up; hot things glow in a known way.','Pump a bike tyre. Look at a stove element. Both are on this page.']
 ].map(r=>`<div class="lrow"><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
@@ -672,14 +670,14 @@ $('nn').addEventListener('input',nucUI);
 $('notCards').innerHTML=[
  ['Not an explosion in space','Nothing flew out from a spot into empty space. Space itself stretched, everywhere at once. That\'s why there\'s no centre to point at.'],
  ['Not necessarily a point','The part we can see was once tiny. The whole universe may be infinite, and may always have been: infinite and squeezed, then infinite and stretched.'],
- ['Nothing about "before" or "why"','The working stops where the temperature and density get so extreme that our physics breaks. The theory describes everything after that. What came before, if "before" even means anything, is unknown.'],
+ ['Nothing about "before" or "why"','The working stops where everything is so hot and so squeezed that our physics breaks down. The theory describes everything after that. What came before, if "before" even means anything, is unknown.'],
  ['Not "13.8 billion light-years across"','Space kept stretching while the light was on its way. The oldest light we see left matter that is now about 46 billion light-years away.']
 ].map(c=>`<div class="card"><h3>${c[0]}</h3><p>${c[1]}</p></div>`).join('');
 $('steps').innerHTML=[
  ['1912','Henrietta Leavitt finds the Cepheid rule: pulse period tells true brightness. Vesto Slipher starts measuring galaxy redshifts.'],
  ['1922','Alexander Friedmann shows Einstein\'s gravity allows a universe that expands.'],
  ['1927','Georges Lemaître puts expansion and redshifts together. In 1931 he suggests running it all the way back, to what he called a "primeval atom".'],
- ['1929','Edwin Hubble publishes the distance-speed line, with a slope too big by a factor of about seven.'],
+ ['1929','Edwin Hubble publishes the distance-speed line, with a line about seven times too steep.'],
  ['1948','Alpher, Herman and Gamow work out the helium recipe and predict a leftover glow of about 5 K. Bondi, Gold and Hoyle propose the rival steady state.'],
  ['1965','Penzias and Wilson find the 3 K microwave hiss. The steady state never recovers.'],
  ['1990','The COBE satellite measures the glow\'s spectrum: a perfect curve at 2.725 K.']
