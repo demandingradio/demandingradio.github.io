@@ -1,4 +1,4 @@
-// Carriage: the three cats aboard, and what they do all day. Each has its own stretch of the train and the places in it that it
+// Carriage: the two cats aboard, and what they do all day. Each has its own stretch of the train and the places in it that it
 // likes. It sleeps, sits, washes and watches; when it's had enough it gets up, stretches and walks to another. It gives up its
 // place to anybody who comes to sit there, and it can be stroked. The body is cat-body.js; how it moves is cat-moves.js.
 import * as THREE from '../vendor/three.module.js';
@@ -20,14 +20,9 @@ const WHO = {
   grey: { pace: 0.52, shy: true, start: 0,
     places: [sill(5.85, FWD), sill(11.7, BACK), seat(13, 0.12, 7.45, 0.472, FWD, [-0.55, 7.45]), hearth(7.1, ['sit', 'loaf', 'wash']),
       seat(11, 0.68, 8.7, 0.482, COR, [0.05, 8.7]), { k: 13, x: 0.75, u: 4.6, y: 0, face: WIN, does: ['sit', 'wash', 'loaf'] }] },
-  ragdoll: { pace: 0.46, start: 0,
+  ragdoll: { pace: 0.46, follows: true, start: 0,
     places: [runner(16, 5.4, BACK), hearth(7.75, ['side', 'curl', 'loaf', 'side']), seat(11, 0.75, 10.4, 0.497, COR, [0.05, 10.4]), runner(16, 13.0, FWD),
       runner(17, 8.6, BACK), runner(18, 12.0, FWD)] },
-  ginger: { pace: 0.6, follows: true, start: 1,
-    places: [{ k: 9, x: -1.96, u: 15.7, y: 0, face: WIN, does: ['sit', 'wash', 'sit', 'loaf'] },
-      { k: 10, x: 0.42, u: 2.9, y: 1.072, face: BACK, up: [-0.35, 2.9], does: ['loaf', 'sit', 'wash', 'side'] },
-      seat(10, -1.66, 17.65, 0.472, WIN, [-0.95, 17.65]), { k: 12, x: -0.02, u: 20.4, y: 0, face: WIN, does: ['sit', 'loaf', 'sit'] },
-      seat(12, 0.95, 17.6, 0.532, COR, [0.35, 17.6]), { k: 9, x: -1.6, u: 14.65, y: 0, face: COR, does: ['wash', 'loaf', 'sit'] }] },
 };
 export const CATS = Object.keys(WHO);
 const pick = (a) => a[Math.floor(Math.random() * a.length)], FOR = { sit: [14, 40], loaf: [40, 110], curl: [90, 200], side: [50, 120], wash: [9, 20] };
@@ -183,7 +178,7 @@ export async function makeCats(ctx) {
         else { m.pose = toP < 1.25 && t > 1.5 ? 'sit' : 'stand'; m.rate = 3.5; if (toP > 0.3) turnTo(me, Math.atan2(P.x - me.x, P.z - me.z), dt * 1.8); }
       }
       // it steps aside for whoever it meets in a corridor
-      let want = 0; if (state === 'walk' && seen) { want = aside(P); for (const q of people) want = aside(q) || want; } side = damp(side, want, 4, dt);
+      let want = 0; if (state === 'walk' && seen) { want = aside(P); for (const q of people) want = aside(q) || want; for (const c of cats) if (c.me !== me) want = aside(c.me) || want; } side = damp(side, want, 4, dt);
       const vis = seen; body.root.visible = vis; box.visible = vis; if (!vis) { shown = false; return; }
       m.speed = speed / body.h.size; m.turn = clamp(dt > 0 ? wrap(me.yaw - yaw0) / dt * 0.35 : 0, -1, 1);
       body.root.position.set(me.x + side * Math.cos(me.yaw), me.y, me.z - side * Math.sin(me.yaw)); body.root.rotation.y = me.yaw;

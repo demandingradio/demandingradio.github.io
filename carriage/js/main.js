@@ -78,7 +78,8 @@ let computer = null;     // the old computer you can write programs on, in the s
 let books = null;        // the books you make yourself, and where you've put them (own-books.js)
 let typewriter = null;   // the typewriter you write them on, in the library car (typewriter.js)
 let mice = null;         // the tunnels all round the train, and being a mouse in them (mice.js)
-let cats = null;         // the three cats (cats.js)
+let cats = null;         // the two cats (cats.js)
+let crash = null, skyArt = null, laid = null;      // the train crash, once it has begun (crash.js), and what it needs from here
 let film = null, dawn = 0.35;       // the film before the game (opening.js); how dark the picture is until you begin
 let inTunnel = 0;
 const you = makeYou((a, b) => toast(a, b));       // your energy, and what you've had to drink (you.js)
@@ -235,6 +236,22 @@ function updateHelp() {
   $('help').innerHTML = h;
 }
 
+// ---------- the crash ----------
+// it can begin at any moment once you're aboard; from then on it runs in place of a frame (crash.js, fetched only when it's wanted).
+// To try it: put ?crash on the end of the address, and press K when you're ready. (Without that there's no key for it)
+async function setOff() {
+  if (crash || setOff.on || !started || film) return; setOff.on = true;
+  try {
+    const { makeCrash } = await import('./crash.js');
+    crash = makeCrash({ C: window.CARRIAGE, farCam, passes, collide, sky: skyArt, tables: () => laid, snd,
+      now: () => ({ t, speed, hours, travelAbs, inTunnel, exposure: frame.exp || 1, wet: frame.wet || 0, drops: room.winDrops.some((d) => d.visible) }) });
+  } catch (err) { console.warn('no crash:', err); setOff.on = false; }
+}
+if (new URLSearchParams(location.search).has('crash')) {
+  import('./crash.js').catch(() => {});
+  addEventListener('keydown', (e) => { if (e.code === 'KeyK' && started && !setOff.on) { e.stopImmediatePropagation(); setOff(); } }, true);
+}
+
 // ---------- movement ----------
 function collide() {
   const r = 0.22;
@@ -326,7 +343,7 @@ async function boot() {
   } catch (err) { console.warn('the library stays shut:', err.message); }      // (it can still open a book of your own)
   status('laying the line'); await nextFrame();
   status('fetching the sky'); await nextFrame();
-  const [sky, ground, trees] = await outside, assets = { sky, ground, trees };
+  const [sky, ground, trees] = await outside, assets = { sky, ground, trees }; skyArt = sky;
   world = buildWorld(scene, assets, renderer); setLayer(world.world, L_OUT); setLayer(world.sky, L_OUT);
   world.world.traverse((o) => { if (o.material) o.material.envMapIntensity = 0; });
   world.hemi.layers.set(L_OUT);
@@ -359,7 +376,7 @@ async function boot() {
         if (keys.has('KeyT')) y.add('fast'); for (const s of you.states()) y.add(s); return y; } };
     try { cast = await makeCast({ ...ctx, june: () => wife, snd: () => snd }); } catch (err) { console.warn('no crew:', err); cast = null; }
     wife = await makeJune({ ...ctx, quiet: () => !!(cast && cast.busy()), cast: () => cast, snd: () => snd, bookTitle: () => (lib && lib.carrying !== null ? lib.books[lib.carrying].w.title : books && books.carrying ? books.carrying.title || (books.title && books.title()) : null), fov: () => cam.fov });
-    tables = layTables(scene, train);
+    tables = layTables(scene, train); laid = scene.children[scene.children.length - 1];
   } catch (err) { console.warn('she missed the train:', err); wife = null; }
   status('letting the cats out'); await nextFrame();
   try {
@@ -451,6 +468,7 @@ function frame(ms) {
   const real = last ? clamp((ms - last) / 1000, 0.0001, 0.05) : 0.016, dt = real * (mice ? mice.slow : 1); last = ms; t += dt;
   if (!room) return;
   if (film && film.on) { film.step(real); return; }        // (the train waits: no time passes)
+  if (crash && crash.frame(real)) return;
   if (melting > 0) post.oldK = melting = Math.max(0, melting - real / 3.2);
   dawn = damp(dawn, started ? 0 : 0.35, started ? 2.2 : 1.1, real);
   // the train: steady, with a slow breathing in speed
@@ -543,6 +561,7 @@ function frame(ms) {
   const dayExp = 0.82 * THREE.MathUtils.clamp(Math.pow(2.2 / Math.max(ws.lightL || 2.2, 0.05), 0.4), 1, 1.9);
   const target = lerp(1.9 - lampsOn * 0.5, dayExp, dayK * (1 - ws.inTunnel));
   frame.exp = damp(frame.exp || target, target, 1.2, dt);
+  if (crash) crash.dim();
   if (scope && scope.draw(dt, ws.inTunnel)) return;            // (at the eyepiece there's only the sky)
   passes.through = !!(mice && mice.on); world.see(farCam);
   const small = mice ? mice.look(frame.exp) : null; if (small) mice.cut(cam);
@@ -572,6 +591,7 @@ window.CARRIAGE = {
   }, get typewriter() {
     return typewriter;
   },
+  get crash() { return crash; }, setOff,
   get film() { return film; }, get focus() { return focus; }, get hand() { return hand; }, get tv() { return tv; }, get mice() { return mice; }, get cats() { return cats; },
   // the Game Boy and the console, by the names the tests know
   get G() { return hand.G; }, get C() { return hand.C; }, get emu() { return hand.emu; }, get ps() { return tv.ps; }, get PSM() { return tv.PSM; },

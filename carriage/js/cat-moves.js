@@ -55,19 +55,13 @@ const TOM = {
     lids: 0.44 },
 };
 TOM.wash = { ...TOM.sit, p: [0.02, 0.06, 0.12, 0.62, 0.72], FR: [-0.012, 0.142, 0.122, 0.55], lids: 1, ears: -0.15 };
-// the ginger one is tubby, and sits up straight over its stomach
-const RED = {
-  sit: { ...POSES.sit, h: [0, 0.078, -0.070], o: [0, -0.54, 0], p: [-0.03, 0.0, 0.05, 0.12, 0.40], FL: [0.021, 0.012, 0.092, 0], FR: [-0.021, 0.012, 0.092, 0],
-    HL: [0.050, 0.012, -0.004, -1.30], HR: [-0.050, 0.012, -0.004, -1.30] },
-};
-RED.wash = { ...RED.sit, p: [0.02, 0.06, 0.12, 0.62, 0.78], FR: [-0.012, 0.138, 0.118, 0.55], lids: 1, ears: -0.15 };
 const flat = (P) => [...P.h, ...P.o, ...P.p, ...P.y, ...P.r, ...P.FL, ...P.FR, ...P.HL, ...P.HR, ...P.tail, P.lids, P.ears], H = 0, O = 3, PP = 6, YY = 11,
   RR = 16, F = 21, T = 37, LID = 41, EAR = 42;
-for (const S of [POSES, STOUT, TOM, RED]) for (const k in S) if (!Array.isArray(S[k])) S[k] = flat(S[k]);
+for (const S of [POSES, STOUT, TOM]) for (const k in S) if (!Array.isArray(S[k])) S[k] = flat(S[k]);
 export const HEIGHT = { stand: 0.3, sit: 0.36, loaf: 0.17, curl: 0.12, side: 0.13 };
 
 export function makeMoves(cat) {
-  const own = cat.h.stance ? { ...POSES, ...({ tom: TOM, red: RED }[cat.h.hold] || STOUT) } : POSES,
+  const own = cat.h.stance ? { ...POSES, ...(cat.h.hold === 'tom' ? TOM : STOUT) } : POSES,
     J = Object.fromEntries(Object.entries(cat.h.joints).map(([k, v]) => [k, V(v)])), B = cat.bones, up = cat.h.up, now = [...own.stand],
     E = new THREE.Euler(0, 0, 0, 'YXZ');
   const at = {}, q = {}; for (const b of cat.h.bones) { at[b] = new THREE.Vector3(); q[b] = new THREE.Quaternion(); }
