@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>entanglement thumb</title>
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #0e1013; } canvas { display: block; }</style>
+</head><body>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+  // The Missing Instructions: a source between two polarizers, an entangled pair flying out,
+  // both lamps lit, and the record of matching pairs along the bottom.
+  const c = document.getElementById('c'), g = c.getContext('2d'), D = Math.PI / 180, TAU = Math.PI * 2;
+  const BLUE = '#58c4dd', GOLD = '#f0ac5f', YEL = '#ffe066', TEAL = 'rgba(92,208,179,.24)', RED = 'rgba(252,98,85,.28)';
+  g.fillStyle = '#0e1013'; g.fillRect(0, 0, 960, 540);
+  // faint cos² curve behind everything
+  g.strokeStyle = 'rgba(255,224,102,.10)'; g.lineWidth = 3; g.beginPath();
+  for (let x = 0; x <= 960; x += 4) { const y = 70 + (1 - Math.cos((x / 960) * 180 * D) ** 2) * 330; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  const cy = 230, cx = 480, R = 92, pA = 215, pB = 745, lA = 62, lB = 898;
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(lA, cy); g.lineTo(lB, cy); g.stroke();
+  function wave(x0, x1, col, ph) {
+    g.strokeStyle = col; g.lineWidth = 3; g.beginPath();
+    const n = 60;
+    for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, f = Math.sin(Math.PI * i / n), y = cy + Math.sin(i * 0.55 + ph) * 13 * f; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  }
+  wave(cx - 75, pA + R + 16, BLUE, 0); wave(cx + 75, pB - R - 16, GOLD, 0);
+  wave(pA - R - 14, lA + 30, BLUE, 1.2); wave(pB + R + 14, lB - 30, GOLD, 1.2);
+  function polar(px, dg, col) {
+    g.save(); g.beginPath(); g.arc(px, cy, R, 0, TAU);
+    const gr = g.createLinearGradient(px - R, cy - R, px + R, cy + R); gr.addColorStop(0, 'rgba(120,150,175,.22)'); gr.addColorStop(1, 'rgba(30,38,48,.5)');
+    g.fillStyle = gr; g.fill(); g.clip();
+    const th = dg * D, ux = Math.cos(th), uy = -Math.sin(th), nx = -uy, ny = ux;
+    g.strokeStyle = 'rgba(236,232,223,.22)'; g.lineWidth = 1.5;
+    for (let k = -7; k <= 7; k++) { const o = k * R / 7.5; g.beginPath(); g.moveTo(px + nx * o - ux * R, cy + ny * o - uy * R); g.lineTo(px + nx * o + ux * R, cy + ny * o + uy * R); g.stroke(); }
+    g.restore();
+    g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.arc(px, cy, R, 0, TAU); g.stroke();
+    g.lineWidth = 6; g.beginPath(); g.moveTo(px - ux * R * 1.18, cy - uy * R * 1.18); g.lineTo(px + ux * R * 1.18, cy + uy * R * 1.18); g.stroke();
+  }
+  polar(pA, 64, BLUE); polar(pB, 82, GOLD);
+  function lamp(px, col) {
+    const gr = g.createRadialGradient(px, cy, 0, px, cy, 78); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.globalAlpha = .75; g.beginPath(); g.arc(px, cy, 78, 0, TAU); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = col; g.beginPath(); g.arc(px, cy, 20, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(px - 6, cy - 6, 6, 0, TAU); g.fill();
+  }
+  lamp(lA, BLUE); lamp(lB, GOLD);
+  const sg = g.createRadialGradient(cx, cy, 0, cx, cy, 120); sg.addColorStop(0, '#fffbe0'); sg.addColorStop(.22, 'rgba(255,224,102,.9)'); sg.addColorStop(1, 'rgba(255,224,102,0)');
+  g.fillStyle = sg; g.beginPath(); g.arc(cx, cy, 120, 0, TAU); g.fill();
+  // record strip
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const N = 46, step = 19, x0 = (960 - N * step) / 2, y0 = 420;
+  for (let i = 0; i < N; i++) {
+    const a = rnd() < .5, same = rnd() < .82, b = same ? a : !a, x = x0 + i * step + step / 2;
+    g.fillStyle = same ? TEAL : RED; g.fillRect(x - 8, y0 - 15, 16, 58);
+    for (const [v, col, y] of [[a, BLUE, y0], [b, GOLD, y0 + 28]]) {
+      g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2.2; g.beginPath(); g.arc(x, y, 6, 0, TAU);
+      v ? g.fill() : g.stroke();
+    }
+  }
+  const v = g.createRadialGradient(480, 250, 160, 480, 270, 620); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
+  g.fillStyle = v; g.fillRect(0, 0, 960, 540);
+</script>
+</body></html>

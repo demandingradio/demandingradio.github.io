@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Password Test - Monday Jeffrey</title>
+  <link rel="stylesheet" href="../assets/win95.css">
+  <style>
+    .window { width: 820px; max-width: 96vw; }
+    .pt-body {
+      background: #000;
+      height: min(600px, calc(100vh - 150px));
+      overflow-y: auto;
+      cursor: text;
+    }
+    .term {
+      padding: 10px 12px 16px;
+      font-family: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #cfcfcf;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .term .l { min-height: 1.45em; }
+    .c-dim  { color: #7d7d7d; }
+    .c-ok   { color: #33ff66; }
+    .c-info { color: #66ccff; }
+    .c-warn { color: #ffcc33; }
+    .c-bad  { color: #ff5555; }
+    .c-hi   { color: #ffffff; font-weight: bold; }
+    .live   { color: #8fb0b0; }
+    .prompt-row { display: flex; align-items: center; }
+    .prompt-row .ps { color: #33ff66; white-space: pre; }
+    .prompt-row input {
+      flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+      color: #ffffff; font: inherit; caret-color: #33ff66; padding: 0;
+    }
+    .prompt-row input:disabled { visibility: hidden; }
+  </style>
+</head>
+<body>
+  <div class="desktop"></div>
+
+  <div class="window" data-title="Password Test" data-icon="🔐" data-close-href="../index.html">
+    <div class="title-bar">
+      <div class="title-bar-text">
+        <span>🔐</span><span id="window-title-text">Password Test</span>
+      </div>
+      <div class="title-bar-buttons">
+        <div class="title-btn minimize">_</div>
+        <div class="title-btn maximize">□</div>
+        <div class="title-btn close">×</div>
+      </div>
+    </div>
+
+    <div class="pt-body" id="body">
+      <div class="term" id="term">
+        <div id="log"></div>
+        <div id="live" class="l live"></div>
+        <div class="prompt-row">
+          <span class="ps" id="ps"></span>
+          <input id="cmd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="terminal input">
+        </div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-cell" id="status-text">Ready. Type help.</div>
+      <div class="status-cell" id="status-clock" style="text-align:right; flex:0 0 auto; min-width:54px;">--:--</div>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <a href="../index.html" class="start-btn"><span>⊞</span> Start</a>
+    <div class="taskbar-divider"></div>
+    <div class="taskbar-apps"></div>
+    <div class="clock"></div>
+  </div>
+
+  <script src="common-passwords.js"></script>
+  <script src="../assets/win95.js"></script>
+  <script>
+  /* ============================================================
+   * PASSWORD TEST - Monday Jeffrey edition (CLI)
+   *
+   * The page plays the attacker. It generates guesses in the order
+   * a real cracker would (cheapest first) and compares each one with
+   * your password. The guess COUNT is exact: it is the number of
+   * strings tried before yours.
+   *   - Small searches are really run, guess by guess.
+   *   - Huge brute-force searches are run for a few seconds, then the
+   *     exact position of your password in the same ordering is computed
+   *     by arithmetic (and cross-checked against the real run when the
+   *     search is small enough to finish).
+   * Only the attacker's SPEED is modelled (the "rig"). 100% client-side:
+   * nothing is sent or stored.
+   * ============================================================ */
+  (function () {
+    'use strict';
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    // ---------- Attacker rigs (guesses per second) ----------
+    const RIGS = [
+      { id:'online_lock', short:'online, locked out',        label:'Online login, lockouts on (~10/sec)',            rate:10 },
+      { id:'online',      short:'online, no lockout',        label:'Online login, no lockout (~1 thousand/sec)',     rate:1e3 },
+      { id:'bcrypt',      short:'stolen DB, slow hash',      label:'Stolen database, bcrypt-class hash, 1 GPU (~20 thousand/sec)', rate:2e4 },
+      { id:'fast1gpu',    short:'stolen DB, fast hash, 1 GPU', label:'Stolen database, fast hash, 1 GPU (~10 billion/sec)', rate:1e10 },
+      { id:'cluster',     short:'stolen DB, GPU cluster',    label:'Stolen database, GPU cluster (~1 trillion/sec)', rate:1e12 }
+    ];
+    let rigIdx = 3;
+    const BRUTE_BUDGET_MS = 5000;     // real brute-force time before we switch to exact arithmetic
+
+    // ---------- Word lists ----------
+    const COMMON_FALLBACK = (
+      'password 123456 123456789 12345678 12345 1234567 1234567890 qwerty abc123 ' +
+      'password1 iloveyou 111111 123123 admin letmein welcome monkey 1234 dragon ' +
+      'sunshine master 000000 qwerty123 football baseball superman batman trustno1 ' +
+      'hello whatever princess starwars login passw0rd zaq12wsx qazwsx michael jordan'
+    ).split(/\s+/);
+    function dedupArr(arr) {
+      const seen = new Set(), out = [];
+      arr.forEach(w => { if (w && !seen.has(w)) { seen.add(w); out.push(w); } });
+      return out;
+    }
+    const COMMON = dedupArr(
+      ((window.PT_COMMON_PASSWORDS && window.PT_COMMON_PASSWORDS.length)
+        ? (Array.isArray(window.PT_COMMON_PASSWORDS) ? window.PT_COMMON_PASSWORDS
+                                                     : String(window.PT_COMMON_PASSWORDS).split(/\r?\n/))
+        : COMMON_FALLBACK).map(s => s.toLowerCase())
+    );
+    const WORDS = dedupArr((
+      'dragon monkey sunshine shadow master football baseball superman batman princess ' +
+      'flower summer winter spring autumn orange purple silver golden diamond cookie ' +
+      'pepper ginger coffee butter guitar rocket thunder lightning wizard knight castle ' +
+      'forest river ocean mountain tiger lion eagle falcon panda koala wombat kangaroo ' +
+      'cricket rabbit turtle dolphin shark whale phoenix unicorn ninja samurai viking ' +
+      'pirate captain soldier hunter ranger hello welcome freedom liberty justice victory ' +
+      'legend hero angel devil demon ghost spirit magic dream happy lucky sunny cloud ' +
+      'storm frost flame ember blaze steel iron copper bronze crystal marble jasmine rose ' +
+      'lily daisy violet apple mango cherry banana grape lemon melon peach school teacher ' +
+      'doctor nurse police money house garden window laptop phone music piano violin drums ' +
+      'whiskey pizza burger bacon cheese chicken monster trooper galaxy nebula comet ' +
+      'michael jennifer jessica ashley amanda sarah michelle daniel david james robert ' +
+      'john william thomas charlie george andrew joshua matthew anthony emma olivia sophia ' +
+      'bella lucas oscar jack harry oliver charlotte isabella liam noah ava mia ' +
+      'sydney melbourne brisbane adelaide perth canberra bondi outback dingo emu ' +
+      'kookaburra vegemite collingwood carlton essendon hawthorn richmond geelong ' +
+      'jeffrey monday'
+    ).toLowerCase().split(/\s+/));
+    const DICT = dedupArr(COMMON.concat(WORDS));
+    const KEYWALKS = (
+      'qwerty qwertyuiop qwertyui asdf asdfg asdfgh asdfghjkl zxcv zxcvb zxcvbn zxcvbnm ' +
+      'qazwsx qazwsxedc 1qaz2wsx 1qaz2wsx3edc 1q2w3e 1q2w3e4r 1q2w3e4r5t qweasd qweasdzxc ' +
+      'poiuy poiuyt lkjh lkjhg mnbvc mnbvcxz qweqwe asdasd 147258 159753 12345qwert ' +
+      'qwer 4321 abcd 1234 0987 09876 098765 0123456789'
+    ).split(/\s+/);
+
+    // ---------- Guess generators (the attacker's real ordering) ----------
+    let curWord = '', curIdx = -1;          // set by the rules generator so we can report the base word
+
+    function* genCommon() { for (const w of COMMON) yield w; }
+
+    function* genPatterns() {
+      const rows = ['abcdefghijklmnopqrstuvwxyz', '0123456789', '1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', '!@#$%^&*()'];
+      for (const row of rows) {
+        for (const r of [row, [...row].reverse().join('')]) {
+          for (let len = 4; len <= r.length; len++) {
+            for (let s = 0; s + len <= r.length; s++) {
+              const piece = r.slice(s, s + len);
+              yield piece;
+              if (/[a-z]/.test(piece)) yield piece.toUpperCase();
+            }
+          }
+        }
+      }
+      for (const w of KEYWALKS) yield w;
+      const ab = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      for (let n = 3; n <= 12; n++) for (const c of ab) yield c.repeat(n);
+      for (const a of ab) for (const b of ab) for (let k = 2; k <= 6; k++) yield (a + b).repeat(k);
+      for (let i = 0; i < 1000; i++) { const b = String(i).padStart(3, '0'); for (let k = 2; k <= 4; k++) yield b.repeat(k); }
+    }
+
+    const L_A = {a:'@', e:'3', i:'1', o:'0', s:'$'};
+    const L_B = {a:'@', e:'3', i:'1', o:'0'};
+    const L_C = {a:'4', e:'3', i:'1', o:'0', s:'5'};
+    const leet = (w, m) => { let o = ''; for (const c of w) o += m[c] || c; return o; };
+    const capw = w => w ? w[0].toUpperCase() + w.slice(1) : w;
+    const SUFFIX = (function () {
+      const s = [''];
+      for (let i = 0; i < 10; i++) s.push(String(i));
+      for (let i = 0; i < 100; i++) s.push(String(i).padStart(2, '0'));
+      for (let y = 1950; y <= 2030; y++) s.push(String(y));
+      ['123','1234','12345','321','007','!','@','#','$','%','^','&','*','?','.','-','_','!!','!!!',
+       '123!','1!','12!','1234!','!1','!@#'].forEach(x => s.push(x));
+      return dedupArr(s);
+    })();
+    function* genRules() {
+      for (let i = 0; i < DICT.length; i++) {
+        const w = DICT[i];
+        curWord = w; curIdx = i;
+        const bases = new Set([w, capw(w), w.toUpperCase()]);
+        for (const m of [L_A, L_B, L_C]) { const l = leet(w, m); if (l !== w) { bases.add(l); bases.add(capw(l)); } }
+        for (const b of bases) for (const s of SUFFIX) yield b + s;
+      }
+    }
+
+    // ---------- Brute force: a real incremental search, plus its exact arithmetic ----------
+    const LOWER = 'abcdefghijklmnopqrstuvwxyz', UPPER = LOWER.toUpperCase(), DIGIT = '0123456789';
+    const SYM = ' !"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+    function profile(pw) {
+      let lo = false, up = false, di = false, sy = false, na = false;
+      for (const ch of pw) {
+        const c = ch.codePointAt(0);
+        if (c > 126 || c < 32) na = true;
+        else if (ch >= 'a' && ch <= 'z') lo = true;
+        else if (ch >= 'A' && ch <= 'Z') up = true;
+        else if (ch >= '0' && ch <= '9') di = true;
+        else sy = true;
+      }
+      let alpha = ''; const classes = [];
+      if (lo) { alpha += LOWER; classes.push('a-z'); }
+      if (up) { alpha += UPPER; classes.push('A-Z'); }
+      if (di) { alpha += DIGIT; classes.push('0-9'); }
+      if (sy) { alpha += SYM;   classes.push('symbols'); }
+      if (na) classes.push('non-ASCII');
+      return { alpha, R: alpha.length + (na ? 100 : 0), classes, na };
+    }
+    function bruteSpace(R, L) { let t = 0n, p = 1n; const r = BigInt(R); for (let k = 1; k <= L; k++) { p *= r; t += p; } return t; }
+    function bruteRank(pw, alpha) {
+      const R = BigInt(alpha.length); const chars = [...pw]; const L = chars.length;
+      let v = 0n; for (const ch of chars) v = v * R + BigInt(alpha.indexOf(ch));
+      return bruteSpace(alpha.length, L - 1) + v + 1n;
+    }
+    class Brute {
+      constructor(alpha, target, L) {
+        this.A = alpha; this.R = alpha.length; this.t = target; this.L = L;
+        this.len = 1; this.pre = []; this.ps = ''; this.d = 0;
+        this.count = 0; this.found = false; this.last = '';
+      }
+      step(limit) {
+        const A = this.A, R = this.R, t = this.t;
+        let left = limit;
+        while (left > 0 && !this.found && this.len <= this.L) {
+          const ps = this.ps; let d = this.d; const end = Math.min(R, d + left); let c = '';
+          for (; d < end; d++) { c = ps + A[d]; if (c === t) { this.found = true; d++; break; } }
+          const used = d - this.d;
+          this.count += used; left -= used; this.d = d;
+          if (c) this.last = c;
+          if (this.found) return;
+          if (this.d >= R) { this.d = 0; this.advance(); }
+        }
+      }
+      advance() {
+        const R = this.R; let i = this.pre.length - 1;
+        while (i >= 0) { if (++this.pre[i] < R) break; this.pre[i] = 0; i--; }
+        if (i < 0) { this.len++; this.pre = new Array(this.len - 1).fill(0); }
+        this.ps = this.pre.map(k => this.A[k]).join('');
+      }
+    }
+
+    // ---------- Number formatting (BigInt / log10 safe) ----------
+    const fmtN = n => Number(n).toLocaleString('en-US');
+    function bigLog10(b) {
+      if (b <= 0n) return -Infinity;
+      const s = b.toString();
+      if (s.length <= 15) return Math.log10(Number(b));
+      return Math.log10(Number(s.slice(0, 15))) + (s.length - 15);
+    }
+    function fmtBig(b) {
+      if (b < 1000000000000000n) return Number(b).toLocaleString('en-US');
+      const s = b.toString();
+      return s[0] + '.' + s.slice(1, 3) + ' × 10^' + (s.length - 1);
+    }
+    function fmtLog10(l) {                 // log10(value) -> readable
+      if (l < 15) return Math.round(Math.pow(10, l)).toLocaleString('en-US');
+      const e = Math.floor(l); return Math.pow(10, l - e).toFixed(2) + ' × 10^' + e;
+    }
+    function fmtPct(l10ratio) {            // log10(fraction) -> "x %"
+      const l = l10ratio + 2;
+      if (l >= -3) return Math.pow(10, l).toFixed(4) + ' %';
+      const e = Math.floor(l); return Math.pow(10, l - e).toFixed(2) + ' × 10^' + e + ' %';
+    }
+    const SCALE = {3:'thousand',6:'million',9:'billion',12:'trillion',15:'quadrillion',18:'quintillion',
+                   21:'sextillion',24:'septillion',27:'octillion',30:'nonillion',33:'decillion'};
+    function scaleWord(l10, unit) {
+      const e = Math.floor(l10);
+      if (e < 3) { const v = Math.pow(10, l10); const n = v < 10 ? Math.round(v * 10) / 10 : Math.round(v); return n.toLocaleString('en-US') + ' ' + unit; }
+      const g = Math.min(33, Math.floor(e / 3) * 3);
+      return (Math.round(Math.pow(10, l10 - g) * 10) / 10) + ' ' + SCALE[g] + ' ' + unit;
+    }
+    const AGE_UNIVERSE_L10 = Math.log10(1.38e10);
+    function approx(n) { return n < 10 ? (Math.round(n * 10) / 10) + '' : Math.round(n).toLocaleString('en-US'); }
+    function humanTime(l10sec) {
+      if (l10sec < -0.3) return 'instantly';
+      const sec = Math.pow(10, l10sec);
+      if (sec < 1) return 'under a second';
+      if (sec < 60) return approx(sec) + ' seconds';
+      if (sec < 3600) return approx(sec / 60) + ' minutes';
+      if (sec < 86400) return approx(sec / 3600) + ' hours';
+      if (sec < 2.63e6) return approx(sec / 86400) + ' days';
+      if (sec < 3.156e7) return approx(sec / 2.63e6) + ' months';
+      const ly = l10sec - Math.log10(3.156e7);
+      if (ly > AGE_UNIVERSE_L10 + 0.05) return 'longer than the age of the universe (≈ ' + scaleWord(ly - AGE_UNIVERSE_L10, 'times over') + ')';
+      return scaleWord(ly, 'years');
+    }
+    const timeFor = (l10guesses, rate) => humanTime(l10guesses - Math.log10(rate));
+    function band(l10sec) {
+      if (l10sec < 0)     return { cls:'c-bad',  name:'INSTANTLY CRACKED' };
+      if (l10sec < 3.556) return { cls:'c-bad',  name:'VERY WEAK' };
+      if (l10sec < 6.42)  return { cls:'c-warn', name:'WEAK' };
+      if (l10sec < 9.5)   return { cls:'c-warn', name:'MODERATE' };
+      if (l10sec < 17.64) return { cls:'c-ok',   name:'STRONG' };
+      return                     { cls:'c-ok',   name:'VERY STRONG' };
+    }
+
+    // ---------- Terminal ----------
+    const PROMPT = 'jeffrey@pw:~$ ';
+    let mode = 'cmd';            // cmd | pw | busy
+    let reveal = false, aborted = false;
+    const history = []; let hpos = 0;
+    const input = $('cmd'), ps = $('ps');
+
+    function out(html, cls) {
+      const d = document.createElement('div');
+      d.className = 'l ' + (cls || '');
+      d.innerHTML = html === '' ? '&nbsp;' : html;
+      $('log').appendChild(d);
+      while ($('log').childNodes.length > 700) $('log').removeChild($('log').firstChild);
+      scroll();
+      return d;
+    }
+    const blank = () => out('');
+    function setLive(html) { $('live').innerHTML = html; scroll(); }
+    function scroll() { const b = $('body'); b.scrollTop = b.scrollHeight; }
+    function setStatus(t) { $('status-text').textContent = t; }
+    function setMode(m) {
+      mode = m;
+      if (m === 'pw')      { ps.textContent = 'password: '; input.type = reveal ? 'text' : 'password'; }
+      else                 { ps.textContent = m === 'busy' ? '' : PROMPT; input.type = 'text'; }
+      input.disabled = (m === 'busy');
+      if (m !== 'busy') input.focus();
+    }
+    const mc = new MessageChannel(); let yres = null;
+    mc.port1.onmessage = () => { const r = yres; yres = null; if (r) r(); };
+    const yieldUI = () => new Promise(r => { yres = r; mc.port2.postMessage(0); });
+
+    // ---------- The attack ----------
+    async function runGen(gen, target, rig) {
+      let count = 0, last = '';
+      const t0 = performance.now();
+      for (;;) {
+        const slice = performance.now();
+        while (performance.now() - slice < 10) {
+          for (let i = 0; i < 4000; i++) {
+            const r = gen.next();
+            if (r.done) return { found: false, count, ms: performance.now() - t0 };
+            last = r.value; count++;
+            if (last === target) return { found: true, count, ms: performance.now() - t0 };
+          }
+        }
+        const ms = performance.now() - t0;
+        setLive('  guesses ' + fmtN(count) + '   ·   ' + approxRate(count, ms) + '   ·   attacker clock ' +
+                timeFor(Math.log10(count), rig.rate) + '   ·   trying: ' + esc(last));
+        await yieldUI();
+        if (aborted) return { aborted: true, count };
+      }
+    }
+    const approxRate = (n, ms) => ms > 0 ? scaleWord(Math.log10(n / (ms / 1000)), '/s here') : '';
+
+    function endAbort() {
+      setLive(''); blank();
+      out('^C  interrupted.', 'c-warn');
+      setStatus('Stopped.'); setMode('cmd');
+    }
+
+    async function crack(pw) {
+      setMode('busy'); aborted = false; setStatus('Attacking…');
+      const rig = RIGS[rigIdx];
+      const L = [...pw].length;
+      const prof = profile(pw);
+      blank();
+      out('target       <b>' + L + '</b> characters, classes: ' + (prof.classes.join(' + ') || 'none'), 'c-info');
+      out('attacker     ' + esc(rig.label), 'c-info');
+      out('note         each guess below is a real string compared with your real password. The hash step is skipped:', 'c-dim');
+      out('             hashing changes how FAST an attacker guesses (that is the rig), not HOW MANY guesses it takes.', 'c-dim');
+
+      const stages = [
+        { name:'common passwords', note: fmtN(COMMON.length) + ' most-used passwords, most popular first', gen: genCommon },
+        { name:'patterns',         note:'keyboard rows, runs (abcdef, 4321), repeats (abab, 111111)', gen: genPatterns },
+        { name:'words + rules',    note: fmtN(DICT.length) + ' words × capitalise / leet-speak / digits / years / symbols', gen: genRules }
+      ];
+      let before = 0n, win = null;
+      const log = [];
+      for (let i = 0; i < stages.length; i++) {
+        const st = stages[i];
+        blank(); out('[stage ' + (i + 1) + '/4] ' + st.name, 'c-info'); out('  ' + st.note, 'c-dim');
+        curWord = ''; curIdx = -1;
+        const r = await runGen(st.gen(), pw, rig);
+        if (r.aborted) return endAbort();
+        setLive('');
+        log.push({ name: st.name, count: r.count, found: r.found });
+        if (r.found) {
+          win = { stage: i + 1, name: st.name, total: before + BigInt(r.count), pos: r.count, word: curWord, idx: curIdx, how: 'searched' };
+          out('  <span class="c-bad">MATCH</span> at guess ' + fmtN(r.count) + ' of this stage  (' + (r.ms / 1000).toFixed(2) + 's of real searching)', 'c-hi');
+          break;
+        }
+        before += BigInt(r.count);
+        out('  no match. ' + fmtN(r.count) + ' guesses tried (' + (r.ms / 1000).toFixed(2) + 's real time)', 'c-dim');
+      }
+
+      let bruteInfo = null;
+      if (!win) {
+        blank(); out('[stage 4/4] brute force', 'c-info');
+        const space = bruteSpace(prof.R, L);
+        out('  every string over your character set (' + prof.R + ' characters), shortest first, lengths 1 to ' + L, 'c-dim');
+        out('  this is the BEST case for the attacker: it is assumed to already know your character set and length.', 'c-dim');
+        out('  keyspace up to length ' + L + ':  ' + fmtBig(space) + ' strings   (' + prof.R + '^' + L + ' + shorter lengths)', 'c-dim');
+        if (prof.na) {
+          const est = space / 2n;
+          out('  non-ASCII characters: exact ordering is undefined, so the expected (average) position is used.', 'c-warn');
+          win = { stage: 4, name: 'brute force', total: before + est, how: 'estimated' };
+          bruteInfo = { space, R: prof.R };
+        } else {
+          const rank = bruteRank(pw, prof.alpha);
+          out('  your password sits at position ' + fmtBig(rank) + ' in that order  (computed exactly with big-integer maths)', 'c-dim');
+          const br = new Brute(prof.alpha, pw, L);
+          const t0 = performance.now();
+          out('  now running the search for real (up to ' + (BRUTE_BUDGET_MS / 1000) + 's)…', 'c-dim');
+          while (!br.found && performance.now() - t0 < BRUTE_BUDGET_MS) {
+            const s = performance.now();
+            while (performance.now() - s < 10 && !br.found) br.step(20000);
+            const ms = performance.now() - t0;
+            const frac = bigLog10(BigInt(br.count)) - bigLog10(space);
+            setLive('  guesses ' + fmtN(br.count) + '   ·   ' + approxRate(br.count, ms) + '   ·   attacker clock ' +
+                    timeFor(Math.log10(Math.max(1, br.count)), rig.rate) + '   ·   explored ' + fmtPct(frac) +
+                    '   ·   trying: ' + esc(br.last));
+            await yieldUI();
+            if (aborted) return endAbort();
+          }
+          setLive('');
+          if (br.found) {
+            const ok = BigInt(br.count) === rank;
+            out('  <span class="c-bad">MATCH</span> after ' + fmtN(br.count) + ' real guesses in ' + ((performance.now() - t0) / 1000).toFixed(2) + 's', 'c-hi');
+            out('  check: real count ' + (ok ? '=' : '≠') + ' arithmetic position ' + (ok ? '✓' : '✗'), ok ? 'c-ok' : 'c-bad');
+            win = { stage: 4, name: 'brute force', total: before + rank, how: 'searched' };
+          } else {
+            const frac = bigLog10(BigInt(br.count)) - bigLog10(rank);
+            out('  stopped after ' + fmtN(br.count) + ' real guesses (' + fmtPct(frac) + ' of the way to your password).', 'c-warn');
+            out('  the rest is not guessed one by one here: the position computed above IS the number of guesses the attacker needs.', 'c-warn');
+            win = { stage: 4, name: 'brute force', total: before + rank, how: 'computed' };
+          }
+          bruteInfo = { space, R: prof.R, rank };
+        }
+        log.push({ name: 'brute force', count: null, found: true });
+      }
+      report(pw, L, prof, rig, win, log, bruteInfo);
+      setStatus('Done.');
+      setMode('cmd');
+    }
+
+    function report(pw, L, prof, rig, win, log, bruteInfo) {
+      const G = win.total;
+      const l10 = bigLog10(G);
+      const l10sec = l10 - Math.log10(rig.rate);
+      const b = band(l10sec);
+      blank();
+      out('═══════════════════════════ RESULT ═══════════════════════════', 'c-hi');
+      out('verdict          <span class="' + b.cls + '">' + b.name + '</span>', 'c-hi');
+      out('cracked by       ' + win.name + (win.how === 'computed' ? '  (position computed exactly)' : win.how === 'estimated' ? '  (expected position)' : '  (found by search)'));
+      out('guesses needed   <b>' + fmtBig(G) + '</b>   (about ' + l10.toFixed(1) + ' log10, ' + (l10 / Math.log10(2)).toFixed(1) + ' bits)');
+      const space = bruteSpace(prof.R, L);
+      out('random-guess space  ' + fmtBig(space) + '   (' + prof.R + '^' + L + ' and shorter: what a brute-force-only attacker faces)', 'c-dim');
+      out('time at this rig  <b class="' + b.cls + '">' + esc(timeFor(l10, rig.rate)) + '</b>   (' + esc(rig.short) + ')');
+
+      blank();
+      out('same password, different attackers:', 'c-info');
+      RIGS.forEach((r, i) => {
+        const t = timeFor(l10, r.rate);
+        out((i === rigIdx ? ' &gt; ' : '   ') + esc(r.short.padEnd(30)) + esc(scaleWord(Math.log10(r.rate), '/s').padEnd(18)) + esc(t),
+            i === rigIdx ? 'c-hi' : 'c-dim');
+      });
+
+      blank();
+      out('what happened:', 'c-info');
+      const bullets = [];
+      if (win.stage === 1) {
+        bullets.push('It is #' + fmtN(win.pos) + ' on the list of most-used passwords. Attackers try that list first, so the attack was over before it started.');
+      } else if (win.stage === 2) {
+        bullets.push('It is a keyboard walk, run or repeat. These are generated and tried almost for free.');
+      } else if (win.stage === 3) {
+        bullets.push('Base word <b>' + esc(win.word) + '</b> (#' + fmtN(win.idx + 1) + ' in the word list), plus a predictable tweak: capital letter, leet-speak, digits, a year or a symbol.');
+        bullets.push('Word + tweaks has the strength of the <i>word</i>, not of its length. That is why <code>P@ssw0rd2024</code> is weak even though it looks complex.');
+        bullets.push('The rule set here is small. Real attackers run far bigger lists and rules, so a real attacker is faster than this one, not slower.');
+      } else {
+        if (win.how !== 'estimated') {
+          bullets.push('No list, pattern or word rule matched, so the attacker had to fall back to brute force: every string, shortest first.');
+          bullets.push('It is a pure maths problem: ' + prof.R + ' possible characters per slot, ' + L + ' slots. Each extra character multiplies the work by ' + prof.R + '.');
+        }
+      }
+      if (win.stage >= 4 || win.stage === 3) {
+        // length growth lesson
+        const lines = [2, 4, 8].map(k => {
+          const sp = bruteSpace(prof.R, L + k);
+          return '+' + k + ' characters: ' + fmtBig(sp) + ' strings, worst case ' + timeFor(bigLog10(sp), rig.rate);
+        });
+        if (win.stage === 4) bullets.push('Same character set, longer password (worst case at this rig):<br>      ' + lines.map(esc).join('<br>      '));
+      }
+      if (win.stage < 4 && L >= 6) {
+        bullets.push('For contrast: if those ' + L + ' characters had been truly random, the attacker would have faced ' + fmtBig(space) + ' strings.');
+      }
+      bullets.forEach(t => out('  • ' + t));
+      blank();
+      out('Rates are ballpark estimates. Run <b>explain</b> to see what is real and what is modelled, or <b>rig</b> to change the attacker.', 'c-dim');
+      blank();
+    }
+
+    // ---------- Commands ----------
+    const COMMANDS = ['crack', 'rig', 'reveal', 'explain', 'tips', 'clear', 'help', 'exit'];
+    function runCommand(line) {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      const sp = trimmed.indexOf(' ');
+      const cmd = (sp < 0 ? trimmed : trimmed.slice(0, sp)).toLowerCase();
+      const arg = sp < 0 ? '' : trimmed.slice(sp + 1).trim();
+
+      if (cmd === 'crack') {
+        if (!arg) { out('enter a made-up password (Esc to cancel):', 'c-dim'); setMode('pw'); return; }
+        return startCrack(arg);
+      }
+      if (cmd === 'help') {
+        out('commands:', 'c-info');
+        out('  <b>crack</b>            prompt for a password (hidden) and attack it');
+        out('  <b>crack &lt;word&gt;</b>     attack the password you type after it');
+        out('  <b>rig</b> [n]          list attackers, or pick one (rig 3)');
+        out('  <b>reveal</b> on|off    show the password as you type it');
+        out('  <b>explain</b>          what is real here and what is modelled');
+        out('  <b>tips</b>             how to make a strong password');
+        out('  <b>clear</b>            clear the screen');
+        out('  <b>exit</b>             back to the desktop');
+        out('keys: Up/Down history · Tab completes · Ctrl+C or Esc stops an attack', 'c-dim');
+        return;
+      }
+      if (cmd === 'rig') {
+        if (arg) {
+          const n = parseInt(arg, 10);
+          const i = RIGS.findIndex((r, k) => (n && n - 1 === k) || r.id === arg.toLowerCase());
+          if (i < 0) { out('no such attacker: ' + esc(arg), 'c-bad'); return; }
+          rigIdx = i;
+          out('attacker set to: ' + esc(RIGS[i].label), 'c-ok');
+          return;
+        }
+        RIGS.forEach((r, i) => out((i === rigIdx ? ' * ' : '   ') + (i + 1) + '  ' + esc(r.label), i === rigIdx ? 'c-hi' : ''));
+        return;
+      }
+      if (cmd === 'reveal') {
+        if (arg === 'on') reveal = true; else if (arg === 'off') reveal = false; else reveal = !reveal;
+        out('reveal is ' + (reveal ? 'on: the password prompt shows what you type' : 'off: the password prompt is hidden'), 'c-ok');
+        return;
+      }
+      if (cmd === 'clear') { $('log').innerHTML = ''; return; }
+      if (cmd === 'exit') { window.location.href = '../index.html'; return; }
+      if (cmd === 'tips') {
+        out('what actually works:', 'c-info');
+        out('  • <b>Length beats complexity.</b> 4 or 5 random words beat a short <code>P@ss!</code>.');
+        out('  • <b>Never reuse.</b> One breach should not unlock everything.');
+        out('  • <b>Use a password manager</b> to generate and remember long random ones.');
+        out('  • <b>Turn on 2FA</b>: it protects you even when the password leaks.');
+        out('  • Avoid names, dates, <code>word123</code> and keyboard rows: the attacker tries those first.');
+        return;
+      }
+      if (cmd === 'explain' || cmd === 'how') {
+        out('how this works:', 'c-info');
+        out('  Your password is the target. This page plays the attacker: it generates guesses in the order a real');
+        out('  cracker does, cheapest first, and compares each one with your password. It stops at the first match.');
+        out('    1  common passwords   the ' + fmtN(COMMON.length) + ' most-used, in popularity order');
+        out('    2  patterns           keyboard rows, runs, repeats');
+        out('    3  words + rules      ' + fmtN(DICT.length) + ' words with capitals, leet-speak, digits, years, symbols');
+        out('    4  brute force        every string over your character set, shortest first');
+        out('real:', 'c-ok');
+        out('  • the guess count: how many strings were tried before yours, counted exactly');
+        out('  • the search itself, whenever it fits in a few seconds of your browser. "abcte" really is found by guessing.');
+        out('  • for huge searches, your password\'s exact position in the same ordering, from big-integer arithmetic');
+        out('modelled:', 'c-warn');
+        out('  • attacker speed (the rig). Time = guesses ÷ rate. Real hashing is skipped, it only changes the speed.');
+        out('  • the attacker is assumed to know your character set and length: the best case for them');
+        out('  • real attackers have bigger lists, bigger rule sets and smarter ordering, so they are better than this one');
+        out('privacy: everything runs in your browser. Nothing is sent or stored.', 'c-dim');
+        return;
+      }
+      out('unknown command: ' + esc(cmd) + '  (try help)', 'c-bad');
+    }
+
+    function startCrack(pw) {
+      if ([...pw].length > 128) { out('too long: keep it under 128 characters.', 'c-bad'); return; }
+      crack(pw);
+    }
+
+    // ---------- Input handling ----------
+    input.addEventListener('keydown', e => {
+      if (mode === 'busy') return;
+      if (e.key === 'Enter') {
+        const v = input.value; input.value = '';
+        if (mode === 'pw') {
+          out('<span class="c-ok">password: </span>' + '*'.repeat(Math.min(v.length, 32)));
+          if (!v) { out('nothing typed. An empty password is cracked in 0 guesses.', 'c-warn'); setMode('cmd'); return; }
+          setMode('cmd'); startCrack(v);
+        } else {
+          const t = v.trim();
+          const masked = /^crack\s+\S/i.test(t) ? 'crack ' + '*'.repeat(Math.min(t.length - 6, 32)) : esc(v);
+          out('<span class="c-ok">' + PROMPT + '</span>' + masked);
+          if (t && !/^crack\s+\S/i.test(t)) { history.push(t); hpos = history.length; }
+          runCommand(v);
+        }
+        e.preventDefault(); return;
+      }
+      if (mode === 'pw' && e.key === 'Escape') { out('cancelled.', 'c-dim'); input.value = ''; setMode('cmd'); return; }
+      if (mode === 'cmd') {
+        if (e.key === 'ArrowUp')   { if (hpos > 0) { hpos--; input.value = history[hpos]; } e.preventDefault(); }
+        if (e.key === 'ArrowDown') { if (hpos < history.length) { hpos++; input.value = history[hpos] || ''; } e.preventDefault(); }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const v = input.value.toLowerCase();
+          if (v && !v.includes(' ')) { const m = COMMANDS.filter(c => c.startsWith(v)); if (m.length === 1) input.value = m[0] + ' '; }
+        }
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (mode === 'busy' && (e.key === 'Escape' || (e.ctrlKey && e.key.toLowerCase() === 'c'))) aborted = true;
+    });
+    $('body').addEventListener('click', () => { if (!String(window.getSelection())) input.focus(); });
+
+    // ---------- Boot ----------
+    document.addEventListener('DOMContentLoaded', () => {
+      out('┌────────────────────────────────────────────────────┐', 'c-ok');
+      out('│  PASSWORD TEST  ·  Monday Jeffrey edition          │', 'c-ok');
+      out('└────────────────────────────────────────────────────┘', 'c-ok');
+      out('This page plays the attacker. It guesses the way a real cracker does and counts how many guesses it takes to reach your password.');
+      out('<span class="c-warn">Do NOT type a password you really use.</span> Make one up.');
+      out('100% offline: your password never leaves this page. Watch DevTools → Network to check.', 'c-dim');
+      blank();
+      out('try:  <b>crack</b>   ·   <b>rig</b>   ·   <b>explain</b>   ·   <b>help</b>', 'c-info');
+      blank();
+      setMode('cmd');
+      const sc = $('status-clock');
+      const upd = () => { const n = new Date(); sc.textContent = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
+      upd(); setInterval(upd, 10000);
+    });
+  })();
+  </script>
+</body>
+</html>

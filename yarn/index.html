@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yarn</title>
+<meta name="description" content="Two things with nothing in common. Join them up. Every connection is true.">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html { background: #1b2742; color: #f4efe3; -webkit-text-size-adjust: 100%; }
+body { font: 400 20px/1.55 Georgia, "Iowan Old Style", "Times New Roman", serif; min-height: 100vh; overflow-x: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; touch-action: manipulation; }
+:focus-visible { outline: 3px solid #ffd257; outline-offset: 4px; border-radius: 3px; }
+canvas { display: block; max-width: 100%; height: auto; }
+main { max-width: 700px; margin: 0 auto; padding: 0 22px 120px 58px; position: relative; }
+.tp canvas { max-width: min(100%, calc(100vw - 64px)); } .tp { position: relative; display: inline-block; max-width: 100%; filter: drop-shadow(0 2px 1px rgba(5, 8, 20, .5)); } button.tp { transition: transform .16s, filter .16s; }
+@media (hover: hover) { button.tp:hover { transform: translateY(-2px) rotate(-.6deg); filter: drop-shadow(0 5px 3px rgba(5, 8, 20, .55)); } }
+/* title */
+#home { padding-top: 7vh; padding-left: 22px; } #home h1 { margin-bottom: 28px; } #home .lead { font-size: 25px; line-height: 1.42; max-width: 25em; text-wrap: pretty; } #home .lead + .lead { margin-top: .7em; } #home h2 { font: 400 20px/1.3 Georgia, serif; color: #b9c4de; margin: 46px 0 14px; }
+.pair { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 0; width: 100%; padding: 8px 0; } .pair i { flex: 0 0 44px; height: 16px; } .pair span.n { margin-left: 14px; color: #b9c4de; font-size: 17px; } .pair:hover .n { color: #f4efe3; } .pair.big { padding: 18px 0 4px; }
+.links { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 12px 30px; } .links button, .link { color: #ffd257; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; padding: 6px 0; } .links button:hover, .link:hover { color: #fff; }
+.choose { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } .choose input { font: inherit; width: 11em; max-width: 100%; padding: 10px 14px; color: #b10f25; background: #efe9da; border: 0; border-radius: 0; box-shadow: inset 6px 0 5px -4px rgba(70, 55, 35, .5), inset -6px 0 5px -4px rgba(70, 55, 35, .5), 0 2px 2px rgba(5, 8, 20, .5); } .choose input::placeholder { color: #8b7c66; } .choose .say { flex-basis: 100%; color: #b9c4de; min-height: 1.6em; font-size: 18px; }
+/* the goal, always in sight */
+#bar { position: sticky; top: 0; z-index: 5; display: none; background: #141d33; border-bottom: 2px dashed #3a4a70; padding: 9px 16px; } #bar.on { display: block; } #bar div { max-width: 700px; margin: 0 auto; display: flex; align-items: center; gap: 12px; } #bar .to { color: #b9c4de; font-size: 17px; white-space: nowrap; } #bar .how { margin-left: auto; font-size: 17px; color: #b9c4de; text-align: right; line-height: 1.25; } #bar .back { font-size: 17px; color: #ffd257; padding: 8px 4px 8px 0; } #bar .tp { flex: 0 1 auto; min-width: 0; } #bar .tp canvas { display: block; max-width: 100%; height: auto; }
+/* the yarn */
+#run { position: relative; padding-top: 34px; } #wool { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } #run > * { position: relative; } #wool { position: absolute !important; }
+.step p { margin: 16px 0 20px; text-wrap: pretty; } .step p b { font-weight: 400; color: #ffd257; } .step p span { opacity: 0; animation: in .3s forwards; } @keyframes in { to { opacity: 1; } }
+.step .look { font-size: 16px; color: #8f9dbf; display: inline-block; margin-left: .4em; } .step .look:hover { color: #ffd257; } .heat { margin-left: 14px; font-size: 18px; color: #b9c4de; font-style: italic; vertical-align: 10px; }
+.ask { margin: 26px 0 16px; color: #b9c4de; } .ends { display: flex; flex-wrap: wrap; gap: 18px 16px; } .ends .tp { animation: drop .35s both; } @keyframes drop { from { opacity: 0; transform: translateY(-10px); } } .ends .tp::after { content: ""; position: absolute; inset: -8px; } .unpick { margin-top: 26px; }
+.done { margin-top: 44px; } .done h2 { font: 400 34px/1.15 Georgia, serif; margin-bottom: 14px; text-wrap: balance; } .done p { margin-bottom: 12px; text-wrap: pretty; }
+.pull, .links .pull { background: #c4162c; color: #fff; text-decoration: none; padding: 12px 22px; border-radius: 4px; box-shadow: inset 0 0 0 2px #c4162c, inset 0 0 0 3px rgba(255, 255, 255, .55); } .pull:hover { background: #d8203a; }
+/* the tangle */
+body:has(#tangle.on) { overflow: hidden; } #tangle { position: fixed; inset: 0; z-index: 10; display: none; background: #141d33; touch-action: none; } #tangle.on { display: block; } #tangle > canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; cursor: grab; } #tangle .top { position: absolute; left: 0; right: 0; top: 0; padding: 14px 18px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; pointer-events: none; font-size: 18px; line-height: 1.35; background: #141d33e6; } #tangle .top span { max-width: 30em; text-shadow: 0 0 6px #141d33, 0 0 6px #141d33; } #tangle .top button { pointer-events: auto; background: #141d33; }
+#sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 46vh; overflow: auto; background: #22304f; padding: 18px 22px 26px; display: none; touch-action: pan-y; border-top: 2px dashed #4b5e8c; } #sheet.on { display: block; } #sheet > div { max-width: 700px; margin: 0 auto; } #sheet p { margin: 12px 0; font-size: 18px; } #sheet b { font-weight: 400; color: #ffd257; }
+@media (max-width: 600px) { .pair.big .tp:first-child canvas, .pair.big .tp canvas { zoom: .8; } .pair span.n { margin-left: 0; flex-basis: 100%; margin-top: -2px; } #bar .how { max-width: 7.5em; } body { font-size: 18.5px; } main { padding: 0 18px 110px 42px; } #home { padding-left: 18px; padding-top: 5vh; } #home .lead { font-size: 21px; } .pair i { flex-basis: 26px; } .done h2 { font-size: 28px; } #bar { padding: 7px 12px; } #bar .to { display: none; } #bar .how { font-size: 15px; } .heat { margin-left: 10px; font-size: 16px; } .ends { gap: 18px 12px; } }
+@media (prefers-reduced-motion: reduce) { .step p span, .ends .tp { animation: none; opacity: 1; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<main id="page"></main>
+<div id="tangle"><canvas></canvas><div class="top"><span></span><button class="link">Close</button></div><div id="sheet"><div></div></div></div>
+<script type="importmap">{"imports":{"./js/data.js":"./js/data.js?v=2","./js/tape.js":"./js/tape.js?v=2","./js/tangle.js":"./js/tangle.js?v=2"}}</script>
+<script type="module" src="js/main.js?v=2"></script>
+</body>
+</html>

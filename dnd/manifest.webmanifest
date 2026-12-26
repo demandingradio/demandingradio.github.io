@@ -1,0 +1,17 @@
+{
+  "name": "D&D for One",
+  "short_name": "D&D",
+  "description": "A relaxed solo Dungeons & Dragons game with Claude as Dungeon Master.",
+  "start_url": "/dnd/",
+  "scope": "/dnd/",
+  "id": "/dnd/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12100e",
+  "theme_color": "#1c1916",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

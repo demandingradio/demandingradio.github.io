@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fractal</title>
+<meta name="description" content="A world map that never runs out of coastline.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Alegreya:ital,wght@0,600;1,500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="map" tabindex="0" role="img" aria-label="A fractal world map. Drag to move, pinch or scroll to zoom."></canvas>
+<canvas id="ink" aria-hidden="true"></canvas>
+
+<header>
+  <a href="/" aria-label="Back to Monday Jeffrey">←</a>
+  <h1>Fractal</h1>
+</header>
+
+<div id="zoom">
+  <button id="in" aria-label="Zoom in">+</button>
+  <button id="out" aria-label="Zoom out">−</button>
+</div>
+
+<footer>
+  <div id="scale">
+    <span id="across"></span>
+    <i id="bar"></i>
+    <span id="barText"></span>
+  </div>
+  <nav>
+    <button id="dive">Dive</button>
+    <button id="whole">Whole map</button>
+    <button id="fresh">New world</button>
+    <button id="names" aria-pressed="true">Names</button>
+  </nav>
+</footer>
+
+<!-- waits at the very bottom of the map, where the zoom runs out -->
+<a id="under" href="humanity/" aria-label="Keep zooming" hidden></a>
+
+<p id="fail" hidden>This map needs WebGL 2, and this browser has it missing or switched off.</p>
+
+<script src="field.js"></script>
+<script src="shaders.js"></script>
+<script src="names.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

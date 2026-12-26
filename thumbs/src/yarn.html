@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>yarn thumb</title>
+<style>html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #1b2742; } canvas { position: absolute; } .t { filter: drop-shadow(0 7px 5px rgba(5,8,20,.6)); }</style>
+</head><body>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+  // Yarn: two woven name tapes on a jumper, with one length of wool getting from the first to the last the long way round.
+  // The tape and the knitting are the game's own (yarn/js/tape.js), drawn bigger.
+  const c = document.getElementById('c'), g = c.getContext('2d');
+  const W = 45, H = 39;
+  for (let y = -1; y < 15; y++) for (let x = 0; x < 22; x++) for (const s of [-1, 1]) {
+    g.save(); g.translate(x * W + W / 2 + s * W / 4, y * H + H / 2); g.rotate(s * -0.5);
+    g.fillStyle = '#24345a'; g.beginPath(); g.ellipse(0, 0, 9.3, 24, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(150,175,225,.09)'; g.lineWidth = 2; for (const k of [-4, 1.5]) { g.beginPath(); g.moveTo(k, -18); g.lineTo(k + 2, 18); g.stroke(); }
+    g.restore();
+  }
+  const v = g.createRadialGradient(480, 250, 160, 480, 270, 620); v.addColorStop(0, 'rgba(255,240,210,.07)'); v.addColorStop(1, 'rgba(6,9,22,.55)'); g.fillStyle = v; g.fillRect(0, 0, 960, 540);
+
+  function tape(text, px, X0, Y0, tilt) {
+    const rows = 19, t = document.createElement('canvas'), k = t.getContext('2d'), font = '700 13px Georgia, serif';
+    k.font = font; k.letterSpacing = '1px'; const w = Math.ceil(k.measureText(text).width) + 17; t.width = w; t.height = rows; k.font = font; k.letterSpacing = '1px'; k.fillText(text, 9, 14);
+    const a = k.getImageData(0, 0, w, rows).data, o = document.createElement('canvas'), q = o.getContext('2d'); o.width = w * px; o.height = rows * px; o.className = 't';
+    q.fillStyle = '#efe9da'; q.fillRect(0, 0, o.width, o.height);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < w; x++) {
+      const on = a[(y * w + x) * 4 + 3] / 255, X = x * px, Y = y * px, over = (x + y) % 2;
+      q.fillStyle = over ? 'rgba(255,255,255,.55)' : 'rgba(96,82,60,.13)'; q.fillRect(X, Y, px, px);
+      if (on > 0.3) { q.globalAlpha = Math.min(1, on * 1.25); q.fillStyle = over ? '#c4162c' : '#b10f25'; q.fillRect(X, Y, px, px); q.fillStyle = 'rgba(255,190,180,.35)'; q.fillRect(X, Y, px, px / 4); q.globalAlpha = 1; }
+    }
+    for (const [x, d] of [[0, 1], [o.width, -1]]) { const s = q.createLinearGradient(x, 0, x + d * px * 5, 0); s.addColorStop(0, 'rgba(70,55,35,.42)'); s.addColorStop(.55, 'rgba(70,55,35,.1)'); s.addColorStop(.6, 'rgba(70,55,35,.25)'); s.addColorStop(.72, 'rgba(70,55,35,0)'); q.fillStyle = s; q.fillRect(Math.min(x, x + d * px * 5), 0, px * 5, o.height); }
+    o.style.left = X0 + 'px'; o.style.top = Y0 + 'px'; o.style.transform = `rotate(${tilt}deg)`; document.body.append(o); return o;
+  }
+  const A = tape('PENGUINS', 5, 54, 46, -3), B = tape('OPERA', 5, 0, 398, 2.5); B.style.left = 960 - 58 - B.width + 'px';
+
+  // the wool: a smooth curve through these points, drawn a little at a time so later loops lie over earlier ones
+  const wool = document.createElement('canvas'); wool.width = 960; wool.height = 540; document.body.append(wool); const q = wool.getContext('2d');
+  const P = [[546, 70], [660, 60], [800, 66], [876, 150], [770, 236], [600, 196], [520, 262], [610, 336], [700, 262], [600, 168], [440, 196], [380, 300], [470, 372], [520, 270], [400, 200], [230, 220], [96, 290], [130, 400], [270, 420], [330, 340], [240, 300], [190, 390], [300, 478], [440, 474], [556, 450]];
+  const at = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; for (let s = 0; s < 40; s++) { const t = s / 40, f = (k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t ** 3); at.push([f(0), f(1)]); } }
+  const D = [0]; for (let i = 1; i < at.length; i++) D.push(D[i - 1] + Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]));
+  const len = D.at(-1), pos = (d) => { let i = 1; while (i < D.length - 1 && D[i] < d) i++; const k = (d - D[i - 1]) / (D[i] - D[i - 1]), a = at[i - 1], b = at[i]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, Math.atan2(b[1] - a[1], b[0] - a[0])]; };
+  const R = 11, STEP = 7;
+  for (let d = 0; d < len; d += STEP) {
+    // shadow, a few plies ahead so it only falls on what's underneath
+    const s = pos(Math.min(len, d + 26)); if (d + 26 < len) { q.fillStyle = 'rgba(5,8,20,.16)'; q.beginPath(); q.arc(s[0] + 3, s[1] + 7, R + 2, 0, 7); q.fill(); }
+    const [x, y, r] = pos(d); q.save(); q.translate(x, y); q.rotate(r + 0.62);
+    q.fillStyle = '#a51222'; q.beginPath(); q.ellipse(0, 0, 6.4, R + 3, 0, 0, 7); q.fill();
+    q.fillStyle = '#e8303a'; q.beginPath(); q.ellipse(-0.6, 0, 4.6, R + 1.6, 0, 0, 7); q.fill();
+    q.strokeStyle = 'rgba(255,190,175,.55)'; q.lineWidth = 1.5; q.beginPath(); q.moveTo(-1.6, -R + 3); q.lineTo(-1.6, R - 5); q.stroke();
+    q.restore();
+  }
+</script>
+</body></html>

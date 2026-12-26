@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snakey 4D - Monday Jeffrey</title>
+  <meta name="description" content="Snake in four dimensions: slither through a hypercube, hop between slices, and watch it all spin as a tesseract.">
+  <link rel="stylesheet" href="../assets/win95.css">
+  <style>
+    html, body { height: 100%; margin: 0; background: #008080; overflow: hidden; }
+    .window {
+      width: auto; position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, calc(-50% - 18px));
+    }
+    .window.maximized { display: flex; flex-direction: column; }
+
+    .game-layout { display: flex; background: #c0c0c0; align-items: stretch; }
+    .window.maximized .game-layout { flex: 1; min-height: 0; justify-content: center; }
+    .game-layout.column { flex-direction: column; align-items: center; }
+    .game-area { flex: 0 0 auto; position: relative; background: #070b1a; overflow: hidden; }
+    #view { display: block; touch-action: none; }
+    #view.draggable { cursor: grab; }
+    #view.dragging { cursor: grabbing; }
+
+    /* Shared Win95 dialog box */
+    .w95-box { background: #c0c0c0; border-top: 2px solid #fff; border-left: 2px solid #fff; border-bottom: 2px solid #404040; border-right: 2px solid #404040; box-shadow: 2px 2px 0 #000; }
+
+    .countdown-overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 10; background: rgba(0,0,0,0.35); pointer-events: none; }
+    .countdown-overlay.show { display: flex; }
+    .countdown-num { font-size: 84px; font-weight: bold; color: #fff; font-family: 'Courier New', monospace; text-shadow: 0 0 24px rgba(255,255,255,0.9); }
+    @keyframes cd-pulse { 0%{transform:scale(1.9);opacity:0.3} 100%{transform:scale(1);opacity:1} }
+    .countdown-num.cd-pulse { animation: cd-pulse 0.6s cubic-bezier(.22,.68,0,1.1) forwards; }
+
+    .main-overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 20; background: rgba(0,0,0,0.38); }
+    .main-overlay.show { display: flex; }
+    .overlay-box { padding: 16px 24px; width: 290px; max-width: calc(100% - 40px); box-sizing: border-box; text-align: center; }
+    .overlay-title { font-size: 22px; font-weight: bold; margin-bottom: 6px; letter-spacing: 1px; }
+    .overlay-title sup { font-size: 13px; color: #000080; }
+    .overlay-line { font-size: 12px; margin: 3px 0; }
+    .overlay-mode { font-size: 11px; margin: 8px 0 2px; padding: 5px 6px; background: #d4d0c8; border-top: 1px solid #808080; border-left: 1px solid #808080; border-bottom: 1px solid #fff; border-right: 1px solid #fff; line-height: 1.45; }
+    .overlay-stats { font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.6; margin: 6px 0; }
+    .overlay-hint { font-size: 11px; color: #555; margin-top: 8px; }
+    .overlay-btns { margin-top: 10px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .overlay-btns .btn { font-size: 12px; padding: 5px 14px; cursor: pointer; }
+    .blink { animation: blink 1s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .name-dialog { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 30; background: rgba(0,0,0,0.6); }
+    .name-dialog.show { display: flex; }
+    .name-dialog .w95-box { padding: 16px 26px; text-align: center; }
+    .name-input { font-family: 'Courier New', monospace; font-size: 22px; font-weight: bold; letter-spacing: 4px; text-transform: uppercase; width: 190px; text-align: center; margin: 10px 0; outline: none; background: white; border-top: 1px solid #808080; border-left: 1px solid #808080; border-bottom: 1px solid #fff; border-right: 1px solid #fff; padding: 4px; }
+
+    .toast { position: absolute; top: 8px; left: 50%; transform: translateX(-50%) translateY(-70px); z-index: 40; padding: 5px 12px; font-family: 'Courier New', monospace; font-size: 11px; white-space: nowrap; transition: transform 0.35s cubic-bezier(.22,.68,0,1.2); pointer-events: none; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast-icon { font-size: 14px; margin-right: 5px; }
+
+    .pause-menu { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 15; background: rgba(0,0,0,0.55); }
+    .pause-menu.show { display: flex; }
+    .pause-menu .w95-box { padding: 16px 26px; min-width: 190px; text-align: center; }
+    .pause-title { font-size: 18px; font-weight: bold; margin-bottom: 10px; }
+    .pause-btn { display: block; width: 100%; margin: 5px 0; font-size: 12px; padding: 5px 0; cursor: pointer; }
+    #pm-stats { font-size: 11px; font-family: 'Courier New', monospace; color: #444; margin: 0 0 8px; line-height: 1.7; }
+
+    /* Help */
+    .help-overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 35; background: rgba(0,0,0,0.6); }
+    .help-overlay.show { display: flex; }
+    .help-box { width: 560px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); display: flex; flex-direction: column; }
+    .help-box .title-bar { cursor: default; }
+    .help-body { overflow-y: auto; padding: 8px 10px; font-size: 11px; line-height: 1.5; display: flex; gap: 12px; flex-wrap: wrap; }
+    .help-col { flex: 1 1 240px; min-width: 0; }
+    .help-h { font-weight: bold; font-size: 10px; color: #000080; text-transform: uppercase; letter-spacing: 1px; margin: 6px 0 3px; border-bottom: 1px solid #999; padding-bottom: 2px; }
+    .help-h:first-child { margin-top: 0; }
+    .help-body p { margin: 0 0 6px; }
+    .help-diagram { background: #070b1a; border-top: 1px solid #808080; border-left: 1px solid #808080; border-bottom: 1px solid #fff; border-right: 1px solid #fff; margin-bottom: 6px; }
+    .help-diagram svg { display: block; width: 100%; height: auto; }
+    .help-row { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px dotted #aaa; padding: 1px 0; font-family: 'Courier New', monospace; font-size: 10px; }
+    .help-row b { white-space: nowrap; }
+    .help-row span { color: #444; text-align: right; }
+    .help-foot { font-size: 10px; color: #555; text-align: center; padding: 4px 0 7px; }
+    .kbd { display: inline-block; min-width: 13px; padding: 0 3px; text-align: center; font-family: 'Courier New', monospace; font-weight: bold; font-size: 10px; background: #e0e0e0; border-top: 1px solid #fff; border-left: 1px solid #fff; border-bottom: 1px solid #808080; border-right: 1px solid #808080; }
+    .ax-X { color: #c0203a; font-weight: bold; } .ax-Y { color: #138a3a; font-weight: bold; }
+    .ax-Z { color: #1558c0; font-weight: bold; } .ax-W { color: #a36800; font-weight: bold; }
+
+    /* Touch pads */
+    .pad { position: absolute; bottom: 8px; display: none; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); gap: 3px; z-index: 8; }
+    .touch .pad { display: grid; }
+    .pad-move { left: 8px; } .pad-hop { right: 8px; }
+    .pad-btn { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.3); border-radius: 9px; color: rgba(255,255,255,0.9); font: bold 16px 'Courier New', monospace; display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+    .pad-hop .pad-btn { background: rgba(80,30,130,0.45); border-color: rgba(200,160,255,0.45); }
+    .pad-btn:active { background: rgba(255,255,255,0.3); transform: scale(0.93); }
+    .pad-up { grid-column: 2; grid-row: 1; } .pad-left { grid-column: 1; grid-row: 2; }
+    .pad-right { grid-column: 3; grid-row: 2; } .pad-down { grid-column: 2; grid-row: 3; }
+    .pad-mid { grid-column: 2; grid-row: 2; font-size: 9px; color: rgba(255,255,255,0.55); display: flex; align-items: center; justify-content: center; font-family: 'Courier New', monospace; pointer-events: none; }
+
+    /* Side panel */
+    .side-panel { flex: 0 0 214px; width: 214px; box-sizing: border-box; border-left: 1px solid #808080; display: flex; flex-direction: column; padding: 5px; gap: 5px; overflow-y: auto; overflow-x: hidden; }
+    .side-panel > * { flex-shrink: 0; }
+    .game-layout.column .side-panel { border-left: none; border-top: 1px solid #808080; width: 100%; flex: 0 0 auto; }
+    .panel-section { background: #d4d0c8; border-top: 1px solid #808080; border-left: 1px solid #808080; border-bottom: 1px solid #fff; border-right: 1px solid #fff; padding: 4px 6px; }
+    .panel-title { font-size: 9px; font-weight: bold; color: #000080; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; display: flex; justify-content: space-between; gap: 4px; }
+    .panel-title .sub { color: #666; font-weight: normal; letter-spacing: 0; text-transform: none; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+    .stat-row { display: flex; justify-content: space-between; font-size: 11px; font-family: 'Courier New', monospace; line-height: 1.75; }
+    .stat-row b { font-weight: bold; }
+    #combo-display { font-size: 12px; font-weight: bold; color: #cc4400; text-align: center; min-height: 16px; line-height: 1.35; font-family: 'Courier New', monospace; }
+    .bar-wrap { background: #808080; height: 6px; margin: 2px 0 1px; border-top: 1px solid #404040; border-left: 1px solid #404040; border-bottom: 1px solid #fff; border-right: 1px solid #fff; }
+    .bar { height: 100%; background: #00aa00; width: 100%; }
+
+    .cmp-row { display: grid; grid-template-columns: 30px 14px 1fr 34px; align-items: center; gap: 4px; font: 11px 'Courier New', monospace; line-height: 1.65; }
+    .cmp-slot { font-size: 9px; color: #555; }
+    .cmp-ax { font-weight: bold; text-align: center; }
+    .cmp-track { position: relative; height: 7px; background: #b8b4ac; border-top: 1px solid #808080; border-left: 1px solid #808080; border-bottom: 1px solid #fff; border-right: 1px solid #fff; }
+    .cmp-track::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #666; }
+    .cmp-fill { position: absolute; top: 0; bottom: 0; }
+    .cmp-key { text-align: right; font-weight: bold; white-space: nowrap; }
+    .cmp-key.ok { color: #138a3a; }
+    .cmp-foot { font-size: 9px; color: #555; margin-top: 2px; text-align: center; }
+
+    #mini { display: block; margin: 0 auto; cursor: pointer; border-top: 1px solid #808080; border-left: 1px solid #808080; border-bottom: 1px solid #fff; border-right: 1px solid #fff; touch-action: none; }
+
+    .pu-slots { display: flex; gap: 3px; flex-wrap: wrap; min-height: 18px; }
+    .pu-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; padding: 2px 5px; border-radius: 2px; font-family: 'Courier New', monospace; color: #fff; }
+    .pu-none { font-size: 10px; color: #808080; font-style: italic; }
+    @keyframes pu-blink { 0%,100%{opacity:1} 50%{opacity:0.35} }
+    .pu-expiring { animation: pu-blink 0.38s steps(1) infinite; }
+
+    .seg-group { display: flex; gap: 3px; flex-wrap: wrap; }
+    .seg-group + .seg-group { margin-top: 3px; }
+    .seg-btn { flex: 1; min-width: 0; font-size: 10px; padding: 3px 3px; cursor: pointer; font-family: 'Courier New', monospace; text-align: center; background: #c0c0c0; border-top: 1px solid #fff; border-left: 1px solid #fff; border-bottom: 1px solid #808080; border-right: 1px solid #808080; user-select: none; white-space: nowrap; }
+    .seg-btn.on { background: #000080; color: #fff; border-top: 1px solid #404040; border-left: 1px solid #404040; border-bottom: 1px solid #fff; border-right: 1px solid #fff; }
+    .seg-btn:hover:not(.on) { background: #d8d8d8; }
+    .seg-btn:disabled { color: #888; cursor: default; }
+    .set-row { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 4px; margin-top: 3px; }
+    .set-row:first-child { margin-top: 0; }
+    .set-label { font-size: 10px; font-family: 'Courier New', monospace; }
+    .blurb { font-size: 10px; color: #333; margin-top: 4px; line-height: 1.4; }
+    .note { font-size: 9px; color: #7a3a00; margin-top: 3px; display: none; }
+
+    .swatch-row { display: flex; gap: 5px; align-items: center; }
+    .swatch { width: 24px; height: 24px; border-radius: 3px; cursor: pointer; border: 2px solid transparent; box-sizing: border-box; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.25); }
+    .swatch.on { border-color: #000; }
+
+    .score-tabs { display: flex; gap: 2px; margin-bottom: 3px; flex-wrap: wrap; }
+    .score-tab { font-size: 9px; padding: 1px 3px; cursor: pointer; font-family: 'Courier New', monospace; background: #c0c0c0; border-top: 1px solid #fff; border-left: 1px solid #fff; border-bottom: 1px solid #808080; border-right: 1px solid #808080; }
+    .score-tab.on { background: #000080; color: #fff; }
+    .score-list { font-family: 'Courier New', monospace; font-size: 10px; min-height: 17px; }
+    .score-row { display: flex; justify-content: space-between; line-height: 1.7; gap: 4px; }
+    .score-row .dim { color: #777; }
+    .score-empty { color: #808080; font-style: italic; }
+
+    .ach-grid { display: flex; flex-wrap: wrap; gap: 3px; }
+    .ach-pip { font-size: 15px; opacity: 0.2; cursor: help; filter: grayscale(1); }
+    .ach-pip.unlocked { opacity: 1; filter: none; }
+    #ach-info { font-size: 9px; color: #333; min-height: 12px; margin-top: 3px; line-height: 1.35; }
+    .full-btn { width: 100%; font-size: 11px; padding: 4px 0; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="desktop"></div>
+
+  <div class="window" data-title="Snakey 4D" data-icon="🐍" data-close-href="../index.html">
+    <div class="title-bar">
+      <div class="title-bar-text"><span>🐍</span><span>Snakey 4D</span></div>
+      <div class="title-bar-buttons">
+        <div class="title-btn minimize">_</div>
+        <div class="title-btn maximize">□</div>
+        <div class="title-btn close">×</div>
+      </div>
+    </div>
+
+    <div class="game-layout" id="game-layout">
+      <div class="game-area" id="game-area">
+        <canvas id="view"></canvas>
+
+        <div class="countdown-overlay" id="countdown"><span class="countdown-num" id="cd-num">3</span></div>
+
+        <div class="main-overlay show" id="main-overlay">
+          <div class="overlay-box w95-box">
+            <div class="overlay-title" id="ov-title">🐍 SNAKEY <sup>4D</sup></div>
+            <div id="ov-body"></div>
+            <div class="overlay-btns" id="ov-btns"></div>
+            <div class="overlay-hint" id="ov-hint"></div>
+          </div>
+        </div>
+
+        <div class="name-dialog" id="name-dialog">
+          <div class="w95-box">
+            <div style="font-weight:bold;font-size:15px;">🏆 HIGH SCORE!</div>
+            <div style="font-size:12px;margin-top:4px;">Score: <b id="ne-score"></b></div>
+            <div style="font-size:11px;margin-top:8px;">Enter your name:</div>
+            <input type="text" class="name-input" id="name-input" maxlength="8" autocomplete="off" spellcheck="false">
+            <br><button class="btn" id="ne-submit" style="font-size:12px;padding:5px 18px;cursor:pointer;">✓ Submit</button>
+          </div>
+        </div>
+
+        <div class="toast w95-box" id="toast"><span class="toast-icon" id="toast-icon"></span><span id="toast-text"></span></div>
+
+        <div class="pause-menu" id="pause-menu">
+          <div class="w95-box">
+            <div class="pause-title">⏸ PAUSED</div>
+            <div id="pm-stats"></div>
+            <button class="btn pause-btn" id="pm-resume">▶ Resume</button>
+            <button class="btn pause-btn" id="pm-restart">↺ Restart</button>
+            <button class="btn pause-btn" id="pm-help">❓ How to play</button>
+            <button class="btn pause-btn" id="pm-quit">✕ Quit to menu</button>
+          </div>
+        </div>
+
+        <div class="help-overlay" id="help-overlay">
+          <div class="help-box w95-box">
+            <div class="title-bar">
+              <div class="title-bar-text"><span>❓</span><span>How to play Snakey 4D</span></div>
+              <div class="title-bar-buttons"><div class="title-btn close" id="help-close">×</div></div>
+            </div>
+            <div class="help-body">
+              <div class="help-col">
+                <div class="help-h">Thinking in 4D</div>
+                <div class="help-diagram" id="help-diagram"></div>
+                <p>Every cell has four coordinates: <span class="ax-X">X</span> <span class="ax-Y">Y</span> <span class="ax-Z">Z</span> <span class="ax-W">W</span>. Each small board is a flat <span class="ax-X">X</span>–<span class="ax-Y">Y</span> slice, and the boards are laid out by <span class="ax-Z">Z</span> (across) and <span class="ax-W">W</span> (down).</p>
+                <p><span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">↓</span><span class="kbd">→</span> or <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> slide inside a board. <span class="kbd">J</span><span class="kbd">L</span> hop one board sideways, <span class="kbd">I</span><span class="kbd">K</span> hop one board up/down. You land on the <b>same square</b> of the neighbouring board. In 4D those squares are touching, so a hop is just one step.</p>
+                <p>The edges of every board, and the edge of the whole grid, are the walls of hyperspace (unless Walls is set to Wrap).</p>
+                <p><b>Tip:</b> the dashed ring in your board marks where the food sits in <i>its</i> board. Line up with the ring, then hop across. The <b>4D Compass</b> shows how far away the food is on each axis and which key closes the gap.</p>
+                <p><b>Tesseract view</b> (<span class="kbd">V</span>) is the same world projected from 4D down to your screen. Drag to spin it; Shift-drag (or right-drag) spins it through the 4th dimension.</p>
+              </div>
+              <div class="help-col">
+                <div class="help-h">Food &amp; items</div>
+                <div class="help-row"><b>🍎 Apple</b><span>+10 × combo, grow 1</span></div>
+                <div class="help-row"><b>⭐ Star</b><span>+50, grow 2, vanishes</span></div>
+                <div class="help-row"><b>👻 Phase</b><span>pass through yourself 8s</span></div>
+                <div class="help-row"><b>🐢 Slow</b><span>slower snake for 8s</span></div>
+                <div class="help-row"><b>✂️ Trim</b><span>lose 3 tail segments</span></div>
+                <div class="help-row"><b>🔀 Twist</b><span>+30, rotates hyperspace!</span></div>
+                <div class="help-row"><b>⏱️ Clock</b><span>Timed mode: +5 seconds</span></div>
+                <div class="help-row"><b>◆ Void</b><span>crystal wall (Hard/Daily)</span></div>
+                <div class="help-row"><b>🔥 Combo</b><span>apples within 4.5s stack ×2…×5</span></div>
+                <div class="help-h">Modes</div>
+                <div class="help-row"><b>🐍 Classic</b><span>grow, speed up, survive</span></div>
+                <div class="help-row"><b>🧘 Zen</b><span>wrap-around, no death</span></div>
+                <div class="help-row"><b>🌀 Tumble</b><span>space rotates every 4 apples</span></div>
+                <div class="help-row"><b>⏱ Timed</b><span>60 seconds, grab clocks</span></div>
+                <div class="help-row"><b>📅 Daily</b><span>one seeded layout per day</span></div>
+                <div class="help-h">Keys</div>
+                <div class="help-row"><b>Shift + arrows</b><span>hop (same as I J K L)</span></div>
+                <div class="help-row"><b>Space / P / Esc</b><span>start · pause</span></div>
+                <div class="help-row"><b>V</b><span>grid ⇄ tesseract view</span></div>
+                <div class="help-row"><b>R · H · T</b><span>restart · help · theme</span></div>
+                <div class="help-row"><b>X · M</b><span>sound effects · music</span></div>
+              </div>
+            </div>
+            <div class="help-foot">Press H or click × to close</div>
+          </div>
+        </div>
+
+        <div class="pad pad-move" id="pad-move">
+          <div class="pad-btn pad-up" data-slot="1" data-sign="-1">▲</div>
+          <div class="pad-btn pad-left" data-slot="0" data-sign="-1">◀</div>
+          <div class="pad-mid">move</div>
+          <div class="pad-btn pad-right" data-slot="0" data-sign="1">▶</div>
+          <div class="pad-btn pad-down" data-slot="1" data-sign="1">▼</div>
+        </div>
+        <div class="pad pad-hop" id="pad-hop">
+          <div class="pad-btn pad-up" data-slot="3" data-sign="-1">I</div>
+          <div class="pad-btn pad-left" data-slot="2" data-sign="-1">J</div>
+          <div class="pad-mid">hop</div>
+          <div class="pad-btn pad-right" data-slot="2" data-sign="1">L</div>
+          <div class="pad-btn pad-down" data-slot="3" data-sign="1">K</div>
+        </div>
+      </div>
+
+      <div class="side-panel" id="side-panel">
+        <div class="panel-section">
+          <div class="panel-title"><span>Stats</span><span class="sub" id="p-modetag"></span></div>
+          <div class="stat-grid">
+            <div class="stat-row"><span>Score</span><b id="p-score">0</b></div>
+            <div class="stat-row"><span>Best</span><b id="p-best">0</b></div>
+            <div class="stat-row"><span>Length</span><b id="p-len">0</b></div>
+            <div class="stat-row"><span>Speed</span><b id="p-speed">1</b></div>
+            <div class="stat-row"><span>Eaten</span><b id="p-eaten">0</b></div>
+            <div class="stat-row"><span>Hops</span><b id="p-hops">0</b></div>
+          </div>
+          <div id="timer-wrap" style="display:none;">
+            <div class="stat-row"><span>Time left</span><b id="p-time">60s</b></div>
+            <div class="bar-wrap"><div class="bar" id="timer-bar"></div></div>
+          </div>
+          <div id="combo-display"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title"><span>4D Compass → 🍎</span><span class="sub" id="cmp-dist"></span></div>
+          <div id="compass"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title"><span id="mini-title">Tesseract</span><span class="sub">click to swap</span></div>
+          <canvas id="mini"></canvas>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title">Power-ups</div>
+          <div class="pu-slots" id="pu-slots"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title">Mode</div>
+          <div class="seg-group">
+            <button class="seg-btn" data-mode="classic">Classic</button>
+            <button class="seg-btn" data-mode="zen">Zen</button>
+            <button class="seg-btn" data-mode="tumble">Tumble</button>
+          </div>
+          <div class="seg-group">
+            <button class="seg-btn" data-mode="timed">Timed</button>
+            <button class="seg-btn" data-mode="daily">Daily</button>
+          </div>
+          <div class="blurb" id="mode-blurb"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title">Settings</div>
+          <div class="set-row"><span class="set-label">Size</span><div class="seg-group">
+            <button class="seg-btn" data-size="4">4⁴</button>
+            <button class="seg-btn" data-size="5">5⁴</button>
+            <button class="seg-btn" data-size="6">6⁴</button>
+          </div></div>
+          <div class="set-row"><span class="set-label">Speed</span><div class="seg-group">
+            <button class="seg-btn" data-diff="easy">Easy</button>
+            <button class="seg-btn" data-diff="normal">Norm</button>
+            <button class="seg-btn" data-diff="hard">Hard</button>
+          </div></div>
+          <div class="set-row"><span class="set-label">Walls</span><div class="seg-group">
+            <button class="seg-btn" data-walls="solid">Solid</button>
+            <button class="seg-btn" data-walls="wrap">Wrap</button>
+          </div></div>
+          <div class="set-row"><span class="set-label">View</span><div class="seg-group">
+            <button class="seg-btn" data-view="grid">Grid</button>
+            <button class="seg-btn" data-view="tess">Tesseract</button>
+          </div></div>
+          <div class="note" id="settings-note"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title">Theme</div>
+          <div class="swatch-row" id="theme-row"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title">Sound</div>
+          <div class="seg-group">
+            <button class="seg-btn" id="sfx-btn">🔊 Effects</button>
+            <button class="seg-btn" id="music-btn">🎵 Music</button>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title">High scores</div>
+          <div class="score-tabs" id="score-tabs"></div>
+          <div class="score-list" id="score-list"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title"><span>Achievements</span><span class="sub" id="ach-count"></span></div>
+          <div class="ach-grid" id="ach-grid"></div>
+          <div id="ach-info">Hover a badge to see what it's for.</div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-title">Lifetime</div>
+          <div class="stat-row"><span>Games</span><b id="lt-games">0</b></div>
+          <div class="stat-row"><span>Best ever</span><b id="lt-best">0</b></div>
+          <div class="stat-row"><span>Apples</span><b id="lt-foods">0</b></div>
+          <div class="stat-row"><span>Hops</span><b id="lt-hops">0</b></div>
+          <div class="stat-row"><span>Time in 4D</span><b id="lt-time">0m</b></div>
+          <div class="stat-row"><span>📅 Daily streak</span><b id="lt-streak">0</b></div>
+        </div>
+
+        <div class="panel-section" style="padding:3px 4px;">
+          <button class="btn full-btn" id="help-btn">❓ How to play in 4D</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <a href="../index.html" class="start-btn"><span>⊞</span> Start</a>
+    <div class="taskbar-divider"></div>
+    <div class="taskbar-apps"></div>
+    <div class="clock"></div>
+  </div>
+
+  <script src="../assets/win95.js"></script>
+  <script src="snake4d.js?v=7"></script>
+</body>
+</html>

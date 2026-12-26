@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#04110a">
+<title>Yappy Pete</title>
+<style>
+  :root { --dim: #3f8a58; --mid: #5fc77f; --lit: #a8ffbe; --bg: #04110a; }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; }
+  body { color: var(--lit); font: 16px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", "Droid Sans Mono", monospace; -webkit-text-size-adjust: 100%; }
+  #app { position: fixed; left: 0; right: 0; top: 0; height: 100%; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #14402a; }
+  h1 { font-size: 24px; line-height: 1; letter-spacing: 2px; }
+  header p { flex: 1; min-width: 0; font-size: 11px; line-height: 1.3; color: var(--dim); }
+  button { font: inherit; font-size: 13px; color: var(--mid); background: #0a2115; border: 1px solid #1d5236; border-radius: 6px; min-height: 44px; padding: 0 11px; cursor: pointer; touch-action: manipulation; }
+  button:active { background: #14402a; }
+  button.sure { color: #04110a; background: var(--lit); }
+  #log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; text-shadow: 0 0 6px #2fae5a66; -webkit-user-select: text; user-select: text; touch-action: pan-y pinch-zoom; }
+  .i1 { color: var(--dim); font-size: 13px; } .i2 { color: var(--mid); } .i3 { color: var(--lit); }
+  .train { display: block; color: #d9b45c; font-size: 13px; text-shadow: none; }
+  form { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid #14402a; }
+  input { flex: 1; min-width: 0; height: 46px; font: inherit; font-size: 16px; color: var(--lit); background: #061a0f; border: 1px solid #1d5236; border-radius: 6px; padding: 0 12px; outline: none; caret-color: var(--lit); }
+  input:focus { border-color: var(--mid); }
+  input::placeholder { color: var(--dim); opacity: 1; }
+  form button { min-width: 64px; height: 46px; font-size: 16px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>PETE</h1>
+    <p>knows everything.<br>Ask him. Go on.</p>
+    <button id="copy" type="button">Copy chat</button>
+    <button id="again" type="button">Start again</button>
+  </header>
+  <div id="log" role="log" aria-live="polite"></div>
+  <form id="f">
+    <input id="q" type="text" maxlength="200" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Say something to Pete" placeholder="Ask him">
+    <button type="submit">Send</button>
+  </form>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

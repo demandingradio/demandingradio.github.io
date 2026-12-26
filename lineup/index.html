@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!-- The line-up, for a phone: three of Carriage's people (June, Odile, Tad), to talk to, to go through line by line, and to write notes about.
+     A test page: not linked from anywhere. It runs the game's own files (/carriage/js), so it always shows the game as it is.
+     js/phone.js starts everything; phone-moment.js is the Moment leaf; phone-notes.js keeps the notes; stage, people, lines and moves.js are copies
+     of the big line-up's (its tools/publish.mjs brings them). -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1a1613">
+<title>The line-up</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script>
+// The game's files keep what's between you and everybody in this browser. Here they keep it under other names, so nothing done here can touch your real journey.
+(() => { const S = Storage.prototype; for (const f of ['getItem', 'setItem', 'removeItem']) { const was = S[f]; S[f] = function (k, ...a) { return was.call(this, String(k).startsWith('lineup_') ? k : 'lineup_' + k, ...a); }; } S.clear = () => {}; })();
+</script>
+<script>
+// If any of the page's files doesn't arrive, or the browser is too old for them, say so (nothing of phone.js runs then).
+function lineupStuck() { var w = document.getElementById('wait'); if (window.lineupStarted || !w || w.querySelector('button')) return; w.innerHTML = '<span>This didn\u2019t load. Check the signal and try again. On an iPhone it needs iOS 16.4 or later.<br><br><button onclick="location.reload()">Try again</button></span>'; }
+addEventListener('error', function () { setTimeout(lineupStuck, 0); }); setTimeout(lineupStuck, 60000);
+</script>
+<script type="module" src="js/phone.js" onerror="setTimeout(lineupStuck, 0)"></script>
+</head>
+<body class="loading">
+<header id="top"><div id="people" role="group" aria-label="Who"></div><button id="noteBtn" class="main">✎ Note</button></header>
+<div id="picture"><canvas id="gl" aria-label="The person you're looking at. Drag to look round them, pinch for closer."></canvas><p id="wait">They're coming in…</p></div>
+<div id="strip"><span class="size"><button data-size="-1" aria-label="Smaller picture">−</button><button data-size="1" aria-label="Bigger picture">+</button></span><div id="views"></div></div>
+<main id="panel">
+  <section id="talk">
+    <div id="talkIdle"></div>
+    <div id="boxes"></div>
+  </section>
+  <section id="lines" hidden><div id="card" hidden></div><div id="list"></div></section>
+  <section id="moves" hidden></section>
+  <section id="moment" hidden></section>
+  <section id="notes" hidden></section>
+</main>
+<div id="bar" hidden></div>
+<nav id="tabs"></nav>
+<div id="shade" hidden></div>
+<form id="note" hidden><p id="about"></p><textarea id="words" rows="3" placeholder="What did you notice? You can leave it empty to just mark this moment."></textarea><div class="row two"><button type="button" id="noteNo">Cancel</button><button type="submit" class="main">Save the note</button></div><div class="row" id="kinds"></div><label class="tick"><input type="checkbox" id="noteAll"> <span>about all three, not just this one</span></label></form>
+<div id="toast" role="status"></div>
+</body>
+</html>

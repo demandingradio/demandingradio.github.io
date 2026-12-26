@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>tv-ratings thumb</title>
+<style>
+  html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; }
+  body {
+    background: radial-gradient(ellipse 70% 60% at 55% 58%, #2a2550 0%, #1a1a2e 45%, #0f0f0f 100%);
+    font-family: "Segoe UI", system-ui, sans-serif;
+  }
+  .stage { position: absolute; inset: 0; perspective: 1100px; perspective-origin: 50% 20%; }
+  /* the app's season x episode grid, laid flat like a board and tilted toward camera */
+  .board {
+    position: absolute; left: 50%; top: 50%;
+    transform-style: preserve-3d;
+    transform: translate(-50%, -47%) scale(0.74) rotateX(54deg) rotateZ(26deg);
+    display: grid; gap: 6px; padding: 18px;
+    background: rgba(0, 0, 0, 0.35); border-radius: 22px;
+    box-shadow: 0 0 0 1px rgba(102, 126, 234, 0.35), 0 0 90px rgba(118, 75, 162, 0.55), 0 0 30px rgba(102, 126, 234, 0.35);
+  }
+  .cell {
+    width: 78px; height: 46px; border-radius: 8px;
+    transform-style: preserve-3d;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 20px; color: rgba(0, 0, 0, 0.6);
+  }
+  .empty { background: transparent !important; box-shadow: none; }
+  .great { background: #27ae60; } .good { background: #f1c40f; } .regular { background: #e67e22; }
+  .bad { background: #e74c3c; } .garbage { background: #2c3e50; }
+  /* the app's hover lift, frozen: one episode rises out of the grid */
+  .slot { position: relative; background: rgba(0, 0, 0, 0.55) !important; box-shadow: inset 0 0 12px #000; }
+  .slot i { position: absolute; inset: 0; border-radius: 8px; background: #1c7a43; }
+  .slot b {
+    position: absolute; inset: 0; border-radius: 8px; background: #2ecc71;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5), 0 0 40px rgba(46, 204, 113, 0.85), 0 0 0 2px #c9ffdd;
+    color: #04240f; font-size: 30px; font-weight: 800;
+  }
+  .shadow { position: absolute; border-radius: 10px; background: rgba(0, 0, 0, 0.55); filter: blur(10px); }
+</style>
+</head><body>
+<div class="stage"><div class="board" id="b"></div></div>
+<script>
+  // 8 seasons x 10 episodes: a golden run, a wobble, then the finale everyone argues about.
+  const S = [
+    [8.6, 8.4, 8.8, 8.7, 8.9, 8.5, 9.0, 8.8, 9.2, 9.1],
+    [8.8, 8.9, 8.7, 9.0, 8.8, 8.9, 9.1, 9.0, 9.6, 9.3],
+    [8.9, 9.0, 8.8, 9.1, 9.0, 8.9, 9.2, 9.1, 9.8, 9.2],
+    [9.1, 8.9, 9.2, 9.0, 9.3, 9.0, 9.4, 9.1, 9.9, 9.5],
+    [8.6, 8.2, 8.4, 7.9, 8.7, 8.3, 7.8, 9.3, 8.6, 8.9],
+    [8.1, 7.7, 8.0, 7.4, 8.6, 7.6, 8.2, 7.9, 9.1, 8.8],
+    [7.6, 7.1, 7.8, 6.8, 8.1, 7.3, 6.9, null, null, null],
+    [7.4, 6.7, 6.1, 6.4, 5.7, 4.1, null, null, null, null],
+  ];
+  const cls = r => r >= 8.5 ? 'great' : r >= 7.5 ? 'good' : r >= 6.5 ? 'regular' : r >= 5.5 ? 'bad' : 'garbage';
+  const b = document.getElementById('b');
+  b.style.gridTemplateColumns = `repeat(${S.length}, auto)`;
+  for (let e = 0; e < 10; e++) for (let s = 0; s < S.length; s++) {
+    const r = S[s][e], d = document.createElement('div');
+    d.className = 'cell ' + (r == null ? 'empty' : cls(r));
+    if (s === 3 && e === 8) {
+      d.classList.add('slot');
+      // extrude the lifted tile: stacked layers rising out of its hole
+      for (let z = 0; z < 40; z++) { const l = document.createElement('i'); l.style.background = `hsl(145, 62%, ${18 + z * 0.55}%)`; l.style.transform = `translateZ(${z * 5}px) scale(${1 + z * 0.005})`; d.appendChild(l); }
+      const top = document.createElement('b'); top.textContent = '9.9'; top.style.transform = 'translateZ(202px) scale(1.2)'; d.appendChild(top);
+    }
+    b.appendChild(d);
+  }
+</script>
+</body></html>

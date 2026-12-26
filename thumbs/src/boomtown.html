@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>boomtown thumb</title>
+<style>
+html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: #cfd9e4; }
+/* the map is painted flat, then tilted like Boomtown's pitched MapLibre view */
+#stage { position: absolute; inset: 0; perspective: 620px; perspective-origin: 50% -10%; overflow: hidden;
+  background: linear-gradient(#9fb6cf 0%, #c9d6e2 16%, #dfe4e6 22%); }
+#map { position: absolute; left: -1120px; top: 0; width: 3200px; height: 1700px; transform-origin: 50% 100%;
+  transform: translateY(-830px) rotateX(57deg); }
+#haze { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(rgba(214,224,232,0) 0%, rgba(214,224,232,0.9) 14%, rgba(214,224,232,0.3) 22%, rgba(214,224,232,0) 36%); }
+#vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 60%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.28) 100%); }
+</style></head><body>
+<div id="stage"><canvas id="map" width="3200" height="1700"></canvas><div id="haze"></div><div id="vig"></div></div>
+<script>
+// Boomtown: a brand-new city spreading along a bay, seen on the satellite map.
+const cv = document.getElementById('map'), g = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+let sd = 1234567; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+// value noise
+const P = new Float32Array(512 * 512); for (let i = 0; i < P.length; i++) P[i] = rnd();
+const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const a = P[(yi & 511) * 512 + (xi & 511)], b = P[(yi & 511) * 512 + ((xi + 1) & 511)], c = P[((yi + 1) & 511) * 512 + (xi & 511)], d = P[((yi + 1) & 511) * 512 + ((xi + 1) & 511)];
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+const fbm = (x, y, o) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < (o || 5); i++) { s += a * vn(x * f, y * f); a *= 0.5; f *= 2; } return s; };
+
+// coastline: sea occupies the bottom; a bay bites in near the city
+const coastY = x => 1010 + Math.sin(x * 0.0021) * 60 + (fbm(x * 0.004, 3.7, 4) - 0.5) * 120 + 150 * Math.exp(-((x - 1130) ** 2) / (2 * 260 ** 2)) * -1 + 80 * Math.exp(-((x - 1600) ** 2) / (2 * 160 ** 2));
+const CITY = { x: 1110, y: 830 };
+
+// ---- ground pixels
+const img = g.createImageData(W, H), D = img.data;
+const OX = 500, OY = 330;
+for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+  const x = X - OX, y = Y - OY, k = (Y * W + X) * 4, cy = coastY(x), dSea = y - cy;
+  let r, gg, b;
+  if (dSea > 0) { // sea: shallow turquoise near shore to deep blue
+    const t = Math.min(1, dSea / 220), n = fbm(x * 0.01, y * 0.01, 3) * 0.15;
+    r = 40 * (1 - t) + 14 * t; gg = 120 * (1 - t) + 52 * t + n * 40; b = 140 * (1 - t) + 92 * t + n * 30;
+    if (dSea < 7) { r = 214; gg = 200; b = 168; }  // beach
+  } else {
+    const n1 = fbm(x * 0.006, y * 0.006), n2 = fbm(x * 0.03 + 40, y * 0.03, 3);
+    // mix of bush (dark green), pasture (light olive) and dry paddock (tan)
+    const bush = Math.max(0, Math.min(1, (n1 - 0.5) * 4 + 0.2 - y / H * 0.3));
+    r = 128 - bush * 70 + n2 * 30; gg = 132 - bush * 40 + n2 * 26; b = 82 - bush * 30 + n2 * 14;
+    // paddock patchwork
+    const px = Math.floor((x + y * 0.35) / 70), py = Math.floor((y - x * 0.2) / 54), h = P[((py & 511) * 512 + (px & 511))];
+    if (bush < 0.4 && h > 0.45) { const tone = h > 0.8 ? [170, 150, 102] : h > 0.62 ? [108, 128, 64] : [146, 140, 92]; r = r * 0.35 + tone[0] * 0.65; gg = gg * 0.35 + tone[1] * 0.65; b = b * 0.35 + tone[2] * 0.65; }
+    // hills inland get darker, shaded
+    const hs = (fbm(x * 0.0035 + 9, y * 0.0035) - fbm(x * 0.0035 + 9.4, y * 0.0035 - 0.4)) * 260;
+    r += hs; gg += hs; b += hs * 0.8;
+  }
+  D[k] = r; D[k + 1] = gg; D[k + 2] = b; D[k + 3] = 255;
+}
+g.putImageData(img, 0, 0);
+g.translate(OX, OY);
+
+// ---- river from the hills into the bay
+g.strokeStyle = '#2f5f6e'; g.lineCap = 'round'; g.lineJoin = 'round';
+g.beginPath(); let rx = 760, ry = -OY; g.moveTo(rx, ry);
+for (let i = 0; i < 90; i++) { ry += 15; rx += Math.sin(i * 0.5) * 18 + (CITY.x - 40 - rx) * 0.04; g.lineTo(rx, ry); if (ry > coastY(rx) + 5) break; }
+g.lineWidth = 7; g.stroke(); g.strokeStyle = '#3d7484'; g.lineWidth = 3.5; g.stroke();
+
+// ---- the player's city: blocks of roofs on a street grid, densest at the centre, fraying at the edge
+const ang = -0.18, ca = Math.cos(ang), sa = Math.sin(ang);
+const ROOF = [[176, 172, 164], [150, 148, 144], [146, 118, 102], [196, 192, 184], [112, 110, 106], [160, 130, 112]];
+const inCity = (x, y) => { const dx = (x - CITY.x) / 430, dy = (y - CITY.y) / 230; return Math.sqrt(dx * dx + dy * dy) + (fbm(x * 0.008, y * 0.008, 3) - 0.5) * 0.7; };
+// asphalt / yard base
+for (let i = 0; i < 26000; i++) {
+  const x = CITY.x + (rnd() - 0.5) * 1100, y = CITY.y + (rnd() - 0.5) * 620; const d = inCity(x, y);
+  if (d > 1.05 || y > coastY(x) - 8) continue;
+  const c = 112 + rnd() * 40; g.fillStyle = `rgba(${c},${c - 4},${c - 10},${0.55 - d * 0.3})`; g.fillRect(x, y, 6, 6);
+}
+// house roofs along streets
+const S = 22; // street spacing (px)
+for (let u = -40; u <= 40; u++) for (let v = -24; v <= 24; v++) {
+  const bx = CITY.x + (u * S) * ca - (v * S) * sa, by = CITY.y + (u * S) * sa + (v * S) * ca;
+  const d = inCity(bx, by); if (d > 1.1 || by > coastY(bx) - 14) continue;
+  if (d > 0.85 && rnd() > (1.1 - d) * 4) continue;
+  for (let q = 0; q < 4; q++) {
+    if (rnd() > 1.15 - d * 0.6) continue;
+    const ox = (q % 2) * 9 + 2, oy = Math.floor(q / 2) * 9 + 2, R = ROOF[Math.floor(rnd() * ROOF.length)];
+    g.save(); g.translate(bx, by); g.rotate(ang); g.fillStyle = `rgb(${R[0]},${R[1]},${R[2]})`;
+    g.fillRect(ox, oy, 6 + rnd() * 2, 5 + rnd() * 2); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(ox + 1.5, oy + 6, 6, 1.5); g.restore();
+  }
+  if (d < 0.9 && rnd() < 0.18) { g.fillStyle = `rgba(52,80,40,${0.7 - d * 0.4})`; g.beginPath(); g.arc(bx + 5, by + 5, 3 + rnd() * 3, 0, 7); g.fill(); } // street trees
+}
+// streets: thin pale lines
+g.strokeStyle = 'rgba(206,202,196,0.55)'; g.lineWidth = 1.6;
+for (let u = -40; u <= 40; u++) { g.beginPath(); for (let v = -24; v <= 24; v++) { const x = CITY.x + (u * S) * ca - (v * S) * sa, y = CITY.y + (u * S) * sa + (v * S) * ca; const ok = inCity(x, y) < 0.95 && y < coastY(x) - 14; ok ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+for (let v = -24; v <= 24; v++) { g.beginPath(); for (let u = -40; u <= 40; u++) { const x = CITY.x + (u * S) * ca - (v * S) * sa, y = CITY.y + (u * S) * sa + (v * S) * ca; const ok = inCity(x, y) < 0.95 && y < coastY(x) - 14; ok ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+// a park and a big industrial shed estate
+g.fillStyle = '#5f8a44'; g.beginPath(); g.ellipse(CITY.x - 150, CITY.y + 40, 46, 30, ang, 0, 7); g.fill();
+g.fillStyle = '#86b25a'; g.beginPath(); g.ellipse(CITY.x - 150, CITY.y + 40, 26, 15, ang, 0, 7); g.fill();
+for (let i = 0; i < 18; i++) { const x = CITY.x + 260 + (i % 6) * 22, y = CITY.y - 120 + Math.floor(i / 6) * 26; g.fillStyle = ['#dcdedc', '#ccd0d2', '#96acb0'][i % 3]; g.save(); g.translate(x, y); g.rotate(ang); g.fillRect(0, 0, 18, 20); g.restore(); }
+
+// arterial roads + highway out to the next town (Boomtown's yellow arterials)
+function road(pts, w, case_, fill) { g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i += 1) g.lineTo(pts[i][0], pts[i][1]);
+  g.strokeStyle = case_; g.lineWidth = w + 3; g.stroke(); g.strokeStyle = fill; g.lineWidth = w; g.stroke(); }
+const curve = (x0, y0, x1, y1, bend, n) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n; o.push([x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * bend, y0 + (y1 - y0) * t + Math.sin(t * Math.PI * 2) * bend * 0.2]); } return o; };
+road(curve(CITY.x, CITY.y, 1750, -300, 40, 30), 10, '#c98a52', '#ffcc88');            // motorway to the hills
+road(curve(CITY.x, CITY.y, 120, 860, -60, 30), 7, '#c98a52', '#ffeeaa');          // coast road west
+road(curve(CITY.x, CITY.y, 2150, 1010, 40, 30), 7, '#c98a52', '#ffeeaa');         // coast road east
+road(curve(CITY.x, CITY.y, 700, -300, -30, 20), 5, '#c98a52', '#ffeeaa');
+// rail
+g.setLineDash([8, 6]); road(curve(CITY.x + 20, CITY.y + 10, 1450, 0, -120, 30), 2, '#5c5954', '#a9a9a9'); g.setLineDash([]);
+// CBD towers with shadows away from the sun
+for (let i = 0; i < 34; i++) {
+  const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 70, x = CITY.x + Math.cos(a) * r * 1.5, y = CITY.y + Math.sin(a) * r * 0.8, s = 7 + rnd() * 9, h = 10 + rnd() * 34 * (1 - r / 90);
+  g.fillStyle = 'rgba(20,22,26,0.45)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + s, y); g.lineTo(x + s + h * 0.9, y + h * 0.6); g.lineTo(x + h * 0.9, y + s + h * 0.6); g.lineTo(x, y + s); g.fill();
+  const c = 150 + rnd() * 70; g.fillStyle = `rgb(${c},${c + 4},${c + 10})`; g.fillRect(x, y, s, s);
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x, y, s, 1.5);
+}
+// harbour jetty + boats
+g.fillStyle = '#b9b2a4'; g.save(); g.translate(CITY.x + 60, coastY(CITY.x + 60) - 4); g.rotate(0.25); g.fillRect(0, 0, 6, 70); g.fillRect(-30, 50, 66, 6); g.restore();
+for (let i = 0; i < 6; i++) { g.fillStyle = '#f2f2ee'; g.fillRect(CITY.x + 20 + i * 18, coastY(CITY.x + 20 + i * 18) + 40 + (i % 2) * 14, 7, 3); }
+// other real towns: small grey smudges with white dots far off
+[[380, 700], [1880, 600], [600, 230], [1620, 950]].forEach(([x, y]) => { for (let i = 0; i < 160; i++) { const c = 130 + rnd() * 40; g.fillStyle = `rgba(${c},${c},${c},0.7)`; g.fillRect(x + (rnd() - 0.5) * 70, y + (rnd() - 0.5) * 40, 3, 3); } });
+
+// ---- the founding pin: Boomtown's orange "your city" dot with a soft glow
+const gl = g.createRadialGradient(CITY.x, CITY.y, 0, CITY.x, CITY.y, 260);
+gl.addColorStop(0, 'rgba(255,178,74,0.55)'); gl.addColorStop(0.4, 'rgba(255,178,74,0.16)'); gl.addColorStop(1, 'rgba(255,178,74,0)');
+g.fillStyle = gl; g.fillRect(CITY.x - 300, CITY.y - 300, 600, 600);
+g.fillStyle = '#f2a900'; g.strokeStyle = '#7a4a00'; g.lineWidth = 5; g.beginPath(); g.arc(CITY.x, CITY.y, 24, 0, 7); g.fill(); g.stroke();
+g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(CITY.x - 6, CITY.y - 6, 7, 0, 7); g.fill();
+</script>
+</body></html>

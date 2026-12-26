@@ -1,0 +1,72 @@
+Sounds used by Cartographer. All are Creative Commons Zero (public domain).
+They were trimmed, looped, levelled and converted to MP3 for BOATS, and are reused here unchanged.
+
+Sources: Joseph Sardin, BigSoundBank.com (CC0) — https://bigsoundbank.com
+         Kenney, kenney.nl, RPG Audio, Impact Sounds (CC0) — https://kenney.nl/assets
+         artisticdude, Swishes Sound Pack, OpenGameArt.org (CC0) — https://opengameart.org
+
+amb/sea          BSB 0266 Sea: Waves (seamless 20 s loop)
+amb/wind         BSB 0595 Wind (seamless 20 s loop)
+amb/gale         BSB 0146 Strong wind #1 (seamless 20 s loop)
+amb/rain         BSB 0740 Rain and Thunder #2, a rain-only stretch (seamless 20 s loop)
+amb/rig          BSB 1633 Flag in the wind #2 (seamless 20 s loop)
+amb/whistle      BSB 2443 Masts whistling #1 (seamless 20 s loop)
+amb/cave         BSB 2135 Cave #1 (seamless 20 s loop)
+amb/fire         BSB 1340 Gasoline fire #1, after the catch (seamless 6 s loop)
+thunder/th0      BSB 3113 Thunder #2 (4 s)
+thunder/th1      BSB 3114 Thunder #3 (4 s)
+thunder/th2      BSB 3114 Thunder #3, the first clap
+thunder/th3      BSB 0740 Rain and Thunder #2, the clap at 6 s (lowpassed)
+thunder/th4..th7 BSB 0740 / 3114, far claps and rolls (lowpassed)
+ship/sa0, sa1    BSB 1633 Flag in the wind #2, single flaps
+water/ss0..ss3   BSB 1529, 1530, 1531 Splash, small
+water/sb0, sb1   BSB 1519, 1521 Splash, big
+water/bu0..bu3   BSB 0150 Water bubbles, 0.8 s pieces (used as cave drips)
+life/gu0..gu5    BSB 2573 Gulls on the harbor, single calls (highpassed)
+amb/birds        BSB 0097 Countryside (highpassed 1 kHz: the birdsong) (seamless 20 s loop)
+amb/breeze       BSB 0908 Wind in tall grass (seamless 20 s loop)
+blade/sw0..sw3   OGA artisticdude swishes swish-10..13 (the machete through the air)
+blade/sl0, sl1   Kenney RPG knifeSlice, knifeSlice2
+blade/sl2        BSB 0127 Sword That Cuts
+blade/sl3        Kenney RPG knifeSlice2 (resampled +1.5 semitones)
+plant/tw0..tw3   BSB 1300 / 1299 Broken twigs, single snaps
+plant/so0..so3   Kenney impactSoft_medium_000..003
+plant/cl0..cl3   Kenney RPG cloth1..4 (used as leaf rustle)
+beast/crab0..3   OGA rubberduck 80 CC0 creature SFX, bug_01..04 (cave crabs chittering)
+beast/bat0..3    OGA rubberduck 80 CC0 creature SFX, cute_01, 04, 05, 07 (bat squeaks)
+beast/shell0..2  Kenney impactPlate_medium_000..002 (the machete on a crab's shell)
+beast/crack0..2  BSB 1408 / 1409 Bones cracking, single cracks (a crab breaking)
+beast/hurt0..2   Kenney impactPunch_medium_000..002 (the explorer hit)
+beast/heart0, 1  Kenney Interface glass_001, 002 (a heart picked up)
+
+Combat, monsters and loot (D75). More CC0 sources, as BOATS credits them:
+         rubberduck, 80 CC0 RPG SFX and 80 CC0 creature SFX, OpenGameArt.org (CC0)
+         StarNinjas, 20 Sword Sound Effects, OpenGameArt.org (CC0)
+         JaggedStone, Magic Spell SFX, OpenGameArt.org (CC0)
+         Kenney, Interface Sounds (CC0)
+fight/bl0        BSB 0128 Sword through the air
+fight/bl1..bl3   OGA StarNinjas sword attack sword.8, .6, .5
+fight/hv0..hv2   OGA artisticdude swishes swish-4, -6, -5 (heavy swings)
+fight/fl0..fl3   Kenney impactPunch_medium_000..003 (blows landing)
+fight/flh0..flh3 Kenney impactPunch_heavy_000..003 (heavy blows landing)
+fight/clang0..3  OGA StarNinjas sword_clash.7, .9, .1, .3 (the shield blocking, parries)
+fight/helm0..2   Kenney impactPlate_heavy_000..002 (armoured beetles)
+fight/bone0..2   BSB 1408 / 1409 Bones cracking, single cracks (skeletons)
+fight/stick0..2  BSB 0548 An arrow on a target, single hits (knives landing)
+fight/stone0..2  BSB 1022 Fall of Stone, single impacts (a beetle hitting a wall)
+fight/throw0, 1  Kenney RPG drawKnife1, 2 (a knife thrown)
+fight/spin0, 1   BSB 1795 / 1796 Whoosh #3, #4 (the spin)
+fight/burst0, 1  OGA rubberduck RPG spell_01, 02 (the spin's burst)
+fight/dash0..2   BSB 1800 / 1801 Whoosh #7, #8 (the last pitched up)
+loot/coin0, 1    Kenney RPG handleCoins, handleCoins2
+loot/coin2..4    OGA rubberduck RPG item_coins_01..03
+loot/gem0..2     Kenney impactGlass_light_000..002
+loot/level0, 1   OGA JaggedStone magical_1, magical_3 (levelling up)
+loot/tick0, 1    Kenney Interface tick_001, 002 (the dash timing spark)
+foe/slime0..3    OGA rubberduck creature slime_01..04
+foe/spit0..2     OGA rubberduck creature spit_01..03
+foe/grunt0..2    OGA rubberduck creature grunt_01..03
+foe/weird0..2    OGA rubberduck creature weird_01..03
+foe/beast0..2    OGA rubberduck creature troll_01..03
+foe/squeak0..4   OGA rubberduck creature cute_01, 04, 05, 07, 09 (rats)
+foe/rattle0, 1   OGA rubberduck RPG chain_01, 02 (skeleton rattle)

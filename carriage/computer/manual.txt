@@ -1,0 +1,479 @@
+= Sitting down
+This computer does what you tell it, one line at a time, in a language called Shunt. It can count, write, draw, make noises, play games and work parts of the train. It can't be hurt by anything you type.
+When it's waiting for you it shows a `>` and a blinking mark. That's the prompt. Type this and press Enter:
+| say "good evening"
+> good evening
+Anything you type at the prompt is done at once. It can do sums:
+| say 12 * 7 + 1
+> 85
+| say (3 + 4) / 2, "miles"
+> 3.5 miles
+The words in quotation marks are said just as they are. Without them, the computer thinks it's being given the name of something.
+== A program
+A program is a list of lines, kept and done in order. Press F3 to see the one that's in there now. Type `new` at the prompt to start an empty one, then write this:
+| say "The train is late."
+| wait 1
+| say "It is always late."
+> The train is late.
+> It is always late.
+Press F5 to run it. Press F5 again, or Ctrl and C, to stop anything that's running, however stuck it looks.
+== The keys along the top
+: F1 | this manual, propped up beside you
+: F2 | the box of disks
+: F3 | the program, and back to the prompt
+: F4 | save the program on a disk
+: F5 | run it, or stop it
+: F8 | get up
+A program goes on running after you get up and walk away. While you're writing, Ctrl Z takes back a mistake, Ctrl X cuts a line, and Ctrl V puts down whatever is on your clipboard.
+
+= Wagons
+A wagon holds one thing, and has a name you make up. Use `put` to fill it.
+| put 5 in apples
+| put "Bristol" in town
+| say apples, "apples for", town
+> 5 apples for Bristol
+Putting something in a full wagon throws out what was there. You can use what's in a wagon to work out what goes in next:
+| put 10 in coal
+| put coal * 2 in coal
+| add 5 to coal
+| take 1 from coal
+| say coal
+> 24
+To join words together with no space between, use `&`
+| put "steam" in a
+| say a & "boat"
+> steamboat
+A name can be as long as you like, with letters, numbers and _ in it. It can't be one of the computer's own words. If you try, it'll tell you.
+== What can go in a wagon
+: 12.5 | a number
+: "hello" | words
+: yes, no | the answer to a question
+: nothing | an empty wagon
+: [1, 2, 3] | a train of other things (there's a chapter on those)
+== Notes to yourself
+The computer skips anything after a `#` so you can write what you like there.
+| put 3 in lives   # not many
+| say lives
+> 3
+
+= Asking and deciding
+`ask` says something, waits for you to type an answer, and puts it in a wagon.
+| ask "What's your name?" in name
+| say "Hello,", name
+If you answer with a number, it's a number, and you can do sums with it.
+To do something only sometimes, use `if`. Everything down to the `end` belongs to it.
+| ask "How many sugars?" in sugars
+| if sugars > 3
+|   say "Good grief."
+| else if sugars = 0
+|   say "Very sensible."
+| else
+|   say "Coming up."
+| end
+The spaces at the front of a line don't matter to the computer. They're put in for you, so you can see what's inside what.
+== Ways to ask
+: a = b | the same (a is b does as well)
+: a <> b | different (or a is not b)
+: a < b | less
+: a > b | more
+: a <= b | less, or the same
+: a >= b | more, or the same
+: a and b | both
+: a or b | either
+: not a | the other way round
+Capital letters don't count: "YES" = "yes".
+== By chance
+`random(1, 6)` is a dice. `pick` takes one thing from a train.
+| put pick(["heads", "tails"]) in coin
+| say "It's", coin
+
+= Round and round
+`repeat` does something so many times.
+| repeat 3
+|   say "chuff"
+| end
+> chuff
+> chuff
+> chuff
+`for` counts, and keeps the number in a wagon while it does.
+| for n from 1 to 4
+|   say n, "times 7 is", n * 7
+| end
+> 1 times 7 is 7
+> 2 times 7 is 14
+> 3 times 7 is 21
+> 4 times 7 is 28
+It can count down, or in jumps, if you say what `step` to take:
+| for n from 10 to 0 step -5
+|   say n
+| end
+> 10
+> 5
+> 0
+`while` goes on for as long as something's true.
+| put 1 in penny
+| put 0 in days
+| while penny < 1000000
+|   put penny * 2 in penny
+|   add 1 to days
+| end
+| say "A million in", days, "days"
+> A million in 20 days
+`forever` goes on until you stop it, or until it meets `leave`, which gets out of whichever loop it's in. `again` goes straight back to the top.
+| put random(1, 20) in secret
+| forever
+|   ask "Guess, 1 to 20:" in guess
+|   if guess = secret
+|     say "That's it!"
+|     leave
+|   else if guess < secret
+|     say "Higher."
+|   else
+|     say "Lower."
+|   end
+| end
+
+= Trains
+A train is a row of wagons with one name. The first is number 1.
+| put ["coal", "milk", "post"] in cargo
+| say cargo[2]
+| say "wagons:", length(cargo)
+> milk
+> wagons: 3
+Couple a wagon on at the back, or take the last one off:
+| put [] in cargo
+| couple "sheep" to cargo
+| couple "coal" to cargo
+| uncouple cargo in last
+| say last, "came off, leaving", cargo
+> coal came off, leaving ["sheep"]
+Say a number to do it further along. This puts the milk second, then takes the first wagon away:
+| put ["coal", "post"] in cargo
+| couple "milk" to cargo[2]
+| uncouple cargo[1]
+| say cargo
+> ["milk", "post"]
+You can change one wagon and leave the rest:
+| put [0, 0, 0] in score
+| put 7 in score[1]
+| add 1 to score[3]
+| say score
+> [7, 0, 1]
+`for each` goes along the whole train:
+| for each town in ["Crewe", "York", "Perth"]
+|   say "Change at", town
+| end
+> Change at Crewe
+> Change at York
+> Change at Perth
+A wagon can have a train in it. That's how to make a map, or a chess board: room[3][2] is the second thing in the third row.
+| put ["#####", "#..k#", "#####"] in room
+| say "There's a", room[2][4], "in the corner"
+> There's a k in the corner
+As you can see, words count as a train of letters. One warning: two names can be hitched to the same train, and then a change to one is a change to both. If you want another just like it, ask for `copy(cargo)`.
+
+= Laying your own lines
+When you find yourself writing the same thing over and over, lay a line. It's a small program with a name. Nothing happens until you `run` it.
+| line knock with times
+|   repeat times
+|     write "knock "
+|   end
+|   say ""
+| end
+|
+| run knock 2
+| run knock 3
+> knock knock 
+> knock knock knock 
+(`write` is `say` without going down to a new line.)
+A line can take several things, parted by commas, and it can send something back. Then you use it like a number in a sum:
+| line area with wide, high
+|   send back wide * high
+| end
+|
+| say "The floor is", area(3, 23), "square metres"
+> The floor is 69 square metres
+The names after `with` belong to that line alone. If it needs another wagon of its own, say `own` first, so that it doesn't use one belonging to the rest of the program.
+| line total with things
+|   own sum
+|   put 0 in sum
+|   for each t in things
+|     add t to sum
+|   end
+|   send back sum
+| end
+|
+| say total([4, 5, 6])
+> 15
+A line can even run itself, as long as it stops somewhere:
+| line countdown from n
+|   say n
+|   if n > 1
+|     run countdown n - 1
+|   end
+| end
+|
+| run countdown 3
+> 3
+> 2
+> 1
+Once a program has been run, its lines are still there at the prompt. Try `run countdown 5`.
+
+= Drawing
+The screen is 320 dots across and 240 down. The dot at the top left is 0, 0.
+| clear
+| ring 160, 120, 50
+| disc 142, 108, 5
+| disc 178, 108, 5
+| draw 140, 140 to 180, 140
+`clear` wipes the screen first. You can put a comma or a small word like `to` between numbers, whichever reads better.
+: dot x, y | one dot
+: draw x, y to x, y | a straight line
+: box x, y, wide, high | the outline of a box
+: block x, y, wide, high | a solid one
+: ring x, y, r | a circle, r dots from the middle to the edge
+: disc x, y, r | a solid one
+: letters "hi" at x, y | words anywhere. One more number makes them bigger
+: ink 2 | how bright to draw from now on: 3 is brightest, 1 is dim, 0 rubs out
+| clear
+| for n from 0 to 40
+|   ink n mod 3 + 1
+|   draw 0, n * 6 to n * 8, 239
+| end
+| ink 3
+| letters "NIGHT TRAIN" at 128, 20, 2
+== Little pictures
+`shape` draws a picture you've spelled out. Each mark is a dot, and a full stop is a gap. The last number makes it bigger.
+| put ["..###..", ".#.#.#.", "#######"] in ghost
+| couple ".#...#." to ghost
+| clear
+| shape ghost at 100, 100, 8
+== Circles without rings
+`sin` and `cos` take an angle in degrees. They're how to go round something:
+| clear
+| for a from 0 to 720 step 5
+|   dot 160 + cos(a) * a / 8, 120 + sin(a) * a / 8
+| end
+
+= Moving things
+To make a thing move, draw it, wait a moment, and draw it again somewhere else.
+| for x from 0 to 300 step 4
+|   clear
+|   block x, 110, 20, 20
+|   wait 0.03
+| end
+What you draw appears all together when the program waits, so it doesn't flicker. A program that never waits will go as fast as it can, which is too fast to see.
+== Reading the keys
+`held("left")` is yes for as long as that key is down. Use it for steering.
+| put 160 in x
+| put 120 in y
+| repeat 400
+|   if held("left") then
+|     take 3 from x
+|   end
+|   if held("right")
+|     add 3 to x
+|   end
+|   if held("up")
+|     take 3 from y
+|   end
+|   if held("down")
+|     add 3 to y
+|   end
+|   clear
+|   disc x, y, 6
+|   wait 0.03
+| end
+`key` gives you the last key pressed, once, or nothing. Use it for choosing.
+| say "Press something."
+| pause
+| say "That was", key
+The special ones are called left, right, up, down, space, enter, backspace and shift. `pause` waits until a key is pressed.
+
+= Noises
+| beep
+| wait 0.3
+| beep 200, 0.5
+The first number is how high, the second is how long, in seconds.
+`play` takes notes from a to g. A number after one says how high (4 is the middle), and the ones after it stay there. `#` is sharp, `b` is flat, a `-` is a rest, and `:2` makes a note last twice as long.
+| play "c4 c g g a a g:2 f f e e d d c:2"
+The computer carries on while it plays. Say how many notes a minute if you want it quicker:
+| play "e5 d# e d# e b4 d5 c a4:3" at 500
+| while playing
+|   disc random(0, 319), random(0, 239), 3
+|   wait 0.1
+| end
+`hush` stops it.
+
+= A whole game
+Parcels are falling off the luggage rack. Catch them. Type it in, or find it in the box of disks under parcels.
+| # parcels
+| put 160 in x
+| put 0 in caught
+| put 3 in lives
+| put random(10, 300) in px
+| put 0 in py
+|
+| while lives > 0
+|   if held("left")
+|     put most(0, x - 6) in x
+|   end
+|   if held("right")
+|     put least(290, x + 6) in x
+|   end
+|   add 2 + caught / 4 to py
+|   if py > 215
+|     if px > x - 10 and px < x + 30
+|       add 1 to caught
+|       beep 900, 0.08
+|     else
+|       take 1 from lives
+|       beep 150, 0.3
+|     end
+|     put random(10, 300) in px
+|     put 0 in py
+|   end
+|   clear
+|   letters "caught " & caught at 4, 4
+|   letters "lives " & lives at 260, 4
+|   block x, 225, 30, 6
+|   box px, py, 10, 10
+|   wait 0.03
+| end
+|
+| clear
+| letters "THE END" at 98, 90, 3
+| letters "you caught " & caught at 118, 130
+== Then change it
+Make the tray narrower. Make the parcels bigger. Drop two at once. Have it keep the best score:
+| put 12 in caught
+| if caught > kept("best", 0)
+|   keep "best", caught
+| end
+| say "The best is", kept("best")
+> The best is 12
+`keep` puts something away under a name, and it's still there tomorrow. `kept` gets it back. The second thing you give `kept` is what to say if there's nothing there.
+
+= The train
+The computer is wired into the train.
+| say "It is", clock, "and the weather is", weather
+| say "We're doing", trainspeed, "km an hour"
+| say "You are in the", here
+| say "In the bar:", who("bar")
+: clock | the time, like "16:42"
+: time | the same as a number, like 16.7
+: date | today
+: weather | clear, fair, cloudy, overcast, drizzle, rain, fog or snow
+: trainspeed | in kilometres an hour
+: cars | a train of all the cars
+: here | the car you're in
+: people | everybody aboard. It calls people you haven't met by what they do
+: who("bar") | who's in a car, by its name or number
+: where("June") | which car somebody's in
+It can do things too. You'll have to go and look.
+: bell | ring the bell
+: announce "..." | say something over the loudspeaker
+: lights "bar", no | turn a car's lights off, or yes for on, or 0.3 for low
+: blinds "bar", yes | pull a car's blinds down, or no for up
+This one rings whenever somebody walks into the bar. Run it, get up, and leave it on.
+| put length(who("bar")) in before
+| repeat 200
+|   put length(who("bar")) in after
+|   if after > before
+|     bell
+|   end
+|   put after in before
+|   wait 0.5
+| end
+== The telescope
+`planets` is a train of what might be up, and `up("mars")` is how many degrees it is above the ground, or below it if that's less than 0. `point` turns the telescope to the two numbers in the big book: hours across, then degrees up. `pointing` is where it's pointing now.
+| for each p in planets
+|   if up(p) > 0
+|     say p, "is up"
+|   end
+| end
+
+= Disks
+F4 saves the program on a disk. Give it a name. F2 opens the box: Enter runs a disk, and Space shows you what's on it without running it.
+The disk called pete is the long one: Yappy Pete, who knows everything and will tell you so. Type help to him, and press F3 to see how he decides what to say.
+All the disks in the box are written in Shunt, and you can change any of them. If you spoil one that came with the computer, delete your copy and the old one comes back.
+If you save a disk called `start`, the computer runs it by itself when the train starts.
+`copy`, at the prompt, takes the whole program to your clipboard, to keep or to send to somebody. To put one in, click on this computer's screen and press Ctrl V.
+
+= When it goes wrong
+It will. The computer stops, says which line, and says what it didn't like. Press F3 and you'll be on that line.
+| put 5 in apples
+| say aples
+> line 2: there's no wagon called aples yet. Did you
+> mean apples?
+It says a line never gets its end when there's an `if`, a loop or a `line` without one. Count them.
+If it runs but does the wrong thing, put a `say` in the middle to see what's in the wagons. It's the oldest trick there is.
+If it doesn't stop, press F5.
+
+= All the words
+== Doing things
+: say a, b | write things, then go down a line
+: write a, b | write things, and stay there
+: put a in b | fill a wagon
+: add a to b | make a number bigger
+: take a from b | make it smaller
+: ask "..." in a | get an answer
+: couple a to b | join a wagon to the end of a train
+: uncouple b in a | take the last one off
+: wait 0.5 | do nothing for half a second
+: pause | wait for a key
+: run a with b, c | run one of your lines
+: stop | end the program
+== Shapes of a program
+: if ... else ... end | do one thing or another
+: repeat 5 ... end | so many times (repeat 5 as n counts them in n)
+: for n from 1 to 9 ... end | counting
+: for each a in b ... end | along a train
+: while a ... end | as long as it's true
+: forever ... end | until you leave
+: leave | get out of this loop
+: again | back to the top of it
+: line a with b ... end | lay a line
+: own a | a wagon belonging to this line
+: send back a | give an answer
+== Numbers
+: + - * / ^ | add, take, times, divide, to the power of
+: a mod b | what's left over
+: random(1, 6) | any whole number between
+: round(a) | nearest whole one. round(a, 2) for two places
+: floor(a) | the whole one below
+: abs(a), sqrt(a) | without its minus; square root
+: least(a, b), most(a, b) | the smaller, the bigger
+: sin(a), cos(a) | in degrees
+: angle(x, y) | the direction of a point, in degrees
+: number(a) | words into a number, or nothing if it isn't one
+== Words and trains
+: a & b | join words
+: length(a) | how many
+: a[2] | the second one
+: a + b | two trains into one
+: part(a, 3, 2) | from the third, take two
+: find(a, b) | where a is in b, or 0
+: pick(a) | any one of them
+: split(a, " "), join(a, " ") | words into a train, and back
+: spell(a) | the same words, spelling put right if it's sure
+: spell(a, names) | the same, but any word in the train called names is right too
+: hear(a) | what Yappy Pete makes of a line you typed. Nothing, until his drawer's open
+: saying("pool:happy") | everything he keeps in one part of his drawer
+: upper(a), lower(a) | capitals, small letters
+: full(9, 0) | a train of nine noughts
+: copy(a) | another train just like it
+: letter(65), code("A") | a letter's number, both ways
+: kind(a) | what sort of thing it is
+== The screen, and noises
+: clear | wipe it
+: ink 0 to 3 | black, dim, green, bright
+: cursor 1, 1 | where say goes next: 53 across, 24 down
+: dot, draw, box, block | see Drawing
+: ring, disc, letters, shape | see Drawing
+: look(x, y) | how bright a dot is
+: key, held("a") | the keyboard
+: timer | seconds since the program started
+: beep, play, playing, hush | see Noises
+: keep "a", b | put something away for good
+: kept("a") | get it back

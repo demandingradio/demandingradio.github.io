@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Again</title>
+<style>
+  :root { --bg: #0b0f0a; --ink: #c9d3b5; --dim: #6f7a62; --lit: #9bbc0f; --line: #1f281b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  main { min-height: 100vh; display: flex; gap: 40px; align-items: center; justify-content: center; padding: 28px; flex-wrap: wrap; }
+  .screen { position: relative; }
+  canvas#lcd { display: block; image-rendering: pixelated; background: #0f380f; box-shadow: 0 0 0 10px #151b12, 0 0 0 11px #2a3524, 0 30px 80px #000; }
+  .start { position: absolute; inset: 0; display: grid; place-items: center; background: #0f380fcc; color: var(--lit); cursor: pointer; font-size: 16px; letter-spacing: .1em; }
+  .start[hidden] { display: none; }
+  .keys { margin: 26px 0 0; color: var(--dim); font-size: 13px; }
+  .keys b { color: var(--ink); font-weight: normal; border: 1px solid #33402c; border-radius: 3px; padding: 0 5px; margin-right: 4px; }
+  .keys span { display: inline-block; margin: 0 16px 6px 0; transition: color .2s; }
+  .keys span.want { color: var(--lit); }
+  .keys span.want b { color: #0f380f; background: var(--lit); border-color: var(--lit); animation: want 1.1s ease-in-out infinite; }
+  @keyframes want { 50% { box-shadow: 0 0 0 4px #9bbc0f33; } }
+  aside { width: 360px; max-width: 100%; }
+  h1 { font-size: 15px; font-weight: normal; letter-spacing: .3em; color: var(--lit); margin: 0 0 14px; }
+  p { margin: 0 0 12px; color: var(--dim); }
+  p em { color: var(--ink); font-style: normal; }
+  .tape { margin: 18px 0 8px; }
+  .row { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; color: var(--dim); }
+  .row.live { color: var(--lit); }
+  .row canvas { width: 100%; height: 24px; image-rendering: pixelated; background: #10160e; display: block; }
+  .legend { font-size: 12px; color: var(--dim); margin: 4px 0 18px 70px; }
+  .legend i { display: inline-block; width: 10px; height: 6px; margin: 0 4px 0 10px; vertical-align: middle; }
+  .facts { border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px; }
+  .facts div { display: flex; justify-content: space-between; color: var(--dim); }
+  .facts div span:last-child { color: var(--ink); }
+  a { color: var(--lit); }
+  .back { position: fixed; left: 16px; top: 12px; color: var(--dim); text-decoration: none; font-size: 12px; }
+  .back:hover { color: var(--ink); }
+  .splits { margin: 0 0 18px; font-size: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .splits[hidden] { display: none; }
+  .splits h2 { font-size: 12px; font-weight: normal; letter-spacing: .2em; color: var(--lit); margin: 0 0 8px; display: flex; justify-content: space-between; }
+  .splits table { width: 100%; border-collapse: collapse; }
+  .splits td { padding: 1px 0; color: var(--dim); white-space: nowrap; }
+  .splits td:nth-child(1) { width: 24px; }
+  .splits td:nth-child(3), .splits td:nth-child(4) { text-align: right; width: 76px; }
+  .splits tr.done td { color: var(--ink); }
+  .splits tr.now td { color: var(--lit); }
+  .splits .ahead { color: var(--lit) !important; }
+  .splits .behind { color: #c98a5a !important; }
+  .splits .gold { color: #e8d27a !important; }
+</style>
+</head>
+<body>
+<a class="back" href="/">&larr; home</a>
+<main>
+  <div>
+    <div class="screen">
+      <canvas id="lcd" width="160" height="144"></canvas>
+      <div class="start" id="start">click to switch it on</div>
+    </div>
+    <div class="keys">
+      <span data-k="left right"><b>&larr; &rarr;</b>move</span>
+      <span data-k="A"><b>X</b>is A: jump</span>
+      <span data-k="B"><b>Z</b>is B: again</span><br>
+      <span data-k="select"><b>Backspace</b>is SELECT: undo</span>
+      <span data-k="start"><b>Enter</b>is START: pause</span>
+      <span data-k="up down"><b>&uarr; &darr;</b>menus, letters</span>
+    </div>
+  </div>
+  <aside>
+    <h1>AGAIN</h1>
+    <p>You get a few seconds. Then time runs back, and you go again beside everyone you were before.</p>
+    <p>This is a <em>real Game Boy cartridge</em>: <a href="again.gb" download>again.gb</a>, 32,768 bytes, written in the processor's own assembly. It would run on the 1989 machine. This page is only an emulator.</p>
+    <p>Every level after the first has a clock and a top ten, and finishing all 24 opens a <em>single run</em>: every level from 2 to 24 in one go, against your best. The times live in the cartridge's own battery memory (here, your browser keeps it).</p>
+    <p>Below is the cartridge's own memory, live. A ghost is nothing but this: <em>one byte a frame</em>, the buttons you pressed, played back through the same physics.</p>
+    <div class="splits" id="splits" hidden><h2><span>SINGLE RUN</span><span id="runtotal"></span></h2><table id="splitrows"></table></div>
+    <div class="tape" id="tape"></div>
+    <div class="legend"><i style="background:#9bbc0f"></i>right<i style="background:#5f7f2a"></i>left<i style="background:#e0f0a0"></i>jump</div>
+    <div class="facts">
+      <div><span>cartridge</span><span>32,768 bytes</span></div>
+      <div><span>work RAM</span><span>8,192 bytes</span></div>
+      <div><span>CPU</span><span>Sharp SM83, 4.19 MHz</span></div>
+      <div><span>screen</span><span>160 &times; 144, four shades</span></div>
+      <div><span>sound</span><span>two pulses, a wave, noise</span></div>
+      <div><span>emulator</span><span><a href="binjgb-LICENSE.txt">binjgb</a>, MIT</span></div>
+    </div>
+  </aside>
+</main>
+<script src="binjgb.js"></script>
+<script>
+'use strict';
+const SYM = {"wState":55968,"wNB":55769,"wT":55781,"wLoop":55783,"wInputs":49312,"wGhosts":55770,"wLevel":55792,"wTutKey":55960,"wRun":56403,"wRunSeg":56404,"wPBSeg":56500,"wHavePB":56599,"wRunClk":56395,"wLvClk":56387};                    // addresses in the cartridge's work RAM, from the linker
+const NAMES = ["HELLO","HOLD THE DOOR","STEP UP","RELAY","BOTH AT ONCE","LIFT","TOWER","SPRING","LEAPFROG","SHORT TAPE","THREE LOCKS","ALL OF YOU","FLIP","TWO JOBS","GIVE WAY","KEY","LEAVE IT","RIDE","TIMETABLE","TRAPDOORS","CLOSE BEHIND","DOWN THE WELL","RUSH HOUR","AGAIN AND AGAIN"];                // the levels' names, from levels.txt
+const SLOT = 600, TICKS = 4194304, FRAME = 70224, AUDIO_FRAMES = 4096, LATENCY = 0.1;
+const KEYS = {
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+  KeyX: 'A', KeyK: 'A', Space: 'A', KeyZ: 'B', KeyJ: 'B',
+  Enter: 'start', Backspace: 'select', ShiftLeft: 'select', ShiftRight: 'select',
+};
+const SET = { A: '_set_joyp_A', B: '_set_joyp_B', start: '_set_joyp_start', select: '_set_joyp_select', up: '_set_joyp_up', down: '_set_joyp_down', left: '_set_joyp_left', right: '_set_joyp_right' };
+const held = new Set(), pad = new Set(), tapped = new Set();   // tapped: pressed since the last frame, even if already let go
+const lcd = document.getElementById('lcd');
+function fit() {
+  const s = Math.max(1, Math.min(Math.floor((innerHeight - 170) / 144), Math.floor((innerWidth - 60) / 160), 5));
+  lcd.style.width = 160 * s + 'px'; lcd.style.height = 144 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+let M, e, actx, fb, img, ctx2, audioBuf, wram, audioAt = 0, ticks0 = 0, last = 0, saveTimer = 0;
+const tape = [];
+(async () => {
+  M = await Binjgb();
+  const rom = new Uint8Array(await (await fetch('again.gb')).arrayBuffer());
+  const size = (rom.length + 0x7fff) & ~0x7fff, p = M._malloc(size);
+  M.HEAPU8.fill(0, p, p + size); M.HEAPU8.set(rom, p);
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  e = M._emulator_new_simple(p, size, actx.sampleRate, AUDIO_FRAMES, 0);
+  M._emulator_set_default_joypad_callback(e, M._joypad_new());
+  for (let t = 0; t < 3; t++) M._emulator_set_bw_palette_simple(e, t, 0xff0fbc9b, 0xff0fac8b, 0xff306230, 0xff0f380f);
+  loadSave();
+  ctx2 = lcd.getContext('2d'); img = ctx2.createImageData(160, 144);
+  buildTape();
+  document.getElementById('start').onclick = () => { document.getElementById('start').hidden = true; actx.resume(); last = 0; requestAnimationFrame(tick); };
+})();
+
+function view(ptr, n) { return new Uint8Array(M.HEAPU8.buffer, ptr, n); }
+function loadSave() {
+  const s = localStorage.getItem('again_sram'); if (!s) return;
+  const fd = M._ext_ram_file_data_new(e), b = view(M._get_file_data_ptr(fd), M._get_file_data_size(fd));
+  const d = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  if (d.length === b.length) { b.set(d); M._emulator_read_ext_ram(e, fd); }
+  M._file_data_delete(fd); M._free(fd);
+}
+function writeSave() {
+  const fd = M._ext_ram_file_data_new(e), b = view(M._get_file_data_ptr(fd), M._get_file_data_size(fd));
+  M._emulator_write_ext_ram(e, fd);
+  let s = ''; for (const x of b) s += String.fromCharCode(x);
+  localStorage.setItem('again_sram', btoa(s));
+  M._file_data_delete(fd); M._free(fd);
+}
+
+function inputs() {
+  pad.clear();
+  for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) {
+    if (!g) continue;
+    const b = (i) => g.buttons[i] && g.buttons[i].pressed;
+    if (b(0)) pad.add('A'); if (b(1) || b(2)) pad.add('B'); if (b(8)) pad.add('select'); if (b(9)) pad.add('start');
+    if (b(12) || g.axes[1] < -0.5) pad.add('up'); if (b(13) || g.axes[1] > 0.5) pad.add('down');
+    if (b(14) || g.axes[0] < -0.5) pad.add('left'); if (b(15) || g.axes[0] > 0.5) pad.add('right');
+  }
+  for (const k in SET) M[SET[k]](e, held.has(k) || pad.has(k) || tapped.has(k) ? 1 : 0);
+  tapped.clear();
+}
+addEventListener('keydown', (ev) => { const k = KEYS[ev.code]; if (k) { held.add(k); tapped.add(k); ev.preventDefault(); } if (actx) actx.resume(); });
+addEventListener('keyup', (ev) => { const k = KEYS[ev.code]; if (k) { held.delete(k); ev.preventDefault(); } });
+addEventListener('blur', () => held.clear());
+
+function tick(ms) {
+  requestAnimationFrame(tick);
+  const dt = last ? Math.min((ms - last) / 1000, 0.1) : 1 / 60; last = ms;
+  inputs();
+  const until = M._emulator_get_ticks_f64(e) + dt * TICKS;
+  for (;;) {
+    const ev = M._emulator_run_until_f64(e, until);
+    if (ev & 1) { img.data.set(view(M._get_frame_buffer_ptr(e), M._get_frame_buffer_size(e))); }
+    if (ev & 2) pushAudio();
+    if (ev & 4) break;
+  }
+  ctx2.putImageData(img, 0, 0);
+  if (M._emulator_was_ext_ram_updated(e)) { clearTimeout(saveTimer); saveTimer = setTimeout(writeSave, 500); }
+  drawTape();
+  lightKeys();
+  drawSplits();
+}
+// light the key the cartridge is asking for: its own tutorial says which (wTutKey), and the title and
+// intro screens always want START and A
+const legend = [...document.querySelectorAll('.keys span')];
+let lit = '';
+function lightKeys() {
+  const st = rd(SYM.wState), lv = rd(SYM.wLevel);
+  let want = [];
+  if (st === 0) want = ['up', 'A'];
+  else if (st === 9 || st === 11) want = ['A'];
+  else if (st === 10) want = ['up', 'A'];
+  else if (st === 1) want = ['A'];
+  else if (lv === 0 && (st === 2 || st === 4)) {
+    const m = rd(SYM.wTutKey);
+    if (m & 1) want.push('A'); if (m & 2) want.push('B'); if (m & 4) want.push('select');
+    if (m & 48) want.push('left');
+  } else if (lv === 0 && st === 5) want = ['A'];
+  const key = want.join();
+  if (key === lit) return;
+  lit = key;
+  for (const s of legend) s.classList.toggle('want', s.dataset.k.split(' ').some((k) => want.includes(k)));
+}
+function pushAudio() {
+  if (actx.state !== 'running') return;
+  const src = view(M._get_audio_buffer_ptr(e), M._get_audio_buffer_capacity(e));
+  const now = actx.currentTime;
+  if (audioAt < now) audioAt = now + LATENCY;
+  const buf = actx.createBuffer(2, AUDIO_FRAMES, actx.sampleRate), l = buf.getChannelData(0), r = buf.getChannelData(1);
+  for (let i = 0; i < AUDIO_FRAMES; i++) { l[i] = src[2 * i] / 255 * 0.9; r[i] = src[2 * i + 1] / 255 * 0.9; }
+  const s = actx.createBufferSource(); s.buffer = buf; s.connect(actx.destination); s.start(audioAt);
+  audioAt += AUDIO_FRAMES / actx.sampleRate;
+}
+
+// the tape: wInputs is five slots of 600 bytes, one per take; the last one in use is you, now
+function buildTape() {
+  const root = document.getElementById('tape');
+  for (let i = 0; i < 5; i++) {
+    const row = document.createElement('div'); row.className = 'row';
+    const lab = document.createElement('span'); lab.textContent = '';
+    const c = document.createElement('canvas'); c.width = SLOT; c.height = 12;
+    row.append(lab, c); root.append(row);
+    tape.push({ row, lab, c, x: c.getContext('2d'), id: c.getContext('2d').createImageData(SLOT, 12) });
+  }
+}
+function rd(a) { return M._emulator_read_mem(e, a) & 255; }
+function drawTape() {
+  const state = rd(SYM.wState), inLevel = (state >= 2 && state <= 6) || state === 11;
+  const nb = inLevel ? rd(SYM.wNB) : 0, t = rd(SYM.wT) | (rd(SYM.wT + 1) << 8), len = rd(SYM.wLoop) | (rd(SYM.wLoop + 1) << 8);
+  const w = M._emulator_get_wram_ptr(e), bytes = view(w + (SYM.wInputs - 0xc000), SLOT * 5);
+  for (let i = 0; i < 5; i++) {
+    const T = tape[i], used = i < nb, live = used && i === nb - 1, d = T.id.data;
+    T.row.className = 'row' + (live ? ' live' : '');
+    T.lab.textContent = live ? 'you' : used ? 'ghost ' + (i + 1) : '';
+    T.row.style.opacity = used ? 1 : 0.35;
+    const end = live ? t : len;
+    for (let x = 0; x < SLOT; x++) {
+      const b = used && x < end ? bytes[i * SLOT + x] : 0, past = x < len;
+      for (let y = 0; y < 12; y++) {
+        let c = past ? [22, 30, 19] : [12, 16, 11];
+        if (y < 4 && b & 16) c = [155, 188, 15];          // right
+        if (y < 4 && b & 32) c = [95, 127, 42];           // left
+        if (y >= 6 && y < 10 && b & 1) c = [224, 240, 160]; // A
+        if (used && x === t && !live) c = [201, 211, 181];  // where the ghost is now
+        const o = (y * SLOT + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+      }
+    }
+    T.x.putImageData(T.id, 0, 0);
+  }
+}
+// the single run's splits, read from the cartridge: each level's time (3 bytes of frames), the best run's
+const FPS = 4194304 / 70224;
+function rd3(a) { return rd(a) | (rd(a + 1) << 8) | (rd(a + 2) << 16); }
+function fmt(f, sign) {
+  let cs = f + Math.floor(f * 44187 / 65536), s = '';            // the cartridge's own rounding
+  if (sign) { s = cs < 0 ? '-' : '+'; cs = Math.abs(cs); }
+  const m = Math.floor(cs / 6000), sec = Math.floor(cs / 100) % 60, c = cs % 100;
+  return s + (m ? m + ':' + String(sec).padStart(2, '0') : sec) + '.' + String(c).padStart(2, '0');
+}
+let splitKey = '';
+function drawSplits() {
+  const box = document.getElementById('splits'), run = rd(SYM.wRun);
+  if (!run) { if (!box.hidden) { box.hidden = true; splitKey = ''; } return; }
+  box.hidden = false;
+  const st = rd(SYM.wState), lv = rd(SYM.wLevel), pb = rd(SYM.wHavePB);
+  const playing = st >= 1 && st <= 6 && st !== 5;
+  let cum = 0, pcum = 0, rows = '';
+  for (let i = 1; i < NAMES.length; i++) {
+    const done = i < lv || (i === lv && !playing), now = i === lv && playing;
+    const seg = done ? rd3(SYM.wRunSeg + i * 3) : now ? rd3(SYM.wLvClk) : 0, pseg = pb ? rd3(SYM.wPBSeg + i * 3) : 0;
+    cum += seg; pcum += pseg;
+    let delta = '', cls = '';
+    if (done && pb) { const d = cum - pcum; delta = fmt(d, true); cls = seg < pseg ? 'gold' : d <= 0 ? 'ahead' : 'behind'; }
+    const time = done || now ? fmt(cum) : pb ? fmt(pcum) : '';
+    rows += `<tr class="${done ? 'done' : now ? 'now' : ''}"><td>${i + 1}</td><td>${NAMES[i]}</td><td class="${cls}">${delta}</td><td>${time}</td></tr>`;
+  }
+  const key = rows + rd3(SYM.wRunClk);
+  if (key === splitKey) return;
+  splitKey = key;
+  document.getElementById('splitrows').innerHTML = rows;
+  document.getElementById('runtotal').textContent = fmt(rd3(SYM.wRunClk));
+}
+</script>
+</body>
+</html>

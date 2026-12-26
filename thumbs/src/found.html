@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>found thumb</title>
+<style>
+  html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; }
+  body { background: radial-gradient(ellipse at 42% 30%, #3a2f24 0%, #1d1813 55%, #0e0c0a 100%); }
+  #page {
+    position: absolute; left: 150px; top: -40px; width: 560px; padding: 44px 46px 40px;
+    background: #f0e8cb; color: #231d17; font: 23px/1.55 'Courier New', Courier, monospace;
+    transform: rotate(-4deg); transform-origin: 50% 50%;
+    box-shadow: 0 24px 50px rgba(0,0,0,0.6), 0 2px 6px rgba(0,0,0,0.4);
+  }
+  #page p { margin: 0 0 0.55em; }
+  #page p.h { font-weight: bold; font-size: 1.12em; margin-bottom: 0.1em; }
+  #page p.sub { font-style: italic; opacity: 0.75; margin-bottom: 0.7em; }
+  #ink { position: absolute; left: 0; top: 0; }
+  #marker { position: absolute; left: 610px; top: 330px; width: 380px; transform: rotate(-28deg); filter: drop-shadow(10px 16px 10px rgba(0,0,0,0.55)); }
+  #lamp { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 30% 10%, rgba(255,214,160,0.22), rgba(255,214,160,0) 60%); }
+</style>
+</head><body>
+<div id="page"><div id="text"></div><canvas id="ink"></canvas></div>
+<svg id="marker" viewBox="0 0 380 60">
+  <!-- a black marker pen, cap off, lying across the desk -->
+  <rect x="40" y="12" width="270" height="36" rx="10" fill="#1c1a19"/>
+  <rect x="40" y="14" width="270" height="8" rx="4" fill="#3a3735"/>
+  <rect x="150" y="12" width="90" height="36" fill="#d8d2c4"/>
+  <rect x="150" y="26" width="90" height="4" fill="#1c1a19"/>
+  <path d="M310 16 L338 22 L338 38 L310 44 Z" fill="#2b2826"/>
+  <path d="M338 24 L356 28 Q360 30 356 32 L338 36 Z" fill="#0c0b0b"/>
+  <rect x="4" y="10" width="40" height="40" rx="9" fill="#141312"/>
+  <rect x="4" y="12" width="40" height="8" rx="4" fill="#333"/>
+</svg>
+<div id="lamp"></div>
+<script src="../../found/js/pages.js"></script>
+<script>
+  // The forecast page, with the poem I found on it inked out by marker.
+  const P = PAGES.find(p => p.id === 'forecast');
+  const text = document.getElementById('text'), spans = [];
+  let inB = false;
+  for (let raw of P.text.split('\n')) {
+    raw = raw.trim(); if (!raw) continue;
+    const p = document.createElement('p');
+    if (raw.startsWith('## ')) { p.className = 'sub'; raw = raw.slice(3); } else if (raw.startsWith('# ')) { p.className = 'h'; raw = raw.slice(2); }
+    raw.split(/\s+/).forEach((tok, k) => {
+      let mine = inB;
+      if (tok.startsWith('{')) { inB = true; mine = true; tok = tok.slice(1); }
+      if (tok.endsWith('}')) { tok = tok.slice(0, -1); mine = true; inB = false; }
+      if (k) p.appendChild(document.createTextNode(' '));
+      const s = document.createElement('span'); s.textContent = tok; p.appendChild(s);
+      spans.push({ s, mine, para: text.children.length });
+    });
+    text.appendChild(p);
+  }
+  const page = document.getElementById('page'), cv = document.getElementById('ink'), g = cv.getContext('2d');
+  cv.width = page.offsetWidth; cv.height = page.offsetHeight;
+  // measure without the tilt, then draw inside the tilted page
+  page.style.transform = 'none';
+  const pr = page.getBoundingClientRect();
+  const R = spans.map(({ s }) => { const r = s.getBoundingClientRect(); return { x: r.left - pr.left, y: r.top - pr.top, w: r.width, h: r.height }; });
+  page.style.transform = '';
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const runs = []; let cur = null;
+  spans.forEach((w, i) => {
+    if (w.mine) { cur = null; return; }
+    const r = R[i];
+    if (cur && Math.abs(r.y - cur.y) < r.h / 2 && spans[i - 1].para === w.para) { cur.b = r.x + r.w; cur.i1 = i; }
+    else { cur = { a: r.x, b: r.x + r.w, y: r.y, h: r.h, i0: i, i1: i }; runs.push(cur); }
+  });
+  for (const run of runs) {
+    let a = run.a - 4 - rnd() * 2, b = run.b + 4 + rnd() * 2;
+    const L = R[run.i0 - 1], N = R[run.i1 + 1];
+    if (L && Math.abs(L.y - run.y) < run.h / 2 && spans[run.i0 - 1].mine) a = Math.max(a, L.x + L.w + 2);
+    if (N && Math.abs(N.y - run.y) < run.h / 2 && spans[run.i1 + 1].mine) b = Math.min(b, N.x - 2);
+    const cy = run.y + run.h * 0.53, hh = run.h * 0.5, tilt = (rnd() - 0.5) * run.h * 0.12;
+    const yAt = (x, side) => cy + side * hh * (0.94 + (rnd() - 0.5) * 0.16) + tilt * ((x - a) / (b - a) - 0.5);
+    g.beginPath(); g.moveTo(a + 3, yAt(a, -1));
+    for (let x = a + 3; x < b - 3; x += 6) g.lineTo(x, yAt(x, -1));
+    g.quadraticCurveTo(b + 2, cy, b - 3, yAt(b, 1));
+    for (let x = b - 3; x > a + 3; x -= 6) g.lineTo(x, yAt(x, 1));
+    g.quadraticCurveTo(a - 2, cy, a + 3, yAt(a, -1));
+    g.fillStyle = '#1b1613'; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(a + 6, cy - hh * 0.3); g.lineTo(b - 6, cy - hh * 0.28); g.stroke();
+  }
+</script>
+</body></html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16130f">
+  <title>Found - Monday Jeffrey</title>
+  <meta name="description" content="Every page has a poem in it. Keep the words you want; the marker takes the rest.">
+  <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+  <!-- the shelf: every page you can work on -->
+  <section id="shelf" class="screen on">
+    <header class="top">
+      <h1>Found</h1>
+      <p class="sub">every page has a poem in it</p>
+      <div class="topbtns">
+        <button id="bookBtn" class="pill">your book</button>
+        <button class="pill soundBtn">sound on</button>
+      </div>
+    </header>
+    <div id="slips" class="slips"></div>
+    <p class="foot">made by Claude · <a href="/">mondayjeffrey.com</a></p>
+  </section>
+
+  <!-- the desk: one page, a pencil and a marker -->
+  <section id="desk" class="screen">
+    <header class="bar">
+      <button id="backBtn" class="ghost">← pages</button>
+      <span id="deskKind" class="kind"></span>
+      <button id="inkBtn" class="pill main" disabled>ink it</button>
+    </header>
+    <div id="stage">
+      <div id="paper"><div id="text"></div><canvas id="ink"></canvas></div>
+      <div id="card">
+        <div class="who" id="cardWho"></div>
+        <div class="lines" id="cardLines"></div>
+        <div class="btns" id="cardBtns"></div>
+      </div>
+    </div>
+    <footer id="strip"></footer>
+  </section>
+
+  <!-- the book: poems you kept -->
+  <section id="book" class="screen">
+    <header class="bar">
+      <button id="bookBack" class="ghost">← pages</button>
+      <span class="kind">your book</span>
+      <span class="spacer"></span>
+    </header>
+    <div id="bookList" class="bookList"></div>
+  </section>
+
+  <div id="intro" class="veil">
+    <div class="note">
+      <h2>Found</h2>
+      <p>Every page here is an ordinary piece of paper, and every one has a poem in it.</p>
+      <p><b>Tap the words you want to keep.</b> Drag along a line to keep a run of them. Tap again to let one go.</p>
+      <p>Your poem starts a new line wherever you skip words, and after a full stop.</p>
+      <p>When you're ready, <b>ink it</b>. The marker takes the rest, and what's left is yours.</p>
+      <button id="introGo" class="pill main">find one</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+
+  <script src="js/pages.js?v=2"></script>
+  <script src="js/found.js?v=4"></script>
+</body>
+</html>

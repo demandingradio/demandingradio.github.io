@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>thumb</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  html, body { margin: 0; height: 100%; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; }
+  .t { position: fixed; left: 7%; top: 50%; transform: translateY(-50%); }
+  .t h1 { font-size: 15vh; }
+  .t p { font-style: italic; color: var(--ink-soft); font-size: 5.4vh; margin: 2vh 0 0; }
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div class="t"><h1>Crease</h1><p>a folding puzzle</p></div>
+<script src="../js/engine.js"></script>
+<script src="../js/render.js"></script>
+<script>
+  // Thumbnail for /dir/: a vellum sheet caught mid-fold.
+  document.documentElement.style.setProperty('--grain', 'url(' + CreaseDraw.grainURL() + ')');
+  const cv = document.getElementById('c'), g = cv.getContext('2d');
+  const dpr = devicePixelRatio || 1;
+  const W = innerWidth, H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let s = Crease.fromSpec({ front: ['RRYYcc', 'RRYYcc', 'ccBBBB', 'ccBBBB'], back: ['RRYYii', 'RRYYii', 'ooBBBB', 'ooBBBB'] });
+  const cell = H / 6.4;
+  const v = { cx: 3, cy: 2, cell, ox: W * 0.68, oy: H * 0.5 };
+  CreaseDraw.scene(g, W, H, v, s, { move: { axis: 'x', line: 4, side: 1 }, theta: 1.15, ok: true });
+</script>
+</body></html>

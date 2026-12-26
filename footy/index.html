@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Footy - Monday Jeffrey</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- The game canvas fills the viewport. -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD shown during play (score + timer). Hidden via display:none until game starts. -->
+  <div id="hud" class="hud hidden">
+    <div class="score">
+      <span class="team-a">US <span id="score-a">0</span></span>
+      <span class="sep">vs</span>
+      <span class="team-b"><span id="score-b">0</span> CPU</span>
+    </div>
+    <div class="clock" id="clock">4:00</div>
+    <div class="hint">
+      WASD move &nbsp;&middot;&nbsp;
+      Mouse aim &nbsp;&middot;&nbsp;
+      Left-click kick &nbsp;&middot;&nbsp;
+      Right-click handball &nbsp;&middot;&nbsp;
+      Shift sprint &nbsp;&middot;&nbsp;
+      Space tackle &nbsp;&middot;&nbsp;
+      Esc pause
+    </div>
+  </div>
+
+  <!-- Centered banner used for "GOAL!", "BEHIND", "QUARTER TIME" etc. -->
+  <div id="banner" class="banner hidden"></div>
+
+  <!-- Main menu shown on load. -->
+  <div id="menu" class="overlay">
+    <div class="menu-box">
+      <h1>FOOTY</h1>
+      <p class="tagline">You + AI ally &mdash; vs CPU</p>
+      <button class="big-btn" id="btn-play">PLAY</button>
+      <button class="big-btn" id="btn-freeplay">FREE PLAY</button>
+      <button class="big-btn" id="btn-quit">QUIT</button>
+      <p class="footer">A Monday Jeffrey production</p>
+    </div>
+  </div>
+
+  <!-- Pause menu (hidden until Esc is pressed in-game). -->
+  <div id="pause" class="overlay hidden">
+    <div class="menu-box">
+      <h1>PAUSED</h1>
+      <button class="big-btn" id="btn-resume">RESUME</button>
+      <button class="big-btn" id="btn-to-menu">QUIT TO MENU</button>
+    </div>
+  </div>
+
+  <!-- Freeplay pause menu — shown instead of #pause when in freeplay mode. -->
+  <div id="pause-freeplay" class="overlay hidden">
+    <div class="menu-box">
+      <h1>PAUSED</h1>
+      <p class="section-label">CONTROLS</p>
+      <button class="big-btn ctrl-btn" id="btn-ctrl-a">A &mdash; WASD</button>
+      <button class="big-btn ctrl-btn" id="btn-ctrl-b">B &mdash; FOLLOW CURSOR</button>
+      <button class="big-btn" id="btn-resume-fp" style="margin-top:16px">RESUME</button>
+      <button class="big-btn" id="btn-to-menu-fp">QUIT TO MENU</button>
+    </div>
+  </div>
+
+  <!-- Scripts load in dependency order. Each attaches to window.FOOTY.
+       The ?v= query string is bumped when iterating so browsers don't cache
+       stale JS. -->
+  <script src="js/config.js?v=7"></script>
+  <script src="js/input.js?v=7"></script>
+  <script src="js/mouse.js?v=7"></script>
+  <script src="js/field.js?v=7"></script>
+  <script src="js/ball.js?v=7"></script>
+  <script src="js/player.js?v=7"></script>
+  <script src="js/ai.js?v=7"></script>
+  <script src="js/game.js?v=7"></script>
+  <script src="js/main.js?v=7"></script>
+</body>
+</html>

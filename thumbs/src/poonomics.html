@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>poonomics thumb</title>
+<style>
+  /* Poonomics' own light admin-console tokens */
+  :root { --bg: #eceff3; --surface: #fff; --surface-2: #f5f7fa; --border: #d6dce4; --muted: #5f6b79;
+          --accent: #0a7597; --accent-soft: #dff1f7; --amber: #b36b00; --bad: #bb3326; --base: #7a8695; }
+  html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; }
+  body { background: radial-gradient(ellipse 80% 70% at 60% 35%, #f7f9fb 0%, var(--bg) 55%, #d9dee5 100%);
+         font-family: "Segoe UI", system-ui, sans-serif; }
+  .stage { position: absolute; inset: 0; perspective: 1400px; }
+  .card { position: absolute; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  /* the chart card, split along the crack into two halves */
+  .chart { left: 250px; top: 46px; width: 640px; height: 400px; transform-origin: 0 50%;
+           transform: rotateY(-16deg) rotateX(6deg); transform-style: preserve-3d; background: none; border: 0; }
+  .wrap { position: absolute; inset: 0; filter: drop-shadow(0 26px 30px rgba(10, 20, 30, 0.2)) drop-shadow(0 3px 4px rgba(10, 20, 30, 0.1)); }
+  .half { position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  .shard { position: absolute; background: var(--surface); filter: drop-shadow(0 8px 8px rgba(10, 20, 30, 0.22)); }
+  .half svg { position: absolute; inset: 0; }
+  .levers { left: 46px; top: 150px; width: 300px; height: 330px; padding: 26px 26px;
+            box-sizing: border-box; transform: rotateY(14deg) translateZ(80px);
+            box-shadow: 0 40px 70px rgba(10, 20, 30, 0.25), 0 6px 14px rgba(10, 20, 30, 0.1); }
+  .lever { margin: 0 0 34px; }
+  .lever .lbl { height: 10px; width: 52%; border-radius: 5px; background: #cfd6de; margin-bottom: 14px; }
+  .lever .lbl.short { width: 36%; }
+  .track { position: relative; height: 10px; border-radius: 5px; background: var(--surface-2); box-shadow: inset 0 1px 2px rgba(0,0,0,.15); }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--accent); }
+  .knob { position: absolute; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
+          background: #fff; border: 3px solid var(--accent); box-shadow: 0 4px 10px rgba(10, 20, 30, 0.3); }
+  .lever.hot .fill { background: var(--bad); }
+  .lever.hot .knob { border-color: var(--bad); box-shadow: 0 0 0 8px rgba(187, 51, 38, 0.15), 0 4px 10px rgba(10, 20, 30, 0.3); }
+  .lever.hot .lbl { background: #f1b9b2; }
+</style>
+</head><body>
+<div class="stage">
+  <div class="card chart" id="chart"></div>
+  <div class="card levers">
+    <div class="lever"><div class="lbl"></div><div class="track"><div class="fill" style="width:38%"></div><div class="knob" style="left:38%"></div></div></div>
+    <div class="lever"><div class="lbl short"></div><div class="track"><div class="fill" style="width:55%"></div><div class="knob" style="left:55%"></div></div></div>
+    <div class="lever hot"><div class="lbl"></div><div class="track"><div class="fill" style="width:100%"></div><div class="knob" style="left:100%"></div></div></div>
+    <div class="lever"><div class="lbl short"></div><div class="track"><div class="fill" style="width:24%"></div><div class="knob" style="left:24%"></div></div></div>
+  </div>
+</div>
+<script>
+  // One chart: the baseline trundles along, the scenario line climbs, hits the crack and falls off a cliff.
+  const W = 640, H = 400, X0 = 40, X1 = 610, Y0 = 70, Y1 = 350, crackX = 392;
+  const N = 40, xs = i => X0 + (X1 - X0) * i / N;
+  const base = [], scen = [];
+  let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    base.push([xs(i), 270 - t * 60 + Math.sin(t * 9) * 4]);
+    const x = xs(i);
+    let y = x < crackX ? 270 - Math.pow(t / 0.62, 1.7) * 175 + (rnd() - .5) * 6 : 0;
+    if (x >= crackX) { const u = (x - crackX) / (X1 - crackX); y = 96 + Math.pow(u, 0.55) * 240 + (rnd() - .5) * 10; }
+    scen.push([x, y]);
+  }
+  const d = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const pre = scen.filter(p => p[0] < crackX), post = scen.filter(p => p[0] >= crackX);
+  // jagged crack from top to bottom of the card
+  const crack = [[crackX + 6, 0], [crackX - 8, 60], [crackX + 10, 105], [crackX - 4, 160], [crackX + 14, 230], [crackX - 6, 300], [crackX + 8, 360], [crackX - 2, H]];
+  const crackD = crack.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+  const leftClip = 'M0 0 ' + crack.map(p => 'L' + p[0] + ' ' + p[1]).join(' ') + ' L0 ' + H + 'Z';
+  const rightClip = 'M' + W + ' 0 ' + crack.map(p => 'L' + p[0] + ' ' + p[1]).join(' ') + ' L' + W + ' ' + H + 'Z';
+  const grid = [0, 1, 2, 3, 4].map(k => `<line x1="${X0}" x2="${X1}" y1="${Y0 + k * 70}" y2="${Y0 + k * 70}" stroke="#e9edf2" stroke-width="2"/>`).join('');
+  const inner = `
+    <rect x="28" y="22" width="150" height="13" rx="6" fill="#d3dae2"/>
+    <rect x="28" y="44" width="96" height="9" rx="4.5" fill="#e3e8ee"/>
+    ${grid}
+    <line x1="${X0}" x2="${X1}" y1="${Y1}" y2="${Y1}" stroke="#c3ccd6" stroke-width="2"/>
+    <path d="${d(base)}" fill="none" stroke="var(--base)" stroke-width="4" stroke-dasharray="10 8" stroke-linecap="round"/>
+    <path d="${d(pre)} L${crackX} ${Y1} L${X0} ${Y1}Z" fill="url(#ga)"/>
+    <path d="${d(pre)}" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d(post)} L${X1} ${Y1} L${post[0][0]} ${Y1}Z" fill="url(#gb)"/>
+    <path d="${d(post)}" fill="none" stroke="var(--bad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${post[post.length - 1][0]}" cy="${post[post.length - 1][1]}" r="9" fill="#fff" stroke="var(--bad)" stroke-width="5"/>`;
+  const defs = `<defs>
+    <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a7597" stop-opacity=".22"/><stop offset="1" stop-color="#0a7597" stop-opacity="0"/></linearGradient>
+    <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bb3326" stop-opacity=".2"/><stop offset="1" stop-color="#bb3326" stop-opacity="0"/></linearGradient>
+  </defs>`;
+  const half = (clip, style) => `<div class="wrap" style="${style}"><div class="half" style="clip-path: path('${clip}');">
+      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs}${inner}</svg></div></div>`;
+  const shard = (x, y, s, r, pts) => `<div class="shard" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;transform:rotate(${r}deg) translateZ(30px);clip-path:polygon(${pts})"></div>`;
+  document.getElementById('chart').innerHTML =
+    half(leftClip, '') +
+    half(rightClip, 'transform: translate(16px, 22px) rotateZ(3.2deg) translateZ(-10px); transform-origin: 100% 100%;') +
+    shard(crackX + 4, H + 10, 22, 20, '0 0,100% 30%,40% 100%') +
+    shard(crackX + 34, H + 34, 14, -35, '0 20%,100% 0,70% 100%') +
+    shard(crackX - 16, H + 42, 10, 60, '0 0,100% 50%,20% 100%');
+</script>
+</body></html>

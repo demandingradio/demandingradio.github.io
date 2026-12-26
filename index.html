@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monday Jeffrey</title>
+<meta name="theme-color" content="#12042b">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2312042b'/><text x='50' y='70' text-anchor='middle' font-family='Brush Script MT,cursive' font-size='64' fill='%23ff3fb4'>mj</text></svg>">
+<style>
+  :root {
+    --pink: #ff3fb4;
+    --pink-hot: #ff7fd0;
+    --blue: #2de2ff;
+    --blue-soft: #9cf3ff;
+    --night: #12042b;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--night); }
+  body {
+    margin: 0; min-height: 100vh; color: #fff;
+    font: 15px/1.3 "Futura", "Century Gothic", "Trebuchet MS", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(ellipse 90% 40% at 50% 0%, rgba(255, 63, 180, 0.18), transparent 70%),
+      linear-gradient(#0b0220, var(--night) 40%, #0a0320);
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+
+  /* ---------- The skyline / sign ---------- */
+  .sky { position: relative; height: clamp(260px, 42vw, 420px); overflow: hidden; }
+  .sky svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sign {
+    position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) rotate(-5deg);
+    margin: 0; white-space: nowrap; text-align: center;
+    font: normal clamp(34px, 9.5vw, 112px)/1 "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive;
+    color: #ffe9f6;
+    text-shadow: 0 0 4px #fff, 0 0 12px var(--pink), 0 0 26px var(--pink), 0 0 52px var(--pink), 0 0 90px rgba(255, 63, 180, 0.7);
+    animation: buzz 7s infinite;
+  }
+  .sign small {
+    display: block; margin-top: 0.1em;
+    font: 600 clamp(10px, 2.2vw, 22px)/1 "Futura", "Century Gothic", "Trebuchet MS", sans-serif;
+    letter-spacing: 0.55em; text-indent: 0.55em; text-transform: uppercase; color: #e9fdff;
+    text-shadow: 0 0 4px #fff, 0 0 10px var(--blue), 0 0 22px var(--blue), 0 0 44px var(--blue);
+    animation: buzz 11s 2s infinite;
+  }
+  .sign br.m { display: none; }
+  @media (max-width: 620px) { .sign br.m { display: inline; } .sign .sp { display: none; } }
+  @keyframes buzz {
+    0%, 92%, 95%, 100% { opacity: 1; }
+    93% { opacity: 0.35; } 94% { opacity: 0.9; } 94.5% { opacity: 0.4; }
+  }
+
+  /* ---------- Moogles ---------- */
+  .moogle { position: absolute; will-change: transform; width: clamp(54px, 8vw, 92px); pointer-events: none; animation: bob 4s ease-in-out infinite; }
+  .moogle svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .moogle.m1 { left: 4%; top: 6%; }
+  .moogle.m2 { right: 5%; top: 52%; animation-delay: -1.7s; width: clamp(44px, 6vw, 72px); }
+  .moogle.m2 svg { transform: scaleX(-1); }
+  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-10px) rotate(3deg); } }
+  .wing { animation: flapL 0.45s ease-in-out infinite alternate; transform-origin: 36px 76px; }
+  .wing.r { animation-name: flapR; transform-origin: 64px 76px; }
+  @keyframes flapL { from { transform: rotate(-10deg); } to { transform: rotate(12deg); } }
+  @keyframes flapR { from { transform: rotate(10deg); } to { transform: rotate(-12deg); } }
+
+  /* ---------- Cards ---------- */
+  main {
+    position: relative; max-width: 1240px; margin: 0 auto; padding: 8px 28px 40px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 38px 28px;
+  }
+  .card { display: block; color: inherit; text-decoration: none; outline: none; }
+  .card .frame {
+    position: relative; border-radius: 10px; padding: 3px;
+    background: var(--c);
+    box-shadow: 0 0 6px var(--c), 0 0 18px var(--c), 0 0 40px color-mix(in srgb, var(--c) 45%, transparent);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .card img {
+    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+    border-radius: 7px; background: #1d0b3a;
+  }
+  .card h2 {
+    margin: 14px 0 0; text-align: center;
+    font: 600 15px/1.2 "Futura", "Century Gothic", "Trebuchet MS", sans-serif;
+    letter-spacing: 0.22em; text-transform: uppercase; color: #fff;
+    text-shadow: 0 0 3px #fff, 0 0 10px var(--c), 0 0 22px var(--c);
+  }
+  .card:nth-child(odd) { --c: var(--pink); }
+  .card:nth-child(even) { --c: var(--blue); }
+  .card:hover .frame, .card:focus-visible .frame {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: 0 0 8px #fff, 0 0 22px var(--c), 0 0 60px var(--c);
+  }
+  .card:hover h2, .card:focus-visible h2 { animation: flick 0.4s 1; }
+  @keyframes flick { 0% { opacity: 1; } 30% { opacity: 0.3; } 45% { opacity: 1; } 60% { opacity: 0.5; } 100% { opacity: 1; } }
+
+  .pcart {
+    display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
+    border-radius: 7px; background: radial-gradient(ellipse at 50% 40%, #3b0a5e, #1d0b3a 70%);
+  }
+  .pcart svg { width: 62%; height: auto; filter: drop-shadow(0 0 4px #2de2ff) drop-shadow(0 0 10px #2de2ff); }
+
+  /* the moogle that sits on top of a card */
+  .perch { position: absolute; width: 50px; top: -38px; right: 14px; z-index: 1; pointer-events: none; animation: bob 3.2s ease-in-out infinite; }
+  .perch svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+  footer { text-align: center; padding: 10px 0 34px; }
+  footer a {
+    color: var(--blue-soft); text-decoration: none; font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.6;
+  }
+  footer a:hover { opacity: 1; text-shadow: 0 0 8px var(--blue); }
+
+  @media (max-width: 620px) {
+    main { grid-template-columns: 1fr 1fr; gap: 26px 14px; padding: 4px 14px 32px; }
+    .card h2 { font-size: 11px; letter-spacing: 0.14em; margin-top: 10px; }
+    .card .frame { padding: 2px; border-radius: 8px; }
+    .card img { border-radius: 6px; }
+    .perch { width: 36px; top: -27px; right: 8px; }
+    .sign { top: 40%; font-size: 17vw; line-height: 0.9; }
+    .sign small { font-size: 10px; margin-top: 0.5em; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- A neon moogle, drawn once and reused -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="glow-p" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <symbol id="moogle" viewBox="0 0 100 120">
+      <!-- antenna + pom-pom -->
+      <path d="M50 27 C50 18 56 12 60 6" fill="none" stroke="#9cf3ff" stroke-width="2.5" stroke-linecap="round" filter="url(#glow-p)"/>
+      <circle cx="61" cy="6" r="7" fill="#ff3fb4" filter="url(#glow-p)"/>
+      <circle cx="59" cy="4" r="2.2" fill="#ffd0ee"/>
+      <!-- bat wings, behind the back -->
+      <g class="wing l" filter="url(#glow-p)">
+        <path d="M38 78 C30 64 20 52 4 44 C9 52 9 58 13 63 C17 61 21 63 23 69 C27 67 31 70 33 78 Z" fill="rgba(45,226,255,0.3)" stroke="#2de2ff" stroke-width="2.2" stroke-linejoin="round"/>
+      </g>
+      <g class="wing r" filter="url(#glow-p)">
+        <path d="M62 78 C70 64 80 52 96 44 C91 52 91 58 87 63 C83 61 79 63 77 69 C73 67 69 70 67 78 Z" fill="rgba(45,226,255,0.3)" stroke="#2de2ff" stroke-width="2.2" stroke-linejoin="round"/>
+      </g>
+      <!-- chubby body, little arms and feet -->
+      <path d="M34 74 C29 94 36 107 50 107 C64 107 71 94 66 74 Z" fill="#fff4fb" stroke="#ff7fd0" stroke-width="2.5" filter="url(#glow-p)"/>
+      <ellipse cx="34" cy="88" rx="4" ry="6" fill="#fff4fb" stroke="#ff7fd0" stroke-width="2" transform="rotate(20 34 88)"/>
+      <ellipse cx="66" cy="88" rx="4" ry="6" fill="#fff4fb" stroke="#ff7fd0" stroke-width="2" transform="rotate(-20 66 88)"/>
+      <path d="M42 106 L42 111 M58 106 L58 111" stroke="#ff7fd0" stroke-width="5" stroke-linecap="round"/>
+      <!-- big round head with soft ears -->
+      <path d="M24 40 C20 31 20 23 23 16 C29 19 33 23 36 28 C45 25 55 25 64 28 C67 23 71 19 77 16 C80 23 80 31 76 40 C84 57 74 78 50 78 C26 78 16 57 24 40 Z" fill="#fff4fb" stroke="#ff7fd0" stroke-width="2.5" stroke-linejoin="round" filter="url(#glow-p)"/>
+      <path d="M25 21 C26 26 28 29 31 31 M75 21 C74 26 72 29 69 31" fill="none" stroke="#ffb6e3" stroke-width="2.4" stroke-linecap="round"/>
+      <!-- sleepy eyes, cheeks, nose -->
+      <path d="M33 50 Q38 54 43 50 M57 50 Q62 54 67 50" fill="none" stroke="#3a1060" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="31" cy="60" rx="5" ry="3" fill="#ffb6e3" opacity="0.8"/>
+      <ellipse cx="69" cy="60" rx="5" ry="3" fill="#ffb6e3" opacity="0.8"/>
+      <ellipse cx="50" cy="60" rx="7" ry="5.5" fill="#ff3fb4" filter="url(#glow-p)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="sky">
+  <svg class="scene" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffe36b"/>
+        <stop offset="0.45" stop-color="#ff8a4c"/>
+        <stop offset="1" stop-color="#ff2f9a"/>
+      </linearGradient>
+      <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0b0220" stop-opacity="0"/>
+        <stop offset="0.55" stop-color="#3b0a5e"/>
+        <stop offset="0.85" stop-color="#b3206f"/>
+        <stop offset="1" stop-color="#ff5f8f"/>
+      </linearGradient>
+      <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#200646"/>
+        <stop offset="1" stop-color="#12042b"/>
+      </linearGradient>
+      <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#12042b" stop-opacity="0"/>
+        <stop offset="1" stop-color="#12042b"/>
+      </linearGradient>
+      <clipPath id="sunclip">
+        <rect x="0" y="0" width="1200" height="214"/>
+        <rect x="0" y="222" width="1200" height="12"/>
+        <rect x="0" y="240" width="1200" height="9"/>
+        <rect x="0" y="255" width="1200" height="6"/>
+        <rect x="0" y="266" width="1200" height="4"/>
+      </clipPath>
+      <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+    </defs>
+
+    <rect width="1200" height="290" fill="url(#dusk)"/>
+    <!-- stars -->
+    <g fill="#fff" opacity="0.8">
+      <circle cx="90" cy="40" r="1.2"/><circle cx="210" cy="90" r="0.9"/><circle cx="330" cy="30" r="1.4"/>
+      <circle cx="470" cy="70" r="0.8"/><circle cx="760" cy="50" r="1.1"/><circle cx="880" cy="22" r="0.9"/>
+      <circle cx="1010" cy="80" r="1.3"/><circle cx="1130" cy="34" r="0.9"/><circle cx="640" cy="18" r="1"/>
+      <circle cx="160" cy="150" r="0.8"/><circle cx="1060" cy="160" r="0.8"/>
+    </g>
+    <!-- sun -->
+    <circle cx="600" cy="236" r="150" fill="#ff3fb4" opacity="0.45" filter="url(#soft)"/>
+    <circle cx="600" cy="236" r="128" fill="url(#sun)" clip-path="url(#sunclip)"/>
+
+    <!-- skyline -->
+    <g fill="#1a0538">
+      <path d="M0 290 V250 H40 V232 H70 V256 H96 V214 H128 V246 H160 V262 H200 V240 H230 V290 Z"/>
+      <path d="M840 290 V244 H870 V206 H884 V190 H900 V206 H916 V248 H950 V226 H990 V258 H1030 V236 H1066 V218 H1100 V250 H1140 V230 H1200 V290 Z"/>
+      <path d="M260 290 V266 H300 V250 H330 V270 H370 V290 Z"/>
+    </g>
+    <!-- lit windows -->
+    <g fill="#2de2ff" opacity="0.7">
+      <rect x="104" y="222" width="5" height="4"/><rect x="116" y="232" width="5" height="4"/><rect x="104" y="240" width="5" height="4"/>
+      <rect x="876" y="214" width="4" height="4"/><rect x="888" y="224" width="4" height="4"/><rect x="904" y="214" width="4" height="4"/>
+      <rect x="1074" y="228" width="5" height="4"/><rect x="1086" y="238" width="5" height="4"/>
+    </g>
+    <g fill="#ff3fb4" opacity="0.8">
+      <rect x="44" y="240" width="5" height="4"/><rect x="58" y="248" width="5" height="4"/>
+      <rect x="1000" y="240" width="5" height="4"/><rect x="1150" y="240" width="5" height="4"/>
+    </g>
+
+    <!-- sea / grid floor -->
+    <rect y="288" width="1200" height="132" fill="url(#floor)"/>
+    <line x1="0" y1="289" x2="1200" y2="289" stroke="#ff7fd0" stroke-width="2" opacity="0.9"/>
+    <g stroke="#2de2ff" stroke-width="1.4" opacity="0.55" fill="none">
+      <line x1="0" y1="298" x2="1200" y2="298"/><line x1="0" y1="312" x2="1200" y2="312"/>
+      <line x1="0" y1="332" x2="1200" y2="332"/><line x1="0" y1="360" x2="1200" y2="360"/>
+      <line x1="0" y1="398" x2="1200" y2="398"/>
+      <path d="M600 289 V420 M560 289 L440 420 M640 289 L760 420 M520 289 L280 420 M680 289 L920 420 M480 289 L120 420 M720 289 L1080 420 M440 289 L-40 420 M760 289 L1240 420 M400 289 L-200 420 M800 289 L1400 420"/>
+    </g>
+    <!-- sun's reflection -->
+    <g fill="#ff8a4c" opacity="0.5">
+      <rect x="520" y="296" width="160" height="3" rx="1.5"/><rect x="545" y="306" width="110" height="3" rx="1.5"/><rect x="565" y="318" width="70" height="3" rx="1.5"/>
+    </g>
+    <rect y="330" width="1200" height="90" fill="url(#fade)"/>
+
+    <!-- palms -->
+    <g fill="#0c0220" stroke="#ff3fb4" stroke-width="1.6" stroke-opacity="0.65">
+      <path d="M248 420 C246 360 236 300 214 228 L222 226 C246 296 258 360 262 420 Z"/>
+      <path d="M216 228 C180 200 140 204 112 222 C146 206 178 210 214 232 Z"/>
+      <path d="M216 228 C196 188 160 170 126 172 C162 182 190 200 212 232 Z"/>
+      <path d="M218 226 C226 186 252 164 284 158 C256 174 236 196 222 230 Z"/>
+      <path d="M220 228 C256 206 296 210 322 232 C290 216 256 216 222 234 Z"/>
+      <path d="M218 228 C214 200 196 180 180 168 C202 190 210 206 214 232 Z"/>
+      <path d="M220 230 C246 238 262 258 268 280 C254 258 240 246 218 236 Z"/>
+      <path d="M216 230 C188 236 168 254 158 276 C176 256 192 246 218 238 Z"/>
+
+      <path d="M968 420 C972 368 984 318 1010 262 L1018 266 C994 320 984 370 982 420 Z"/>
+      <path d="M1012 262 C1046 236 1082 238 1110 254 C1078 242 1046 244 1014 268 Z"/>
+      <path d="M1012 262 C1030 228 1062 212 1094 212 C1062 222 1036 238 1016 266 Z"/>
+      <path d="M1010 262 C1000 226 976 208 946 204 C974 214 994 232 1008 266 Z"/>
+      <path d="M1010 264 C978 244 942 248 918 268 C946 254 978 254 1010 270 Z"/>
+      <path d="M1014 266 C1038 272 1052 290 1058 310 C1044 290 1032 280 1012 272 Z"/>
+      <path d="M1008 266 C984 272 966 290 958 310 C974 290 988 280 1010 272 Z"/>
+    </g>
+  </svg>
+
+  <div class="moogle m1"><svg viewBox="0 0 100 120"><use href="#moogle"/></svg></div>
+  <div class="moogle m2"><svg viewBox="0 0 100 120"><use href="#moogle"/></svg></div>
+
+  <h1 class="sign">Monday<span class="sp"> </span><br class="m">Jeffrey<small>mondayjeffrey.com</small></h1>
+</header>
+
+<main id="grid"></main>
+
+<footer><a href="/dir/">site map</a></footer>
+
+<script>
+(function () {
+  // [folder, name] — the order they appear on the page
+  var SITES = [
+    ['fractal', 'Fractal'],
+    ['crease', 'Crease'],
+    ['murmur', 'Murmur'],
+    ['found', 'Found'],
+    ['yarn', 'Yarn'],
+    ['why', 'But Why?'],
+    ['trickle', 'Trickle', 'pc'],
+    ['yarluthom', 'Yarluthom', 'pc'],
+    ['glass', 'Glass', 'pc'],
+    ['echo', 'Echo', 'pc'],
+    ['again', 'Again', 'pc'],
+    ['again26', 'Again \'26', 'pc'],
+    ['Jimbog', 'Jimbog', 'pc'],
+    ['cave-ball', 'Cave Ball', 'pc'],
+    ['cosmic-giraffe', 'Cosmic Giraffe', 'pc'],
+    ['war-game', 'War Game', 'pc'],
+    ['worldbuild', 'Diorama', 'pc'],
+    ['boomtown', 'Boomtown', 'pc'],
+    ['dnd', 'D&D for One'],
+    ['cricboy', 'Cricboy'],
+    ['umpire', "Umpire's Call"],
+    ['cricket-sim', 'Cricket Sim', 'pc'],
+    ['poonomics', 'Poonomics'],
+    ['tv-ratings', 'TV Ratings'],
+    ['password-test', 'Password Test', 'pc'],
+    ['flom', 'Dragon Ball Z Shrine', 'pc']
+  ];
+  // Cards that get a little moogle sitting on top
+  var PERCH = { 'cosmic-giraffe': 1, 'dnd': 1, 'password-test': 1 };
+
+  // Phones only get the games that play well on a touchscreen (the ones not
+  // marked 'pc' above). A final "PC only" tile reveals the rest.
+  // Add ?phone=1 or ?phone=0 to the URL to force either view when testing.
+  var q = location.search.match(/[?&]phone=([01])/);
+  var isPhone = q ? q[1] === '1' :
+    matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches &&
+    Math.min(screen.width, screen.height) <= 600;
+
+  var grid = document.getElementById('grid');
+  function makeCard(s) {
+    var a = document.createElement('a');
+    a.className = 'card';
+    a.href = '/' + s[0] + '/';
+    var frame = document.createElement('div');
+    frame.className = 'frame';
+    var img = document.createElement('img');
+    img.src = 'thumbs/' + s[0] + '.jpg';
+    img.alt = '';
+    img.width = 640;
+    img.height = 360;
+    img.loading = 'lazy';
+    frame.appendChild(img);
+    if (PERCH[s[0]]) {
+      var m = document.createElement('div');
+      m.className = 'perch';
+      m.innerHTML = '<svg viewBox="0 0 100 120"><use href="#moogle"/></svg>';
+      frame.appendChild(m);
+    }
+    var h = document.createElement('h2');
+    h.textContent = s[1];
+    a.append(frame, h);
+    return a;
+  }
+
+  var hidden = [];
+  SITES.forEach(function (s) {
+    if (isPhone && s[2] === 'pc') hidden.push(s);
+    else grid.appendChild(makeCard(s));
+  });
+
+  if (hidden.length) {
+    var tile = document.createElement('a');
+    tile.className = 'card';
+    tile.href = '#';
+    tile.setAttribute('role', 'button');
+    tile.innerHTML =
+      '<div class="frame"><div class="pcart"><svg viewBox="0 0 160 90" aria-hidden="true">' +
+      '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+      '<rect x="40" y="10" width="80" height="50" rx="4" stroke="#2de2ff" stroke-width="3"/>' +
+      '<rect x="46" y="16" width="68" height="38" rx="2" stroke="#ff3fb4" stroke-width="1.5" opacity="0.7"/>' +
+      '<path d="M80 60 V72 M62 74 H98" stroke="#2de2ff" stroke-width="3"/>' +
+      '<path d="M56 26 H84 M56 34 H70 M56 42 H90" stroke="#ff7fd0" stroke-width="2" opacity="0.8"/>' +
+      '</g></svg></div></div><h2>PC only</h2>';
+    tile.addEventListener('click', function (e) {
+      e.preventDefault();
+      hidden.forEach(function (s) { grid.insertBefore(makeCard(s), tile); });
+      grid.removeChild(tile);
+    });
+    grid.appendChild(tile);
+  }
+})();
+</script>
+</body>
+</html>

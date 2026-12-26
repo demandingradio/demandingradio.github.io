@@ -1,0 +1,2606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>War Game - Monday Jeffrey</title>
+  <link rel="stylesheet" href="../assets/win95.css">
+  <style>
+    .window { width: min(960px, 96vw); }
+
+    .game-area {
+      position: relative;
+      background: #0e1626;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      cursor: grab;
+      width: 100%;
+      height: 62vh;
+      min-height: 380px;
+      background: #0e1626;
+      touch-action: none;
+    }
+    canvas.dragging { cursor: grabbing; }
+
+    /* When the user maximises the window (or we auto-maximise on mobile),
+       lay out the chrome with flexbox so the canvas fills all leftover space
+       instead of stretching past its container. */
+    .window.maximized {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      max-width: 100vw;
+    }
+    .window.maximized .game-area {
+      flex: 1 1 0;
+      min-height: 0;
+    }
+    .window.maximized canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    /* Mobile: aim for a comfortable landscape layout, but stay usable in
+       portrait. The window is auto-maximised by win95.js. */
+    @media (max-width: 768px) {
+      .controls .btn { min-width: 0; font-size: 10px; padding: 3px 6px; }
+      .controls { gap: 3px; }
+      .hud { font-size: 10px; min-width: 0; padding: 4px 6px; }
+      .hud .flavor { display: none; }
+      .menu-bar { font-size: 10px; white-space: nowrap; overflow-x: auto; }
+    }
+    /* In portrait orientation specifically, stack HUD/controls so the
+       playfield isn't cramped. */
+    @media (max-width: 768px) and (orientation: portrait) {
+      .controls { top: auto; bottom: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 16px); }
+    }
+    /* Start screen — shrink the title on phones so it never overflows. */
+    @media (max-width: 480px) {
+      .start-title { font-size: 52px; }
+      .start-subtitle { font-size: 13px; }
+      .manual-body { padding: 18px 5%; }
+    }
+
+    .hud {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(192, 192, 192, 0.94);
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-bottom: 2px solid #404040;
+      border-right: 2px solid #404040;
+      padding: 6px 8px;
+      font-family: 'MS Sans Serif', Arial, sans-serif;
+      font-size: 11px;
+      pointer-events: none;
+      min-width: 250px;
+    }
+    .hud .title { font-weight: bold; margin-bottom: 4px; }
+    .hud .clock-line { font-weight: bold; color: #8d2424; margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+    .hud table { border-collapse: collapse; width: 100%; }
+    .hud th { font-weight: normal; opacity: 0.75; text-align: right; padding: 0 4px 2px; }
+    .hud th.left { text-align: left; }
+    .hud td { padding: 1px 4px; font-variant-numeric: tabular-nums; }
+    .hud td.right { text-align: right; }
+    .hud td.army { font-weight: bold; }
+    .hud .swatch { display: inline-block; width: 10px; height: 10px; border: 1px solid #000; vertical-align: middle; margin-right: 4px; }
+    .hud tr.dead { text-decoration: line-through; opacity: 0.45; }
+    .hud tr.you td { color: #003a80; }
+    .hud .flavor { font-size: 9px; opacity: 0.65; font-style: italic; }
+
+    .controls {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .controls .btn {
+      min-width: 110px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+    .controls .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      color: #555;
+    }
+
+    /* Custom tooltip — pops to the left of the button (since controls hug the right edge) */
+    .controls .btn[data-tip] { position: relative; }
+    .controls .btn[data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      right: calc(100% + 8px);
+      top: 50%;
+      transform: translateY(-50%);
+      background: #ffffd0;
+      color: #000;
+      padding: 6px 9px;
+      font-family: 'MS Sans Serif', Arial, sans-serif;
+      font-size: 11px;
+      width: 230px;
+      border: 1px solid #404040;
+      box-shadow: 1px 1px 0 #000;
+      z-index: 100;
+      pointer-events: none;
+      text-align: left;
+      line-height: 1.4;
+      white-space: normal;
+      cursor: default;
+    }
+    /* Small triangle pointing at the button */
+    .controls .btn[data-tip]:hover::before {
+      content: '';
+      position: absolute;
+      right: calc(100% + 1px);
+      top: 50%;
+      transform: translateY(-50%);
+      border: 6px solid transparent;
+      border-left-color: #404040;
+      z-index: 101;
+      pointer-events: none;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.82);
+      color: #fff;
+      padding: 6px 14px;
+      font-family: Arial, sans-serif;
+      font-size: 12px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s;
+      width: max-content;
+      max-width: 92%;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; }
+
+    .game-over {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .game-over.show { display: flex; }
+    .game-over .modal {
+      background: #c0c0c0;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-bottom: 2px solid #404040;
+      border-right: 2px solid #404040;
+      padding: 16px 24px;
+      text-align: center;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      min-width: 220px;
+    }
+    .game-over h2 { margin: 0 0 8px; font-size: 16px; }
+    .game-over button {
+      margin-top: 12px;
+    }
+
+    /* ===== Start screen ===== */
+    .start-screen {
+      position: absolute;
+      inset: 0;
+      background: #0e1626;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 24px;
+      overflow: auto;
+    }
+    .start-screen.show { display: flex; }
+    .start-title {
+      font-family: 'Impact', 'Arial Black', sans-serif;
+      letter-spacing: 0.08em;
+      font-size: 72px;
+      color: #f3e9c8;
+      text-shadow: 3px 3px 0 #8d2424, 6px 6px 0 #000;
+      margin: 0;
+      line-height: 1;
+    }
+    .start-subtitle {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      color: #f3e9c8;
+      opacity: 0.85;
+      font-size: 16px;
+      margin-top: 6px;
+      margin-bottom: 24px;
+    }
+    .start-rule {
+      width: 60%;
+      max-width: 360px;
+      height: 0;
+      border-top: 1px solid #f3e9c8;
+      opacity: 0.5;
+      margin: 12px 0 18px;
+    }
+    .start-modes {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 360px;
+    }
+    .start-btn-mode {
+      background: #c0c0c0;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-bottom: 2px solid #404040;
+      border-right: 2px solid #404040;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-family: Arial, sans-serif;
+      text-align: left;
+      color: #000;
+    }
+    .start-btn-mode:active {
+      border-top: 2px solid #404040;
+      border-left: 2px solid #404040;
+      border-bottom: 2px solid #ffffff;
+      border-right: 2px solid #ffffff;
+    }
+    .start-btn-mode .mode-name {
+      font-weight: bold;
+      font-size: 16px;
+      letter-spacing: 0.05em;
+    }
+    .start-btn-mode .mode-desc {
+      font-size: 11px;
+      opacity: 0.75;
+      margin-top: 2px;
+    }
+    .start-extras {
+      margin-top: 22px;
+      display: flex;
+      gap: 8px;
+    }
+    .start-footer {
+      color: #f3e9c8;
+      opacity: 0.5;
+      font-family: 'Courier New', monospace;
+      font-size: 10px;
+      margin-top: 20px;
+      letter-spacing: 0.1em;
+    }
+
+    /* ===== Inline manual overlay ===== */
+    .manual-overlay {
+      position: absolute;
+      inset: 0;
+      background: #f3e9c8;
+      color: #1f1808;
+      display: none;
+      flex-direction: column;
+      z-index: 30;
+    }
+    .manual-overlay.show { display: flex; }
+    .manual-toolbar {
+      flex-shrink: 0;
+      background: #1f1808;
+      color: #f3e9c8;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'Helvetica', Arial, sans-serif;
+      letter-spacing: 0.06em;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .manual-toolbar button {
+      background: #c0c0c0;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-bottom: 2px solid #404040;
+      border-right: 2px solid #404040;
+      padding: 3px 12px;
+      cursor: pointer;
+      font-family: Arial, sans-serif;
+      font-size: 11px;
+      color: #000;
+      font-weight: normal;
+      letter-spacing: 0;
+    }
+    .manual-toolbar button:active {
+      border-top: 2px solid #404040;
+      border-left: 2px solid #404040;
+      border-bottom: 2px solid #ffffff;
+      border-right: 2px solid #ffffff;
+    }
+    .manual-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 24px 6%;
+      font-family: 'Times New Roman', Georgia, serif;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .manual-body h1 {
+      font-family: Impact, 'Arial Black', sans-serif;
+      letter-spacing: 0.06em;
+      font-size: 38px;
+      text-align: center;
+      margin: 0;
+      line-height: 1;
+    }
+    .manual-body .manual-subtitle {
+      font-style: italic;
+      text-align: center;
+      margin: 6px 0 4px;
+      font-size: 14px;
+    }
+    .manual-body .manual-tag {
+      background: #8d2424;
+      color: #f3e9c8;
+      text-align: center;
+      padding: 5px 0;
+      letter-spacing: 0.18em;
+      font-family: Helvetica, Arial, sans-serif;
+      font-weight: bold;
+      font-size: 12px;
+      margin: 14px auto;
+      max-width: 360px;
+    }
+    .manual-body h2 {
+      background: #1f1808;
+      color: #f3e9c8;
+      font-family: Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      padding: 6px 10px;
+      margin: 26px 0 12px;
+    }
+    .manual-body h3 {
+      font-family: Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      margin: 18px 0 6px;
+      border-bottom: 1px solid #1f1808;
+      padding-bottom: 3px;
+    }
+    .manual-body p { margin: 6px 0 10px; }
+    .manual-body .faction {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin: 10px 0;
+    }
+    .manual-body .faction .swatch {
+      flex-shrink: 0;
+      width: 22px; height: 16px;
+      border: 1px solid #1f1808;
+      margin-top: 3px;
+    }
+    .manual-body table.controls-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+    }
+    .manual-body table.controls-table td {
+      padding: 3px 8px;
+      vertical-align: top;
+    }
+    .manual-body table.controls-table td:first-child {
+      white-space: nowrap;
+      font-weight: bold;
+      width: 36%;
+    }
+    .manual-body .builds {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      gap: 4px 14px;
+      font-size: 12px;
+    }
+    .manual-body .builds .label { font-weight: bold; }
+    .manual-body .builds .cost { font-family: 'Courier New', monospace; }
+    .manual-body .tips {
+      background: #1f1808;
+      color: #f3e9c8;
+      padding: 14px 18px;
+      margin-top: 22px;
+      font-style: italic;
+      font-family: 'Times New Roman', Georgia, serif;
+    }
+    .manual-body .tips .tips-title {
+      font-style: normal;
+      font-family: Helvetica, Arial, sans-serif;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .manual-body .tips p { margin: 4px 0; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="desktop"></div>
+
+  <div class="window" data-title="War Game" data-icon="⚔️" data-close-href="../index.html">
+    <div class="title-bar">
+      <div class="title-bar-text">
+        <span>⚔️</span><span>War Game</span>
+      </div>
+      <div class="title-bar-buttons">
+        <div class="title-btn minimize">_</div>
+        <div class="title-btn maximize">□</div>
+        <div class="title-btn close">×</div>
+      </div>
+    </div>
+    <div class="menu-bar">
+      <span style="padding: 1px 4px;">Drag to pan &middot; Scroll/pinch to zoom &middot; Shift-drag to multi-select &middot; B = road, R = rally, F = fog, P = pause &middot; <a href="#" id="open-manual-menu" style="color:#000080;">📘 Game Guide</a></span>
+    </div>
+    <div class="game-area">
+      <canvas id="game"></canvas>
+      <div class="hud" id="hud"></div>
+      <div class="controls">
+        <button class="btn" id="center-btn"
+          data-tip="Centre the camera on your capital. Doesn't change the zoom level.">Center on Home</button>
+        <button class="btn" id="pause-btn"
+          data-tip="Freeze the game for up to 30 seconds so you can plan. 5-minute cooldown between pauses. Shortcut: P or Space.">Pause (30s)</button>
+        <button class="btn" id="build-btn"
+          data-tip="Road mode — click your hex to lay a road (6 gold). Marches step ~2.5× faster between two connected road hexes. Shortcut: B.">Road (6g)</button>
+        <button class="btn" id="farm-btn"
+          data-tip="Farm mode — click your hex to build a farm (10 gold). Boosts that hex's troop production by 50%.">Farm (10g)</button>
+        <button class="btn" id="fort-btn"
+          data-tip="Fortress mode — click your hex to build a fortress (15 gold). Defenders here fight at +50% strength.">Fort (15g)</button>
+        <button class="btn" id="tower-btn"
+          data-tip="Tower mode — click your hex to build a watchtower (8 gold). Adds 2 hexes of vision range when fog of war is on.">Tower (8g)</button>
+        <button class="btn" id="rally-btn"
+          data-tip="Rally mode — click your hex then a target to make it auto-march half its troops there whenever it hits 10+. Costs 12 gold each, max 5 rallies. Shortcut: R.">Rally (12g)</button>
+        <button class="btn" id="fog-btn"
+          data-tip="Toggle fog of war. When on, hexes you've never been near render as solid black, and enemy moves in fog are hidden. Shortcut: F.">Fog: Off</button>
+        <button class="btn" id="restart-btn"
+          data-tip="Abandon the current game and generate a fresh world. Your seen-hexes memory and gold reset.">New Game</button>
+      </div>
+      <div class="toast" id="toast"></div>
+      <div class="game-over" id="game-over">
+        <div class="modal">
+          <h2 id="game-over-title">Victory!</h2>
+          <div id="game-over-text"></div>
+          <button class="btn" id="play-again">Play Again</button>
+        </div>
+      </div>
+
+      <div class="start-screen" id="start-screen">
+        <div class="start-title">WAR GAME</div>
+        <div class="start-subtitle">An Infinite Hex Conflict</div>
+        <div class="start-rule"></div>
+        <div class="start-modes">
+          <button class="start-btn-mode" data-mode="long">
+            <div class="mode-name">LONG</div>
+            <div class="mode-desc">Distant capitals. Walls fall at 15:00. About 18–30 minutes.</div>
+          </button>
+          <button class="start-btn-mode" data-mode="standard">
+            <div class="mode-name">STANDARD</div>
+            <div class="mode-desc">Middling distance. Walls fall at 12:00. About 15–25 minutes.</div>
+          </button>
+          <button class="start-btn-mode" data-mode="quick">
+            <div class="mode-name">QUICK</div>
+            <div class="mode-desc">Close capitals. Walls fall at 10:00. About 10–20 minutes.</div>
+          </button>
+        </div>
+        <div class="start-extras">
+          <button class="btn" id="open-guide">📘 Game Guide</button>
+        </div>
+        <div class="start-footer">MJV-0001 &middot; SELECT A MODE TO BEGIN</div>
+      </div>
+
+      <div class="manual-overlay" id="manual-overlay">
+        <div class="manual-toolbar">
+          <span>WAR GAME &middot; INSTRUCTION MANUAL</span>
+          <button id="close-manual">Back</button>
+        </div>
+        <div class="manual-body">
+          <h1>WAR GAME</h1>
+          <div class="manual-subtitle">An Infinite Hex Conflict</div>
+          <div class="manual-tag">★ INSTRUCTION MANUAL ★</div>
+
+          <h2>THE WORLD &amp; THE FACTIONS</h2>
+          <p>The world is infinite. Drag the map in any direction and new lands unfold — rolling plains, jagged mountains, still lakes, and the deep blue boundary of the open sea. Three rival warlords share this realm with you, each carving an empire out of unclaimed neutral ground. Only one of you will rule what remains.</p>
+
+          <h3>THE FOUR WARLORDS</h3>
+          <div class="faction"><div class="swatch" style="background:#4d8fd6;"></div><div><b>YOU &middot; The Player.</b> Strategy is yours. You begin with a seven-hex capital and a small standing army. From this small kingdom you must do what your enemies cannot — choose.</div></div>
+          <div class="faction"><div class="swatch" style="background:#d24a4a;"></div><div><b>CRIMSON &middot; The Expansionist.</b> Sprawls in every direction. Acts every 2.6 seconds, up to two moves at once, and will throw a stack at any target it can plausibly win. Crimson is everywhere — and thinnest where you need to look.</div></div>
+          <div class="faction"><div class="swatch" style="background:#4ab85e;"></div><div><b>VERDANT &middot; The Balanced.</b> Methodical and patient. Acts once every 3.2 seconds. Prefers stable borders and quietly accumulates strength. Outpaces nothing but outlasts almost everything. Once the walls fall, one warlord (a different one each war) comes for you while the other two settle a feud of their own.</div></div>
+          <div class="faction"><div class="swatch" style="background:#a05cc8;"></div><div><b>VIOLET &middot; The Strategist.</b> Tactical, fast, and frightening. Acts every 2.4 seconds — but only attacks when victory is certain. Holds at fourteen hexes behind mountains and shorelines until she musters for war. Do not let her finish her wall.</div></div>
+
+          <h3>VICTORY &amp; DEFEAT</h3>
+          <p>Capture the crowned hex at the centre of an enemy capital to eliminate that faction. Lose yours, and you fall.</p>
+          <p><b>Capital walls.</b> For the opening of the war the crowned hexes cannot be taken: until 10:00 in Quick, 12:00 in Standard and 15:00 in Long. Use that time to claim land and mass an army. Your rivals start massing theirs 90 seconds before the walls come down.</p>
+          <p><b>The war clock.</b> The war ends at 30:00. If more than one capital still stands, whoever holds the most hexes wins.</p>
+
+          <h2>HOW TO PLAY</h2>
+          <h3>CONTROLS</h3>
+          <table class="controls-table">
+            <tr><td>Click your hex</td><td>Select a source</td></tr>
+            <tr><td>Click any other hex</td><td>Dispatch a march (up to 30 hexes away)</td></tr>
+            <tr><td>Shift + drag</td><td>Paint a multi-select; click a target to send them all</td></tr>
+            <tr><td>Drag the map</td><td>Pan the view</td></tr>
+            <tr><td>Mouse wheel / pinch</td><td>Zoom in and out</td></tr>
+            <tr><td>+ &nbsp; / &nbsp; −</td><td>Zoom by keystroke</td></tr>
+            <tr><td>B</td><td>Toggle road build mode</td></tr>
+            <tr><td>R</td><td>Toggle rally point mode</td></tr>
+            <tr><td>F</td><td>Toggle fog of war</td></tr>
+            <tr><td>P &nbsp; / &nbsp; Space</td><td>Pause (30 s, 5 min cooldown)</td></tr>
+            <tr><td>Esc</td><td>Clear selection or exit a mode</td></tr>
+          </table>
+
+          <h3>MARCHES</h3>
+          <p>Selecting your hex and then clicking a destination dispatches half your troops along the shortest path through known passable land. When the column enters an enemy or neutral hex it gives battle. If it prevails it leaves a single garrison troop and presses on with the survivors. If it falls, the defenders gain that ground.</p>
+          <p>Movement is timed. A march steps once every 2.2 seconds across plains and once every 5.7 seconds through mountain country. Where you have built roads on both ends of a step the time drops to around 0.9 seconds. Water always blocks.</p>
+
+          <h3>BUILDING</h3>
+          <div class="builds">
+            <div class="label">Road</div><div class="cost">6 gold</div><div>Cuts march time across your network.</div>
+            <div class="label">Farm</div><div class="cost">10 gold</div><div>+50% troop production on this hex.</div>
+            <div class="label">Fortress</div><div class="cost">15 gold</div><div>+50% defender strength on this hex.</div>
+            <div class="label">Tower</div><div class="cost">8 gold</div><div>+2 hex vision range when fog is enabled.</div>
+            <div class="label">Rally</div><div class="cost">12 gold</div><div>One-time setup. Auto-marches half the garrison toward a saved target whenever the hex reaches 10 troops. Up to 5 rallies at once.</div>
+          </div>
+
+          <h3>RALLY POINTS &amp; MULTI-SELECT</h3>
+          <p><b>Rallies</b> turn a hex into a self-managing supply line. Press <b>R</b>, click a source, click a destination — every time that hex hits 10 troops it sends half toward the target. A dashed gold line shows the route. Clear a rally by clicking its source again in rally mode (no refund).</p>
+          <p><b>Multi-select</b> handles the bulk-movement case. Hold <b>Shift</b> and drag across your hexes to paint a selection — every hex you touch joins. Then click any target and they all march at once. Press <b>Esc</b> to drop the selection.</p>
+
+          <h2>STRATEGY &amp; FEATURES</h2>
+          <h3>TERRAIN</h3>
+          <p>Plains &middot; +1 troop per tick, normal march speed.<br>
+             Mountains &middot; +1 troop every 5 ticks, 2.6× slower, +35% defender.<br>
+             Lakes &amp; Oceans &middot; impassable. Use them as natural walls.</p>
+
+          <h3>DEVELOPMENT (LEVELS 1 – 10)</h3>
+          <p>A held hex levels up roughly every 30 seconds. Level 10 produces five times what a Level 1 hex does. Captured hexes reset to Level 1 and lose any improvement.</p>
+
+          <h3>CAPITALS &amp; GOLD</h3>
+          <p>A capital is a seven-hex cluster with a crowned centre. Capital hexes earn +1 production and defend at +50%. You start with 15 gold and your crown earns a little more all the time. Roughly one in twenty-eight passable hexes is a gold mine — owning one earns gold per tick that can be spent on improvements.</p>
+
+          <h3>UPKEEP &amp; FOG</h3>
+          <p>Armies above an average of 25 troops per hex begin to drain. Each 10 troops of excess costs 1 troop per tick. With Fog of War on, only your vision is yours to plan in — towers extend sight, and capitals see two hexes in every direction.</p>
+
+          <div class="tips">
+            <div class="tips-title">★ TIPS FROM AN OLD GENERAL</div>
+            <p>“Crimson will overextend — pick his frontier hexes off one by one. He won't notice the holes until it's too late.”</p>
+            <p>“Violet is dangerous only if you let her settle. Strike before she finishes her fortress.”</p>
+            <p>“One Level 10 hex out-produces a sprawl of Level 1 land.”</p>
+            <p>“When in doubt, build a road.”</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="status-bar">
+      <span class="status-cell" id="status-text">Ready</span>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <a href="../index.html" class="start-btn"><span>⊞</span> Start</a>
+    <div class="taskbar-divider"></div>
+    <div class="taskbar-apps"></div>
+    <div class="clock"></div>
+  </div>
+
+  <script src="../assets/win95.js"></script>
+  <script>
+  (function () {
+    // ===== Constants =====
+    const HEX_SIZE = 30;
+    const SQRT3 = Math.sqrt(3);
+    const TROOP_TICK_MS = 1500;
+
+    // Development levels
+    const MAX_DEV_LEVEL = 10;
+    const TICKS_PER_LEVEL = 20; // 20 ticks × 1.5s = 30s per level
+    // Lvl 1-2 → 1, Lvl 3-4 → 2, Lvl 5-6 → 3, Lvl 7-8 → 4, Lvl 9-10 → 5 (plains base)
+    const DEV_PRODUCTION = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5];
+
+    // Troop upkeep
+    const UPKEEP_PER_HEX_THRESHOLD = 25;
+    const UPKEEP_DRAIN_PER_10_EXCESS = 1; // 1 troop drained per 10 excess army per tick
+
+    // Resources
+    const GOLD_MINE_RATE = 1;      // gold per tick from a gold mine
+    const RESOURCE_DENSITY = 0.035; // ~1 in 28 passable hexes
+    const RESOURCE_MIN_DIST = 6;   // hexes from any faction anchor
+
+    // Improvements
+    const IMPROVEMENTS = {
+      farm:     { label: 'Farm',     short: 'F', cost: 10, prodMult: 1.5 },
+      fortress: { label: 'Fortress', short: '+', cost: 15, defMult:  1.5 },
+      tower:    { label: 'Tower',    short: 'T', cost: 8,  visionPlus: 2 }
+    };
+
+    // Capital
+    const CAPITAL_DEV_START = 5;       // capital center starts at Lvl 5
+    const CAPITAL_RING_DEV_START = 3;  // ring hexes at Lvl 3
+    const CAPITAL_DEFENDER_MULT = 1.5; // +50% defender bonus on capital hexes
+    const CAPITAL_PROD_BONUS = 1;      // +1 flat production per tick on capital hexes
+
+    // War clock. Capital walls keep the crowned hex untakeable until they fall,
+    // and the war is settled on territory when the clock runs out.
+    const WAR_LIMIT_MS = 30 * 60000;
+    const WALLS_FALL_MS = { quick: 10 * 60000, standard: 12 * 60000, long: 15 * 60000 };
+    const MUSTER_LEAD_MS = 90000;      // AI starts massing this long before walls fall
+    const AI_ROOM = { quick: 0.3, standard: 0.7, long: 1 }; // scales AI territory caps
+    const ASSAULT_DELAY_MS = 90000;    // breathing room after the walls fall
+    const ASSAULT_COOLDOWN_MS = 60000; // gap between one warlord's assaults
+    // Largest AI assault column at first, and how much it grows per minute.
+    // Smaller maps mean smaller economies, so smaller columns.
+    const ASSAULT_BASE = { quick: 110, standard: 170, long: 240 };
+    const ASSAULT_PER_MIN = { quick: 45, standard: 75, long: 110 };
+    const lastAssault = [0, 0, 0, 0];
+    const CAPITAL_GOLD_RATE = 0.25;    // gold per tick from your own capital
+    const START_GOLD = 15;
+    const MAX_FRAME_MS = 250;          // a hidden tab must not fast-forward the war
+
+    // Pause
+    const PAUSE_DURATION_MS = 30000;
+    const PAUSE_COOLDOWN_MS = 300000; // 5 minutes
+
+    // Per-faction AI personalities. Each AI faction has its own cadence and
+    // scoring profile so they play visibly differently.
+    const AI_PERSONALITIES = {
+      // Crimson — relentless expansion, sprawls everywhere
+      1: {
+        tickMs: 2600,
+        maxMovesPerTick: 2,
+        sendStyle: 'most',       // send troops - 2
+        threshold: -1,            // will attack at slight expected loss
+        neutralBonus: 5.0,
+        playerBonus: 1.0,
+        terrainMountainsValue: -2,
+        terrainPlainsValue: 0.5,
+        valueWaterBorder: 0,
+        targetCap: 90,            // neutral land claimed before the war
+        warCap: 150,              // and once mustering
+        feeds: 2,                 // rear garrisons forwarded per tick
+        assaultMargin: 1.1        // strength needed before storming a capital
+      },
+      // Verdant — balanced but slow, steady worker
+      2: {
+        tickMs: 3200,
+        maxMovesPerTick: 1,
+        sendStyle: 'most',
+        threshold: 0,
+        neutralBonus: 3.0,
+        playerBonus: 1.5,
+        terrainMountainsValue: -1,
+        terrainPlainsValue: 0,
+        valueWaterBorder: 0.5,
+        targetCap: 60,
+        warCap: 110,
+        feeds: 2,
+        assaultMargin: 1.35
+      },
+      // Violet — fast tempo, picks strategic ground, stops at a small but
+      // heavily-defended empire
+      3: {
+        tickMs: 2400,
+        maxMovesPerTick: 1,
+        sendStyle: 'most',
+        threshold: 5,             // only attacks with overwhelming force
+        neutralBonus: 1.0,
+        playerBonus: 2.5,
+        terrainMountainsValue: 3, // values chokepoints
+        terrainPlainsValue: 1.5,  // values production
+        valueWaterBorder: 1.5,    // values natural defensive borders
+        targetCap: 14,            // holds here until she musters for war
+        warCap: 80,
+        feeds: 2,
+        assaultMargin: 1.5
+      }
+    };
+
+    const STEP_MS_BASE = 2200;  // ms per hex on plains
+    const ROAD_SPEEDUP = 2.5;   // road divides terrain step time
+    const MAX_PATH_LEN = 30;    // max hex distance per march
+    const ROAD_BUILD_COST_GOLD = 6;
+    const MOUNTAIN_PRODUCE_EVERY = 5;  // mountains produce 1 troop every N ticks
+
+    // Rally points — one-time gold cost to set up, hard cap on how many you
+    // can hold at once. Whenever a rally-equipped hex hits the troop
+    // threshold it auto-dispatches half its army toward the saved target.
+    const RALLY_BUILD_COST_GOLD = 12;
+    const MAX_RALLY_POINTS = 5;
+    const RALLY_TROOP_THRESHOLD = 10;
+
+    // Terrain
+    const T_PLAINS = 'plains';
+    const T_MOUNTAINS = 'mountains';
+    const T_LAKES = 'lakes';
+    const T_OCEANS = 'oceans';
+    const TERRAIN_SPEED = {
+      plains: 1.0,
+      mountains: 2.6
+    };
+    const TERRAIN_FILL = {
+      plains: '#6a7a4a',
+      mountains: '#6e6e76',
+      lakes: '#3a6da3',
+      oceans: '#1c3358'
+    };
+    const TERRAIN_EDGE = {
+      plains: '#3a4426',
+      mountains: '#3e3e46',
+      lakes: '#26467a',
+      oceans: '#0e2040'
+    };
+    function isPassable(terrain) { return terrain === T_PLAINS || terrain === T_MOUNTAINS; }
+
+    const NEUTRAL = -1;
+    const FACTIONS = [
+      { id: 0, name: 'You',     color: '#4d8fd6', dark: '#2d5a8c', flavor: '' },
+      { id: 1, name: 'Crimson', color: '#d24a4a', dark: '#8c2d2d', flavor: 'expansionist' },
+      { id: 2, name: 'Verdant', color: '#4ab85e', dark: '#2d6e3a', flavor: 'balanced' },
+      { id: 3, name: 'Violet',  color: '#a05cc8', dark: '#5e348c', flavor: 'strategist' }
+    ];
+    const ROAD_COLOR = '#d6b985';
+    const ROAD_EDGE = '#5e4a2c';
+
+    // ===== Hex math (pointy-top, axial coords) =====
+    const NEIGHBORS = [
+      [+1, 0], [+1, -1], [0, -1], [-1, 0], [-1, +1], [0, +1]
+    ];
+
+    function hexToPixel(q, r) {
+      return {
+        x: HEX_SIZE * SQRT3 * (q + r / 2),
+        y: HEX_SIZE * 1.5 * r
+      };
+    }
+
+    function roundHex(qf, rf) {
+      const sf = -qf - rf;
+      let q = Math.round(qf);
+      let r = Math.round(rf);
+      let s = Math.round(sf);
+      const dq = Math.abs(q - qf);
+      const dr = Math.abs(r - rf);
+      const ds = Math.abs(s - sf);
+      if (dq > dr && dq > ds) q = -r - s;
+      else if (dr > ds) r = -q - s;
+      return { q, r };
+    }
+
+    function pixelToHex(x, y) {
+      const qf = (SQRT3 / 3 * x - y / 3) / HEX_SIZE;
+      const rf = (2 / 3 * y) / HEX_SIZE;
+      return roundHex(qf, rf);
+    }
+
+    function hexKey(q, r) { return q + ',' + r; }
+    function neighbors(q, r) { return NEIGHBORS.map(([dq, dr]) => ({ q: q + dq, r: r + dr })); }
+    function hexDist(q, r) { return (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2; }
+    function hexDistBetween(a, b) { return hexDist(a.q - b.q, a.r - b.r); }
+
+    // ===== Seeded RNG =====
+    function hash2d(q, r, seed) {
+      let h = seed | 0;
+      h = Math.imul(h ^ (q | 0), 2654435761);
+      h = Math.imul(h ^ (r | 0), 1597334677);
+      h ^= h >>> 16;
+      h = Math.imul(h, 2246822519);
+      h ^= h >>> 13;
+      h = Math.imul(h, 3266489917);
+      h ^= h >>> 16;
+      return (h >>> 0) / 4294967295;
+    }
+
+    // ===== Game state =====
+    const territories = new Map();
+    const marches = [];
+    const roads = new Set();
+    let factionAnchors = [{ q: 0, r: 0 }]; // start positions of all factions
+    let camera = { x: 0, y: 0 };
+    let zoom = 0.7;
+
+    // Fog of war
+    let fogEnabled = false;
+    const seenHexes = new Set();    // hex keys the player has ever seen
+    let visibleHexes = new Set();   // hex keys currently in player vision
+
+    // Resources (gold per faction)
+    const gold = [0, 0, 0, 0];
+
+    // Game time vs real time (so pause halts game logic but not rendering)
+    let gameTime = 0;
+    let lastRealTime = 0;
+
+    // Pause state
+    let isPaused = false;
+    let pauseStartedAt = 0;     // realTime when current pause started
+    let lastPauseEnd = -Infinity; // realTime when last pause ended
+
+    // Build mode for new improvements
+    // mode: 'move' | 'build-road' | 'build-farm' | 'build-fortress' | 'build-tower'
+    // Previously 'build' meant road; now disambiguate.
+    const ZOOM_MIN = 0.35;
+    const ZOOM_MAX = 1.8;
+    let canvas, ctx;
+    let selected = null;
+    const selectedSet = new Set(); // multi-select source hexes (hexKey strings)
+    let painting = false;          // true while shift-drag is painting selections
+    let rallySource = null;        // first click in rally mode, waiting on a target
+    let hover = null;
+    let mode = 'move'; // 'move' | 'build' | 'farm' | 'fortress' | 'tower' | 'rally'
+    let worldSeed = (Math.random() * 1e9) | 0;
+    let gameOver = false;
+    let gameStarted = false; // false until the player picks a mode from the start screen
+    let lastTroopTick = 0;
+    const lastFactionTick = [0, 0, 0, 0]; // index = faction id
+    let toastTimer = null;
+    let statusText = 'Select one of your territories.';
+
+    // Multi-octave value noise for smoother terrain clumps
+    function terrainAt(q, r) {
+      const a = hash2d(Math.floor(q / 6), Math.floor(r / 6), worldSeed ^ 0xA5A5A5);
+      const b = hash2d(Math.floor(q / 3), Math.floor(r / 3), worldSeed ^ 0x5A5A5A);
+      const c = hash2d(q, r, worldSeed ^ 0x3C3C3C);
+      const v = a * 0.55 + b * 0.30 + c * 0.15;
+      if (v < 0.50) return T_PLAINS;
+      if (v < 0.72) return T_MOUNTAINS;
+      if (v < 0.85) return T_LAKES;
+      return T_OCEANS;
+    }
+
+    // Hex distance to the nearest faction start (player or AI).
+    function distToNearestAnchor(q, r) {
+      let m = Infinity;
+      for (const a of factionAnchors) {
+        const d = hexDist(q - a.q, r - a.r);
+        if (d < m) m = d;
+      }
+      return m;
+    }
+
+    function neutralGarrisonAt(q, r, terrain) {
+      const minDist = distToNearestAnchor(q, r);
+      const base = 2 + Math.floor(hash2d(q, r, worldSeed) * 4);
+      let troops = base + Math.floor(minDist * 0.6); // gentle linear ramp from each anchor
+      if (terrain === T_MOUNTAINS) troops = Math.max(3, Math.floor(troops * 1.15));
+      return troops;
+    }
+
+    function resourceAt(q, r) {
+      // Deterministic per-tile gold-mine placement, but not too close to any anchor
+      const h = hash2d(q, r, worldSeed ^ 0x6F1D31);
+      if (h >= RESOURCE_DENSITY) return null;
+      if (distToNearestAnchor(q, r) < RESOURCE_MIN_DIST) return null;
+      return 'gold';
+    }
+
+    function ensureTerritory(q, r) {
+      const k = hexKey(q, r);
+      let t = territories.get(k);
+      if (!t) {
+        const terrain = terrainAt(q, r);
+        let troops = 0;
+        let resource = null;
+        if (isPassable(terrain)) {
+          troops = neutralGarrisonAt(q, r, terrain);
+          resource = resourceAt(q, r);
+        }
+        t = {
+          q, r,
+          owner: NEUTRAL,
+          troops,
+          terrain,
+          level: 1,
+          heldTicks: 0,
+          improvement: null,
+          resource,
+          isCapital: false,
+          capitalCenter: null,
+          rallyTarget: null
+        };
+        territories.set(k, t);
+      }
+      return t;
+    }
+
+    // ===== Fog of war =====
+    function addVisionRing(centerQ, centerR, range, into) {
+      for (let dq = -range; dq <= range; dq++) {
+        for (let dr = -range; dr <= range; dr++) {
+          if (Math.abs(dq + dr) > range) continue;
+          const k = hexKey(centerQ + dq, centerR + dr);
+          into.add(k);
+          seenHexes.add(k);
+        }
+      }
+    }
+    function updateVisibility() {
+      // Recomputed on demand. Each player-owned hex provides 1-ring vision;
+      // towers extend it; capital provides 2-ring vision.
+      const next = new Set();
+      if (!fogEnabled) {
+        visibleHexes = next;
+        return;
+      }
+      territories.forEach(t => {
+        if (t.owner !== 0) return;
+        let range = 1;
+        if (t.improvement === 'tower') range += IMPROVEMENTS.tower.visionPlus;
+        if (t.isCapital) range = Math.max(range, 2);
+        addVisionRing(t.q, t.r, range, next);
+      });
+      visibleHexes = next;
+    }
+    function isHexVisible(q, r) {
+      if (!fogEnabled) return true;
+      return visibleHexes.has(hexKey(q, r));
+    }
+    function isHexSeen(q, r) {
+      if (!fogEnabled) return true;
+      const k = hexKey(q, r);
+      return visibleHexes.has(k) || seenHexes.has(k);
+    }
+
+    // ===== Capitals =====
+    function wallsFallAt() { return WALLS_FALL_MS[currentGameMode]; }
+    function wallsUp() { return gameTime < wallsFallAt(); }
+    // Id of the faction whose crowned home hex this is (and still holds), else -1.
+    function crownOwnerAt(q, r) {
+      for (let fid = 0; fid < capitalCenters.length; fid++) {
+        const c = capitalCenters[fid];
+        if (c.q === q && c.r === r) {
+          const t = territories.get(hexKey(q, r));
+          return (t && t.owner === fid) ? fid : -1;
+        }
+      }
+      return -1;
+    }
+    function isWalledAgainst(q, r, attacker) {
+      if (!wallsUp()) return false;
+      const crown = crownOwnerAt(q, r);
+      return crown !== -1 && crown !== attacker;
+    }
+    function formatTime(ms) {
+      const s = Math.max(0, Math.ceil(ms / 1000));
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    // ===== Pathfinding =====
+    // Dijkstra by march TIME, not hop count. Edge cost is the same
+    // stepDurationFor() that the runtime uses for actual march steps, so the
+    // planner and the simulation agree on what's fast. This makes marches
+    // prefer roads (cheap edges) and detour around mountains (expensive
+    // edges) when it genuinely saves real seconds.
+    //
+    // The open set is a Map keyed by hex; extract-min is a linear scan.
+    // With the 30-hex search cap the open set tops out at a few hundred
+    // entries, so the O(N²) scan is well under a millisecond — and pathing
+    // only runs once per dispatched march, never per frame.
+    function findPath(from, to, owner = 0) {
+      if (from.q === to.q && from.r === to.r) return [];
+      const destT = ensureTerritory(to.q, to.r);
+      if (!isPassable(destT.terrain)) return null;
+      if (owner === 0 && !isHexSeen(to.q, to.r)) return null;
+      if (isWalledAgainst(to.q, to.r, owner)) return null;
+      const maxRadius = MAX_PATH_LEN + 2;
+
+      const fromKey = hexKey(from.q, from.r);
+      const dist = new Map(); // hexKey → best cost (ms) to reach this hex
+      const came = new Map(); // hexKey → previous {q, r}
+      const open = new Map(); // hexKey → { q, r, cost }
+      dist.set(fromKey, 0);
+      came.set(fromKey, null);
+      open.set(fromKey, { q: from.q, r: from.r, cost: 0 });
+
+      while (open.size > 0) {
+        // Extract the cheapest open node.
+        let curK = null, curEntry = null;
+        open.forEach((e, k) => {
+          if (curEntry === null || e.cost < curEntry.cost) { curEntry = e; curK = k; }
+        });
+        open.delete(curK);
+        const cur = curEntry;
+
+        if (cur.q === to.q && cur.r === to.r) {
+          const path = [];
+          let n = { q: cur.q, r: cur.r };
+          while (n && (n.q !== from.q || n.r !== from.r)) {
+            path.unshift({ q: n.q, r: n.r });
+            n = came.get(hexKey(n.q, n.r));
+          }
+          return path;
+        }
+
+        const nbs = neighbors(cur.q, cur.r);
+        for (const nb of nbs) {
+          const nbK = hexKey(nb.q, nb.r);
+          if (hexDistBetween(nb, from) > maxRadius) continue;
+          const nbT = ensureTerritory(nb.q, nb.r);
+          if (!isPassable(nbT.terrain)) continue;
+          if (owner === 0 && !isHexSeen(nb.q, nb.r)) continue;
+          if (isWalledAgainst(nb.q, nb.r, owner)) continue;
+          // AI columns only cross another crown when it is their destination
+          if (owner !== 0 && (nb.q !== to.q || nb.r !== to.r)) {
+            const crown = crownOwnerAt(nb.q, nb.r);
+            if (crown !== -1 && crown !== owner) continue;
+          }
+          const tentative = cur.cost + stepDurationFor(cur, nb);
+          const existing = dist.get(nbK);
+          if (existing === undefined || tentative < existing) {
+            dist.set(nbK, tentative);
+            came.set(nbK, { q: cur.q, r: cur.r });
+            open.set(nbK, { q: nb.q, r: nb.r, cost: tentative });
+          }
+        }
+      }
+      return null;
+    }
+
+    // ===== Marches =====
+    function stepDurationFor(prev, next) {
+      const nextT = ensureTerritory(next.q, next.r);
+      const slow = TERRAIN_SPEED[nextT.terrain] || 1.0;
+      const fast = roads.has(hexKey(prev.q, prev.r)) && roads.has(hexKey(next.q, next.r));
+      return STEP_MS_BASE * slow / (fast ? ROAD_SPEEDUP : 1);
+    }
+
+    function makeMarch(owner, troops, from, path, now) {
+      if (!path || path.length === 0 || troops < 1) return;
+      marches.push({
+        owner,
+        troops,
+        from: { q: from.q, r: from.r },
+        path,
+        step: 0,
+        stepStartTime: now,
+        stepDuration: stepDurationFor(from, path[0])
+      });
+    }
+
+    function defenderMultiplier(target) {
+      let m = 1.0;
+      if (target.terrain === T_MOUNTAINS) m *= 1.35;
+      if (target.improvement === 'fortress') m *= IMPROVEMENTS.fortress.defMult;
+      if (target.isCapital) m *= CAPITAL_DEFENDER_MULT;
+      return m;
+    }
+
+    function removeMarch(m) {
+      m.dead = true;
+      const i = marches.indexOf(m);
+      if (i !== -1) marches.splice(i, 1);
+    }
+
+    function onHexCaptured(target, newOwner) {
+      const fallenOwner = target.owner;
+      // Only a faction's OWN home crown ends it. A conquered capital that
+      // changes hands again is just another hex.
+      const home = fallenOwner !== NEUTRAL ? capitalCenters[fallenOwner] : null;
+      const crownFell = !!home && home.q === target.q && home.r === target.r;
+      target.owner = newOwner;
+      target.level = 1;
+      target.heldTicks = 0;
+      target.improvement = null;
+      target.rallyTarget = null;
+      if (!crownFell) return;
+      // Capital fell: that faction collapses. All their hexes go neutral
+      // (anarchy), their marches dissolve, and the cluster loses its status.
+      territories.forEach(t => {
+        if (t.capitalCenter && t.capitalCenter.q === home.q && t.capitalCenter.r === home.r) {
+          t.isCapital = false;
+          t.capitalCenter = null;
+        }
+        if (t.owner === fallenOwner) {
+          t.owner = NEUTRAL;
+          t.level = 1;
+          t.heldTicks = 0;
+          t.improvement = null;
+          t.rallyTarget = null;
+          // Leave a small holdout garrison so it's not a free grab
+          t.troops = Math.min(Math.max(t.troops, 2), 12);
+        }
+      });
+      marches.filter(m => m.owner === fallenOwner).forEach(removeMarch);
+      if (fallenOwner === 0) return;
+      const who = newOwner === 0 ? 'You took ' + FACTIONS[fallenOwner].name + "'s capital!"
+        : FACTIONS[newOwner].name + ' has destroyed ' + FACTIONS[fallenOwner].name;
+      showToast(who, 4000);
+    }
+
+    function resolveCombat(attackerTroops, target) {
+      const defMult = defenderMultiplier(target);
+      const atk = attackerTroops * (0.75 + Math.random() * 0.5);
+      const def = target.troops * defMult * (0.95 + Math.random() * 0.5);
+      if (atk > def) {
+        return { winner: 'a', survivors: Math.max(1, Math.floor((atk - def) * 0.85)) };
+      }
+      return { winner: 'd', survivors: Math.max(1, Math.floor((def - atk) * 0.85 / defMult)) };
+    }
+
+    function processMarches(now) {
+      // Walk a snapshot: a falling capital removes other marches mid-loop.
+      for (const m of marches.slice()) {
+        if (m.dead) continue;
+        // Process as many completed steps as time allows
+        let removed = false;
+        while (!removed && now - m.stepStartTime >= m.stepDuration) {
+          const next = m.path[m.step];
+          const target = ensureTerritory(next.q, next.r);
+          const isFinal = m.step === m.path.length - 1;
+
+          if (target.owner === m.owner) {
+            if (isFinal) {
+              target.troops += m.troops;
+              removeMarch(m);
+              removed = true;
+              break;
+            }
+            // pass through friendly hex
+          } else {
+            const r = resolveCombat(m.troops, target);
+            if (r.winner === 'a') {
+              onHexCaptured(target, m.owner);
+              if (isFinal) {
+                target.troops = r.survivors;
+                removeMarch(m);
+                removed = true;
+                break;
+              }
+              // Leave 1 troop garrison, continue with the rest
+              target.troops = 1;
+              m.troops = Math.max(0, r.survivors - 1);
+              if (m.troops <= 0) {
+                removeMarch(m);
+                removed = true;
+                break;
+              }
+            } else {
+              target.troops = r.survivors;
+              removeMarch(m);
+              removed = true;
+              break;
+            }
+          }
+
+          // Advance to next step
+          m.step++;
+          if (m.step >= m.path.length) {
+            removeMarch(m);
+            removed = true;
+            break;
+          }
+          const prev = next;
+          const upcoming = m.path[m.step];
+          m.stepStartTime = now;
+          m.stepDuration = stepDurationFor(prev, upcoming);
+        }
+      }
+    }
+
+    // ===== Init =====
+    function forceLandAround(center, radius) {
+      // Make sure the start cluster + breathing room is passable
+      for (let dq = -radius; dq <= radius; dq++) {
+        for (let dr = -radius; dr <= radius; dr++) {
+          if (Math.abs(dq + dr) > radius) continue;
+          const q = center.q + dq;
+          const r = center.r + dr;
+          const t = ensureTerritory(q, r);
+          if (!isPassable(t.terrain)) {
+            t.terrain = T_PLAINS;
+            t.troops = neutralGarrisonAt(q, r, T_PLAINS);
+          }
+        }
+      }
+    }
+
+    // Random lakes and oceans can wall a capital off completely, which would
+    // make the war unwinnable. Guarantee a two-wide land route between all.
+    function carveRoute(a, b) {
+      const n = hexDistBetween(a, b);
+      for (let i = 0; i <= n; i++) {
+        const k = n ? i / n : 0;
+        const h = roundHex(a.q + (b.q - a.q) * k + 1e-6, a.r + (b.r - a.r) * k + 1e-6);
+        forceLandAround(h, 0);
+        forceLandAround({ q: h.q + 1, r: h.r }, 0);
+      }
+    }
+
+    // Each faction's capital center hex coordinates
+    let capitalCenters = [];
+
+    function setupCapital(center, fid) {
+      // Create a 7-hex capital cluster (center + 6 neighbors).
+      const centerT = ensureTerritory(center.q, center.r);
+      centerT.terrain = T_PLAINS;
+      centerT.owner = fid;
+      centerT.troops = 18;
+      centerT.level = CAPITAL_DEV_START;
+      centerT.heldTicks = 0;
+      centerT.isCapital = true;
+      centerT.capitalCenter = { q: center.q, r: center.r };
+      neighbors(center.q, center.r).forEach(({ q, r }) => {
+        const t = ensureTerritory(q, r);
+        t.terrain = T_PLAINS;
+        t.owner = fid;
+        t.troops = 14;
+        t.level = CAPITAL_RING_DEV_START;
+        t.heldTicks = 0;
+        t.isCapital = true;
+        t.capitalCenter = { q: center.q, r: center.r };
+      });
+    }
+
+    // Game-version → distance multiplier applied to the AI start coordinates.
+    // Capitals sit 24 (long), 16 (standard) or 10 (quick) hexes from yours.
+    const GAME_MODE_DISTANCE = { long: 0.6, standard: 0.4, quick: 0.25 };
+    let currentGameMode = 'long';
+
+    function initGame(gameMode) {
+      if (typeof gameMode === 'string' && GAME_MODE_DISTANCE[gameMode]) {
+        currentGameMode = gameMode;
+      }
+      const factor = GAME_MODE_DISTANCE[currentGameMode];
+      const scale = (n) => Math.round(n * factor);
+      const aiStarts = [
+        { q: scale(20),  r: scale(-40) },  // north
+        { q: scale(20),  r: scale( 20) },  // south-east
+        { q: scale(-40), r: scale( 20) }   // south-west
+      ];
+      // Set anchors BEFORE generating any terrain so garrisons scale by
+      // distance to the nearest faction, not just from origin.
+      factionAnchors = [{ q: 0, r: 0 }].concat(aiStarts);
+      capitalCenters = factionAnchors.slice();
+
+      territories.clear();
+      marches.length = 0;
+      roads.clear();
+      seenHexes.clear();
+      visibleHexes = new Set();
+      for (let i = 0; i < gold.length; i++) gold[i] = START_GOLD;
+      warnings.clear();
+      lastAssault.fill(0);
+      worldSeed = (Math.random() * 1e9) | 0;
+      tickCount = 0;
+      selected = null;
+      selectedSet.clear();
+      painting = false;
+      rallySource = null;
+      hover = null;
+      mode = 'move';
+      gameOver = false;
+      lastTroopTick = 0;
+      for (let i = 0; i < lastFactionTick.length; i++) lastFactionTick[i] = 0;
+      gameTime = 0;
+      lastRealTime = 0;
+      isPaused = false;
+      lastPauseEnd = -Infinity;
+      zoom = 0.7;
+
+      // Ensure all capital areas have passable land + breathing room
+      forceLandAround({ q: 0, r: 0 }, 3);
+      aiStarts.forEach(c => forceLandAround(c, 3));
+
+      pickRivals();
+      factionAnchors.forEach((a, i) => {
+        factionAnchors.slice(i + 1).forEach(b => carveRoute(a, b));
+      });
+
+      // Set up each faction's 7-hex capital cluster
+      setupCapital({ q: 0, r: 0 }, 0);
+      aiStarts.forEach((center, idx) => setupCapital(center, idx + 1));
+
+      setMode('move');
+      statusText = 'Select one of your hexes, then a target. Capital walls fall at ' + formatTime(wallsFallAt()) + '.';
+      updatePauseButton();
+      centerOnHome();
+      hideGameOver();
+      gameStarted = true;
+    }
+
+    function centerOnHome() {
+      const owned = [];
+      territories.forEach(t => { if (t.owner === 0) owned.push(t); });
+      if (owned.length === 0) return;
+      let sx = 0, sy = 0;
+      owned.forEach(t => {
+        const p = hexToPixel(t.q, t.r);
+        sx += p.x; sy += p.y;
+      });
+      camera.x = sx / owned.length;
+      camera.y = sy / owned.length;
+    }
+
+    // ===== Rendering =====
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawHex(cx, cy, fill, stroke, lineWidth) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const angle = Math.PI / 180 * (60 * i - 30);
+        const px = cx + HEX_SIZE * Math.cos(angle);
+        const py = cy + HEX_SIZE * Math.sin(angle);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = lineWidth;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+
+    function hexVertex(cx, cy, i) {
+      const ang = Math.PI / 180 * (60 * i - 30);
+      return { x: cx + HEX_SIZE * Math.cos(ang), y: cy + HEX_SIZE * Math.sin(ang) };
+    }
+    // Maps NEIGHBORS index → edge index (edge i connects vertex i to vertex i+1)
+    const NEIGHBOR_EDGE_IDX = [0, 5, 4, 3, 2, 1];
+
+    function render(now) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+
+      ctx.fillStyle = '#0e1626';
+      ctx.fillRect(0, 0, w, h);
+
+      const halfW = w / (2 * zoom);
+      const halfH = h / (2 * zoom);
+      const xUnit = HEX_SIZE * SQRT3;
+      const yUnit = HEX_SIZE * 1.5;
+      const left   = camera.x - halfW - HEX_SIZE * 2;
+      const right  = camera.x + halfW + HEX_SIZE * 2;
+      const top    = camera.y - halfH - HEX_SIZE * 2;
+      const bottom = camera.y + halfH + HEX_SIZE * 2;
+
+      const rMin = Math.floor(top / yUnit) - 1;
+      const rMax = Math.ceil(bottom / yUnit) + 1;
+
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-camera.x, -camera.y);
+
+      const showText = zoom >= 0.55;
+
+      // Hexes
+      for (let r = rMin; r <= rMax; r++) {
+        const qMin = Math.floor(left / xUnit - r / 2) - 1;
+        const qMax = Math.ceil(right / xUnit - r / 2) + 1;
+        for (let q = qMin; q <= qMax; q++) {
+          const { x, y } = hexToPixel(q, r);
+          const visible = isHexVisible(q, r);
+          const seen = isHexSeen(q, r);
+
+          // Unseen — solid dark, skip everything else
+          if (fogEnabled && !seen) {
+            drawHex(x, y, '#0a1018', '#06080d', 1);
+            continue;
+          }
+
+          const t = ensureTerritory(q, r);
+          const passable = isPassable(t.terrain);
+
+          let fill, stroke, lw = 1;
+          if (t.owner === NEUTRAL || (fogEnabled && !visible)) {
+            // In fog (explored only) we render terrain without faction color
+            fill = TERRAIN_FILL[t.terrain];
+            stroke = TERRAIN_EDGE[t.terrain];
+          } else {
+            const f = FACTIONS[t.owner];
+            fill = f.color;
+            stroke = f.dark;
+          }
+
+          const isSel = (selected && selected.q === q && selected.r === r) ||
+                        selectedSet.has(hexKey(q, r)) ||
+                        (rallySource && rallySource.q === q && rallySource.r === r);
+          const isHover = hover && hover.q === q && hover.r === r;
+          const inBuildMode = mode !== 'move';
+          const buildHover = isHover && inBuildMode && t.owner === 0;
+
+          if (isSel) { stroke = '#ffffff'; lw = 3; }
+          else if (buildHover) { stroke = '#ffd83a'; lw = 2; }
+          else if (t.isCapital && visible && t.owner !== NEUTRAL) {
+            const f = FACTIONS[t.owner];
+            stroke = '#ffeaa6';
+            lw = 1.5;
+          }
+          else if (isHover && !gameOver && passable && visible) { stroke = '#ffffff'; lw = 2; }
+
+          const dimmed = fogEnabled && !visible;
+          if (dimmed) ctx.globalAlpha = 0.45;
+          drawHex(x, y, fill, stroke, lw);
+
+          // Terrain overlay icons
+          if (t.terrain === T_MOUNTAINS) {
+            ctx.fillStyle = (t.owner === NEUTRAL) ? '#3e3e46' : 'rgba(0,0,0,0.45)';
+            const s = HEX_SIZE * 0.42;
+            ctx.beginPath();
+            ctx.moveTo(x - s, y - HEX_SIZE * 0.08);
+            ctx.lineTo(x - s * 0.45, y - s * 0.75);
+            ctx.lineTo(x + s * 0.05, y - HEX_SIZE * 0.08);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(x - s * 0.05, y - HEX_SIZE * 0.08);
+            ctx.lineTo(x + s * 0.55, y - s * 0.85);
+            ctx.lineTo(x + s, y - HEX_SIZE * 0.08);
+            ctx.closePath();
+            ctx.fill();
+          } else if (t.terrain === T_LAKES || t.terrain === T_OCEANS) {
+            // wavy detail
+            ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x - HEX_SIZE * 0.5, y + 4);
+            ctx.quadraticCurveTo(x - HEX_SIZE * 0.2, y + 1, x, y + 4);
+            ctx.quadraticCurveTo(x + HEX_SIZE * 0.2, y + 7, x + HEX_SIZE * 0.5, y + 4);
+            ctx.stroke();
+          }
+
+          // Troop count — only for hexes currently visible to the player
+          if (showText && passable && !dimmed && (t.owner !== NEUTRAL || t.troops > 0)) {
+            const txt = String(t.troops);
+            const fs = txt.length >= 4 ? 11 : 13;
+            ctx.font = 'bold ' + fs + 'px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const ty = (t.terrain === T_MOUNTAINS) ? y + 8 : y;
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillText(txt, x + 1, ty + 1);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(txt, x, ty);
+          }
+
+          // Level pip for owned hexes (upper-left)
+          if (showText && t.owner !== NEUTRAL && !dimmed) {
+            ctx.font = 'bold 9px Arial, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillText('L' + t.level, x - HEX_SIZE * 0.65 + 1, y - HEX_SIZE * 0.55 + 1);
+            ctx.fillStyle = t.level >= 8 ? '#ffe9a4' : '#ffffff';
+            ctx.fillText('L' + t.level, x - HEX_SIZE * 0.65, y - HEX_SIZE * 0.55);
+          }
+
+          // Resource indicator (gold mine) — small yellow circle bottom-left
+          if (showText && t.resource === 'gold') {
+            const rx = x - HEX_SIZE * 0.45;
+            const ry = y + HEX_SIZE * 0.45;
+            ctx.fillStyle = '#3a2e10';
+            ctx.beginPath(); ctx.arc(rx + 1, ry + 1, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffd24a';
+            ctx.beginPath(); ctx.arc(rx, ry, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#a07a14';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+
+          // Improvement icon (bottom-right)
+          if (showText && t.improvement && !dimmed) {
+            const ix = x + HEX_SIZE * 0.4;
+            const iy = y + HEX_SIZE * 0.45;
+            ctx.font = 'bold 11px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#1a1a1a';
+            ctx.beginPath(); ctx.arc(ix, iy, 8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(IMPROVEMENTS[t.improvement].short, ix, iy + 1);
+          }
+
+          // Crown on capital centre
+          if (showText && t.isCapital && t.capitalCenter &&
+              t.capitalCenter.q === q && t.capitalCenter.r === r && t.owner !== NEUTRAL && !dimmed) {
+            ctx.font = 'bold 14px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(0,0,0,0.65)';
+            ctx.fillText('♔', x + 1, y - HEX_SIZE * 0.35 + 1);
+            ctx.fillStyle = '#ffe9a4';
+            ctx.fillText('♔', x, y - HEX_SIZE * 0.35);
+          }
+
+          if (dimmed) ctx.globalAlpha = 1.0;
+        }
+      }
+
+      // Roads — draw on top of hexes
+      ctx.lineCap = 'round';
+      roads.forEach(key => {
+        const [q, r] = key.split(',').map(Number);
+        const pos = hexToPixel(q, r);
+        let connected = false;
+        NEIGHBORS.forEach(([dq, dr]) => {
+          const nbKey = hexKey(q + dq, r + dr);
+          if (!roads.has(nbKey)) return;
+          connected = true;
+          if (key >= nbKey) return; // draw each edge once
+          const nbPos = hexToPixel(q + dq, r + dr);
+          ctx.strokeStyle = ROAD_EDGE;
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(pos.x, pos.y);
+          ctx.lineTo(nbPos.x, nbPos.y);
+          ctx.stroke();
+          ctx.strokeStyle = ROAD_COLOR;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(pos.x, pos.y);
+          ctx.lineTo(nbPos.x, nbPos.y);
+          ctx.stroke();
+        });
+        if (!connected) {
+          ctx.fillStyle = ROAD_EDGE;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y - 9, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = ROAD_COLOR;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y - 9, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      ctx.lineCap = 'butt';
+
+      // Capital cluster outline — thick gold border on the cluster perimeter
+      territories.forEach(t => {
+        if (!t.isCapital || t.owner === NEUTRAL) return;
+        if (fogEnabled && !isHexVisible(t.q, t.r)) return;
+        const pos = hexToPixel(t.q, t.r);
+        for (let i = 0; i < 6; i++) {
+          const [dq, dr] = NEIGHBORS[i];
+          const nb = ensureTerritory(t.q + dq, t.r + dr);
+          const sameCapital = nb.isCapital && nb.capitalCenter && t.capitalCenter &&
+            nb.capitalCenter.q === t.capitalCenter.q && nb.capitalCenter.r === t.capitalCenter.r &&
+            nb.owner === t.owner;
+          if (sameCapital) continue;
+          const ei = NEIGHBOR_EDGE_IDX[i];
+          const v1 = hexVertex(pos.x, pos.y, ei);
+          const v2 = hexVertex(pos.x, pos.y, (ei + 1) % 6);
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#1a1208';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(v1.x, v1.y);
+          ctx.lineTo(v2.x, v2.y);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffd66a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(v1.x, v1.y);
+          ctx.lineTo(v2.x, v2.y);
+          ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+      });
+
+      // Rally lines (dashed) — drawn before marches so the dots sit on top
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.lineWidth = 1.5;
+      territories.forEach(src => {
+        if (src.owner !== 0 || !src.rallyTarget) return;
+        if (fogEnabled && !isHexSeen(src.rallyTarget.q, src.rallyTarget.r)) return;
+        const a = hexToPixel(src.q, src.r);
+        const b = hexToPixel(src.rallyTarget.q, src.rallyTarget.r);
+        ctx.strokeStyle = 'rgba(255, 235, 120, 0.75)';
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        // Small arrow head at target
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const head = 10;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - head * Math.cos(ang - 0.35), b.y - head * Math.sin(ang - 0.35));
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - head * Math.cos(ang + 0.35), b.y - head * Math.sin(ang + 0.35));
+        ctx.stroke();
+        ctx.setLineDash([6, 5]);
+      });
+      ctx.restore();
+
+      // Marching armies
+      marches.forEach(m => {
+        const prev = m.step === 0 ? m.from : m.path[m.step - 1];
+        const next = m.path[m.step];
+        if (fogEnabled && m.owner !== 0) {
+          // Hide enemy marches that are passing through unseen hexes
+          if (!isHexVisible(prev.q, prev.r) && !isHexVisible(next.q, next.r)) return;
+        }
+        const prevPos = hexToPixel(prev.q, prev.r);
+        const nextPos = hexToPixel(next.q, next.r);
+        const t = Math.max(0, Math.min(1, (now - m.stepStartTime) / m.stepDuration));
+        const px = prevPos.x + (nextPos.x - prevPos.x) * t;
+        const py = prevPos.y + (nextPos.y - prevPos.y) * t;
+        const f = FACTIONS[m.owner];
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.beginPath();
+        ctx.arc(px + 1, py + 2, 12, 0, Math.PI * 2);
+        ctx.fill();
+        // Body
+        ctx.fillStyle = f.color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px, py, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Number
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(m.troops), px, py);
+      });
+
+      ctx.restore();
+    }
+
+    // ===== HUD =====
+    function updateHud(realTime) {
+      updatePauseButton();
+      const counts = [0, 0, 0, 0];
+      const troops = [0, 0, 0, 0];
+      const prodPerTick = [0, 0, 0, 0];
+      const goldRate = [0, 0, 0, 0];
+      const ownedLists = [[], [], [], []];
+
+      territories.forEach(t => {
+        if (t.owner === NEUTRAL) return;
+        counts[t.owner]++;
+        troops[t.owner] += t.troops;
+        ownedLists[t.owner].push(t);
+        // Use averaged production: plains contribute full hexProduction,
+        // mountains contribute proportional (1/N ticks)
+        if (t.terrain === T_PLAINS) {
+          prodPerTick[t.owner] += hexProduction(t);
+        } else if (t.terrain === T_MOUNTAINS) {
+          // Simulate average mountain output ignoring the modulo cadence
+          let mtnAvg = (DEV_PRODUCTION[t.level] || 1) / 2 / MOUNTAIN_PRODUCE_EVERY;
+          if (t.improvement === 'farm') mtnAvg *= IMPROVEMENTS.farm.prodMult;
+          if (t.isCapital) mtnAvg += CAPITAL_PROD_BONUS / MOUNTAIN_PRODUCE_EVERY;
+          prodPerTick[t.owner] += mtnAvg;
+        }
+        if (t.resource === 'gold') goldRate[t.owner] += GOLD_MINE_RATE;
+        if (crownOwnerAt(t.q, t.r) === t.owner) goldRate[t.owner] += CAPITAL_GOLD_RATE;
+      });
+      marches.forEach(m => { troops[m.owner] += m.troops; });
+
+      // Empire bonus + upkeep estimate
+      FACTIONS.forEach(f => {
+        const fid = f.id;
+        prodPerTick[fid] += Math.floor(counts[fid] / 4);
+        const cap = counts[fid] * UPKEEP_PER_HEX_THRESHOLD;
+        const excess = Math.max(0, troops[fid] - cap);
+        const upkeep = Math.floor(excess / 10) * UPKEEP_DRAIN_PER_10_EXCESS;
+        prodPerTick[fid] -= upkeep;
+      });
+
+      const tickPerSec = 1000 / TROOP_TICK_MS;
+      const hud = document.getElementById('hud');
+      const playerGoldRateStr = (goldRate[0] * tickPerSec).toFixed(1);
+      const clock = formatTime(WAR_LIMIT_MS - gameTime) + ' left · ' +
+        (wallsUp() ? 'walls fall in ' + formatTime(wallsFallAt() - gameTime) : 'walls are down');
+      let html =
+        '<div class="clock-line">' + clock + '</div>' +
+        '<div class="title">You · Gold: ' + Math.floor(gold[0]) +
+        ' <span class="flavor">(+' + playerGoldRateStr + '/s)</span></div>' +
+        '<table><thead><tr>' +
+        '<th class="left">&nbsp;</th>' +
+        '<th>Hexes</th>' +
+        '<th>Army</th>' +
+        '<th>+/s</th>' +
+        '</tr></thead><tbody>';
+      FACTIONS.forEach(f => {
+        const dead = counts[f.id] === 0;
+        const perSec = prodPerTick[f.id] * tickPerSec;
+        let rateStr;
+        if (dead) rateStr = '–';
+        else if (perSec >= 10) rateStr = (perSec >= 0 ? '+' : '') + perSec.toFixed(0);
+        else rateStr = (perSec >= 0 ? '+' : '') + perSec.toFixed(1);
+        const cls = (dead ? 'dead' : '') + (f.id === 0 ? ' you' : '');
+        const flavor = f.flavor ? ' <span class="flavor">' + f.flavor + '</span>' : '';
+        html +=
+          '<tr class="' + cls.trim() + '">' +
+          '<td><span class="swatch" style="background:' + f.color + '"></span>' + f.name + flavor + '</td>' +
+          '<td class="right">' + counts[f.id] + '</td>' +
+          '<td class="right army">' + troops[f.id] + '</td>' +
+          '<td class="right">' + rateStr + '</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table>';
+      hud.innerHTML = html;
+      document.getElementById('status-text').textContent = statusText;
+      return counts;
+    }
+
+    function showToast(msg, ms = 1500) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+    }
+
+    // ===== AI =====
+    function aiSendSize(p, troops) {
+      if (p.sendStyle === 'half') return Math.max(1, Math.floor(troops / 2));
+      // 'most' (default): send all but 2 garrison
+      return Math.max(1, troops - 2);
+    }
+
+    function countAdjacentWater(q, r) {
+      let n = 0;
+      for (const [dq, dr] of NEIGHBORS) {
+        const t = ensureTerritory(q + dq, r + dr);
+        if (t.terrain === T_LAKES || t.terrain === T_OCEANS) n++;
+      }
+      return n;
+    }
+
+    function aiTouchesOutside(t, fid) {
+      return neighbors(t.q, t.r).some(({ q, r }) => {
+        const n = ensureTerritory(q, r);
+        return n.owner !== fid && isPassable(n.terrain);
+      });
+    }
+
+    // One random warlord marches on you; the other two settle their own feud
+    // first. Once a rival is dead, a faction turns on the nearest capital.
+    const aiRival = [0, 0, 0, 0];
+    function pickRivals() {
+      const ids = [1, 2, 3];
+      const nemesis = ids.splice((Math.random() * 3) | 0, 1)[0];
+      aiRival[nemesis] = 0;
+      aiRival[ids[0]] = ids[1];
+      aiRival[ids[1]] = ids[0];
+    }
+
+    function aiPickTarget(fid) {
+      const home = capitalCenters[fid];
+      const rival = capitalCenters[aiRival[fid]];
+      if (crownOwnerAt(rival.q, rival.r) === aiRival[fid]) return rival;
+      let best = null, bestScore = Infinity;
+      capitalCenters.forEach((c, other) => {
+        if (other === fid || crownOwnerAt(c.q, c.r) !== other) return;
+        const score = hexDistBetween(home, c);
+        if (score < bestScore) { best = c; bestScore = score; }
+      });
+      return best;
+    }
+
+    function aiSend(fid, src, dest, troops, now) {
+      if (hexDistBetween(src, dest) > MAX_PATH_LEN) return false;
+      const path = findPath(src, dest, fid);
+      if (!path || path.length === 0) return false;
+      src.troops -= troops;
+      makeMarch(fid, troops, src, path, now);
+      return true;
+    }
+
+    // Forward rear garrisons to the front, and once the war musters, pile them
+    // onto one staging hex and storm the target capital when strong enough.
+    function aiStrategy(now, fid, p, owned) {
+      const front = owned.filter(t => aiTouchesOutside(t, fid));
+      if (!front.length) return null;
+      const target = now >= wallsFallAt() - MUSTER_LEAD_MS ? aiPickTarget(fid) : null;
+      let staging = null;
+      if (target) {
+        staging = front.reduce((a, b) => hexDistBetween(b, target) < hexDistBetween(a, target) ? b : a);
+        const ready = now >= wallsFallAt() + ASSAULT_DELAY_MS &&
+          now - lastAssault[fid] >= ASSAULT_COOLDOWN_MS;
+        if (ready && staging.troops > 20) {
+          const path = findPath(staging, target, fid);
+          if (path && path.length) {
+            let need = 0;
+            path.forEach(h => {
+              const t = ensureTerritory(h.q, h.r);
+              if (t.owner !== fid) need += t.troops * defenderMultiplier(t);
+            });
+            // Armies they can field against a capital grow as the war drags on
+            const minutesIn = (now - wallsFallAt()) / 60000;
+            const send = Math.min(staging.troops - 2, Math.round(ASSAULT_BASE[currentGameMode] + ASSAULT_PER_MIN[currentGameMode] * minutesIn));
+            if (send > need * p.assaultMargin) {
+              staging.troops -= send;
+              makeMarch(fid, send, staging, path, now);
+              lastAssault[fid] = now;
+              if (target.q === 0 && target.r === 0) showToast(FACTIONS[fid].name + ' is marching on your capital!', 4000);
+            }
+          }
+        }
+      }
+      const isFront = new Set(front);
+      const donors = owned
+        .filter(t => t !== staging && t.troops >= 12 && (target || !isFront.has(t)))
+        .sort((a, b) => b.troops - a.troops)
+        .slice(0, p.feeds);
+      donors.forEach(src => {
+        const dest = staging || front.reduce((a, b) => b.troops < a.troops ? b : a);
+        if (dest !== src) aiSend(fid, src, dest, Math.floor(src.troops * 0.75), now);
+      });
+      return staging;
+    }
+
+    function aiTickFaction(now, fid) {
+      const p = AI_PERSONALITIES[fid];
+      if (!p) return;
+      const owned = [];
+      territories.forEach(t => { if (t.owner === fid) owned.push(t); });
+      if (owned.length === 0) return;
+
+      const staging = aiStrategy(now, fid, p, owned);
+      // Smaller maps leave less room, so warlords claim less of it
+      const room = AI_ROOM[currentGameMode];
+      const atCap = owned.length >= (now < wallsFallAt() - MUSTER_LEAD_MS
+        ? Math.max(14, p.targetCap * room) : p.warCap * room);
+
+      const moves = [];
+      owned.forEach(t => {
+        if (t.troops < 4 || t === staging) return;
+        neighbors(t.q, t.r).forEach(({ q, r }) => {
+          const target = ensureTerritory(q, r);
+          if (target.owner === fid) return;
+          if (!isPassable(target.terrain)) return;
+          // Crowns only fall to a mustered assault column, never a border raid
+          const crown = crownOwnerAt(q, r);
+          if (crown !== -1 && crown !== fid) return;
+          // Before the muster, borders with you are only raided at long odds
+          const peace = now < wallsFallAt() - MUSTER_LEAD_MS;
+          if (peace && target.owner === 0 && aiSendSize(p, t.troops) < target.troops * defenderMultiplier(target) * 2.5) return;
+          // At the territory cap, stop claiming neutral land but keep fighting
+          if (atCap && target.owner === NEUTRAL) return;
+
+          const send = aiSendSize(p, t.troops);
+          const defStrength = target.troops * defenderMultiplier(target);
+          let score = send - defStrength;
+          // Never throw a stack away on a hopeless fight
+          if (send < defStrength * 0.9) return;
+          if (target.owner === NEUTRAL) score += p.neutralBonus;
+          if (target.owner === 0) score += p.playerBonus;
+          if (target.terrain === T_MOUNTAINS) score += p.terrainMountainsValue;
+          if (target.terrain === T_PLAINS) score += p.terrainPlainsValue;
+          if (p.valueWaterBorder) {
+            score += countAdjacentWater(target.q, target.r) * p.valueWaterBorder;
+          }
+          score += (Math.random() - 0.5) * 0.6;
+          moves.push({ from: t, to: target, score });
+        });
+      });
+
+      if (moves.length === 0) return;
+      moves.sort((a, b) => b.score - a.score);
+
+      const usedSources = new Set();
+      let executed = 0;
+      for (const m of moves) {
+        if (executed >= p.maxMovesPerTick) break;
+        if (m.score < p.threshold) break;
+        if (m.from.troops < 4) continue;
+        const srcKey = hexKey(m.from.q, m.from.r);
+        if (usedSources.has(srcKey)) continue;
+        const send = aiSendSize(p, m.from.troops);
+        m.from.troops -= send;
+        makeMarch(fid, send, m.from, [{ q: m.to.q, r: m.to.r }], now);
+        usedSources.add(srcKey);
+        executed++;
+      }
+    }
+
+    // ===== Troop production =====
+    let tickCount = 0;
+
+    // Compute per-hex production for one tick (factoring in dev, improvements, capital)
+    function hexProduction(t) {
+      if (t.owner === NEUTRAL) return 0;
+      let prod = 0;
+      if (t.terrain === T_PLAINS) {
+        prod = DEV_PRODUCTION[t.level] || 1;
+      } else if (t.terrain === T_MOUNTAINS) {
+        // Mountains still produce on schedule, scaled by dev (rounded down for cadence)
+        if (tickCount % MOUNTAIN_PRODUCE_EVERY === 0) {
+          prod = Math.max(1, Math.floor((DEV_PRODUCTION[t.level] || 1) / 2));
+        }
+      }
+      if (t.improvement === 'farm' && prod > 0) {
+        prod = Math.ceil(prod * IMPROVEMENTS.farm.prodMult);
+      }
+      if (t.isCapital && prod > 0) prod += CAPITAL_PROD_BONUS;
+      return prod;
+    }
+
+    function troopTick() {
+      tickCount++;
+      const ownedByFaction = [[], [], [], []];
+
+      // Promote levels and collect production
+      territories.forEach(t => {
+        if (t.owner === NEUTRAL) return;
+        // Held-time progression toward next level
+        if (t.level < MAX_DEV_LEVEL) {
+          t.heldTicks++;
+          if (t.heldTicks >= TICKS_PER_LEVEL) {
+            t.heldTicks = 0;
+            t.level++;
+          }
+        }
+        // Production
+        const prod = hexProduction(t);
+        if (prod > 0) t.troops += prod;
+        // Resource collection
+        if (t.resource === 'gold') {
+          gold[t.owner] += GOLD_MINE_RATE;
+        }
+        if (crownOwnerAt(t.q, t.r) === t.owner) gold[t.owner] += CAPITAL_GOLD_RATE;
+        ownedByFaction[t.owner].push(t);
+      });
+
+      // Empire bonus: +1 per 4 hexes (still favors larger empires, capped by upkeep)
+      ownedByFaction.forEach((owned, fid) => {
+        if (owned.length === 0) return;
+        const plains = owned.filter(t => t.terrain === T_PLAINS);
+        if (plains.length === 0) return;
+        const bonus = Math.floor(owned.length / 4);
+        for (let i = 0; i < bonus; i++) {
+          const t = plains[(Math.random() * plains.length) | 0];
+          if (t) t.troops += 1;
+        }
+      });
+
+      // Troop upkeep — large standing armies cost troops drained each tick
+      ownedByFaction.forEach((owned, fid) => {
+        if (owned.length === 0) return;
+        let total = 0;
+        owned.forEach(t => { total += t.troops; });
+        marches.forEach(m => { if (m.owner === fid) total += m.troops; });
+        const cap = owned.length * UPKEEP_PER_HEX_THRESHOLD;
+        const excess = total - cap;
+        if (excess <= 0) return;
+        let drain = Math.floor(excess / 10) * UPKEEP_DRAIN_PER_10_EXCESS;
+        if (drain <= 0) return;
+        // Spread the loss across garrisons in proportion to their size
+        const garrisoned = owned.reduce((n, t) => n + t.troops, 0);
+        const share = Math.min(1, drain / Math.max(1, garrisoned));
+        owned.forEach(t => {
+          t.troops -= Math.min(Math.max(0, t.troops - 1), Math.round(t.troops * share));
+        });
+      });
+    }
+
+    // ===== Rally points =====
+    function countRallies(owner) {
+      let n = 0;
+      territories.forEach(t => {
+        if (t.owner === owner && t.rallyTarget) n++;
+      });
+      return n;
+    }
+
+    // Fires each troop tick: every rally-equipped hex with enough troops
+    // auto-dispatches half its army toward its saved target. Uses the
+    // same Dijkstra pathing the player gets, so road networks help here too.
+    function processRallies(now) {
+      territories.forEach(src => {
+        if (src.owner !== 0) return;
+        if (!src.rallyTarget) return;
+        if (src.troops < RALLY_TROOP_THRESHOLD) return;
+        if (src.rallyTarget.q === src.q && src.rallyTarget.r === src.r) return;
+        // Don't auto-march into fog you can't see — same fairness rule
+        // as the manual click path.
+        if (fogEnabled && !isHexSeen(src.rallyTarget.q, src.rallyTarget.r)) return;
+        if (hexDistBetween(src, src.rallyTarget) > MAX_PATH_LEN) return;
+        const path = findPath(src, src.rallyTarget, 0);
+        if (!path || path.length === 0) return;
+        const send = Math.max(1, Math.floor(src.troops / 2));
+        src.troops -= send;
+        makeMarch(0, send, src, path, now);
+      });
+    }
+
+    // ===== Game over =====
+    function checkGameOver(counts) {
+      if (gameOver) return;
+      // Don't evaluate win/loss before a game has actually been initialised
+      // (the start-screen state has zero territories for everyone).
+      if (!gameStarted) return;
+      const played = ' War length: ' + formatTime(gameTime) + '.';
+      if (counts[0] === 0) showGameOver('Defeat', 'Your capital has fallen.' + played);
+      else if (counts[1] === 0 && counts[2] === 0 && counts[3] === 0)
+        showGameOver('Victory!', 'All rival capitals captured.' + played);
+      else if (gameTime >= WAR_LIMIT_MS) {
+        const rival = [1, 2, 3].reduce((a, b) => counts[b] > counts[a] ? b : a);
+        const tally = 'You hold ' + counts[0] + ' hexes; ' + FACTIONS[rival].name + ' holds ' + counts[rival] + '.';
+        if (counts[0] > counts[rival]) showGameOver('Victory!', 'Time is up and yours is the greatest empire. ' + tally);
+        else showGameOver('Defeat', 'Time is up. ' + tally);
+      } else {
+        if (!wallsUp()) warnOnce('walls', 'The capital walls have fallen! Crowned hexes can now be taken.');
+        if (gameTime >= WAR_LIMIT_MS - 5 * 60000) warnOnce('five', 'Five minutes left: most territory wins.');
+      }
+    }
+
+    const warnings = new Set();
+    function warnOnce(key, msg) {
+      if (warnings.has(key)) return;
+      warnings.add(key);
+      showToast(msg, 5000);
+    }
+
+    function showGameOver(title, text) {
+      gameOver = true;
+      selected = null;
+      document.getElementById('game-over-title').textContent = title;
+      document.getElementById('game-over-text').textContent = text;
+      document.getElementById('game-over').classList.add('show');
+    }
+
+    function hideGameOver() {
+      document.getElementById('game-over').classList.remove('show');
+    }
+
+    // ===== Mode toggle =====
+    function setMode(m) {
+      mode = m;
+      selected = null;
+      selectedSet.clear();
+      rallySource = null;
+      if (mode === 'build') statusText = 'Road mode: click your hex (' + ROAD_BUILD_COST_GOLD + ' gold).';
+      else if (mode === 'farm') statusText = 'Farm mode: click your hex (' + IMPROVEMENTS.farm.cost + ' gold).';
+      else if (mode === 'fortress') statusText = 'Fortress mode: click your hex (' + IMPROVEMENTS.fortress.cost + ' gold).';
+      else if (mode === 'tower') statusText = 'Tower mode: click your hex (' + IMPROVEMENTS.tower.cost + ' gold).';
+      else if (mode === 'rally') {
+        const used = countRallies(0);
+        statusText = 'Rally mode: pick a source hex (' + RALLY_BUILD_COST_GOLD + ' gold each, ' + used + '/' + MAX_RALLY_POINTS + ' used).';
+      }
+      else statusText = 'Select one of your territories, then click anywhere to march. Shift-drag to select many at once.';
+      updateBuildButton();
+    }
+
+    function updateBuildButton() {
+      const map = { 'build': 'build-btn', 'farm': 'farm-btn', 'fortress': 'fort-btn', 'tower': 'tower-btn', 'rally': 'rally-btn' };
+      Object.values(map).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('pressed');
+      });
+      if (map[mode]) {
+        const el = document.getElementById(map[mode]);
+        if (el) el.classList.add('pressed');
+      }
+    }
+
+    // ===== Pause =====
+    function canPause(realTime) {
+      if (isPaused) return false;
+      if (lastPauseEnd === -Infinity) return true;
+      return (realTime - lastPauseEnd) >= PAUSE_COOLDOWN_MS;
+    }
+    function startPause(realTime) {
+      if (!canPause(realTime)) return false;
+      isPaused = true;
+      pauseStartedAt = realTime;
+      statusText = 'Game paused. Plan your move.';
+      updatePauseButton();
+      return true;
+    }
+    function endPause(realTime) {
+      if (!isPaused) return;
+      isPaused = false;
+      lastPauseEnd = realTime;
+      statusText = 'Resumed.';
+      updatePauseButton();
+    }
+    function togglePause(realTime) {
+      if (isPaused) endPause(realTime);
+      else startPause(realTime);
+    }
+    function updatePauseButton() {
+      const btn = document.getElementById('pause-btn');
+      if (!btn) return;
+      const realTime = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+      if (isPaused) {
+        const remaining = Math.max(0, Math.ceil((PAUSE_DURATION_MS - (realTime - pauseStartedAt)) / 1000));
+        btn.textContent = 'Resume (' + remaining + 's left)';
+        btn.classList.add('pressed');
+        btn.disabled = false;
+      } else if (!canPause(realTime)) {
+        const wait = Math.max(0, Math.ceil((PAUSE_COOLDOWN_MS - (realTime - lastPauseEnd)) / 1000));
+        const m = Math.floor(wait / 60);
+        const s = (wait % 60).toString().padStart(2, '0');
+        btn.textContent = 'Pause (' + m + ':' + s + ')';
+        btn.classList.remove('pressed');
+        btn.disabled = true;
+      } else {
+        btn.textContent = 'Pause (30s)';
+        btn.classList.remove('pressed');
+        btn.disabled = false;
+      }
+    }
+    function drawPauseOverlay(realTime) {
+      if (!isPaused) return;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(0, 0, w, h);
+      const remaining = Math.max(0, Math.ceil((PAUSE_DURATION_MS - (realTime - pauseStartedAt)) / 1000));
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 36px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('PAUSED', w / 2, h / 2 - 12);
+      ctx.font = '18px Arial, sans-serif';
+      ctx.fillText(remaining + 's remaining', w / 2, h / 2 + 22);
+    }
+
+    function setFog(enabled) {
+      fogEnabled = enabled;
+      const btn = document.getElementById('fog-btn');
+      if (btn) {
+        btn.textContent = 'Fog: ' + (enabled ? 'On' : 'Off');
+        btn.classList.toggle('pressed', enabled);
+      }
+      // Seed seen set with current player vision so the player isn't
+      // immediately blinded around their existing hexes.
+      updateVisibility();
+    }
+
+    // ===== Input =====
+    function screenToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) - rect.width / 2) / zoom + camera.x,
+        y: ((clientY - rect.top) - rect.height / 2) / zoom + camera.y,
+        inside: clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
+      };
+    }
+
+    function applyZoom(newZoom, anchorClientX, anchorClientY) {
+      newZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, newZoom));
+      if (Math.abs(newZoom - zoom) < 1e-4) return;
+      const rect = canvas.getBoundingClientRect();
+      const ax = (anchorClientX - rect.left) - rect.width / 2;
+      const ay = (anchorClientY - rect.top) - rect.height / 2;
+      // World point under the anchor before/after must match
+      const wx = ax / zoom + camera.x;
+      const wy = ay / zoom + camera.y;
+      zoom = newZoom;
+      camera.x = wx - ax / zoom;
+      camera.y = wy - ay / zoom;
+    }
+
+    function setupInput() {
+      let dragging = false;
+      let dragStart = null;
+      let dragMoved = false;
+      let pinch = null; // { d0, z0, cx, cy }
+
+      const startDrag = (cx, cy) => {
+        dragging = true;
+        dragMoved = false;
+        dragStart = { x: cx, y: cy, camX: camera.x, camY: camera.y };
+        canvas.classList.add('dragging');
+      };
+      const moveDrag = (cx, cy) => {
+        if (!dragging) return;
+        const dx = cx - dragStart.x;
+        const dy = cy - dragStart.y;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+        camera.x = dragStart.camX - dx / zoom;
+        camera.y = dragStart.camY - dy / zoom;
+      };
+      const endDrag = (cx, cy) => {
+        if (!dragging) return;
+        canvas.classList.remove('dragging');
+        if (!dragMoved && !gameOver) handleClick(cx, cy);
+        dragging = false;
+      };
+
+      // Add the hex under (cx, cy) to selectedSet if it belongs to the
+      // player and isn't water. No-op otherwise. Used during shift-paint.
+      const paintHexAt = (cx, cy) => {
+        const w = screenToWorld(cx, cy);
+        if (!w.inside) return;
+        const { q, r } = pixelToHex(w.x, w.y);
+        if (fogEnabled && !isHexSeen(q, r)) return;
+        const t = ensureTerritory(q, r);
+        if (t.owner !== 0) return;
+        if (!isPassable(t.terrain)) return;
+        selectedSet.add(hexKey(q, r));
+        statusText = selectedSet.size + ' selected. Click any hex to dispatch them all.';
+      };
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.shiftKey && mode === 'move') {
+          // Shift-drag paints a multi-select instead of panning the camera.
+          painting = true;
+          selected = null;
+          paintHexAt(e.clientX, e.clientY);
+          e.preventDefault();
+          return;
+        }
+        startDrag(e.clientX, e.clientY);
+        e.preventDefault();
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (painting) {
+          paintHexAt(e.clientX, e.clientY);
+        } else {
+          moveDrag(e.clientX, e.clientY);
+        }
+        const w = screenToWorld(e.clientX, e.clientY);
+        hover = w.inside ? pixelToHex(w.x, w.y) : null;
+      });
+      window.addEventListener('mouseup', (e) => {
+        if (painting) {
+          painting = false;
+          return; // don't fall through to a click on mouseup
+        }
+        endDrag(e.clientX, e.clientY);
+      });
+
+      // Mouse wheel zoom
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = Math.pow(1.0015, -e.deltaY);
+        applyZoom(zoom * factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          const t = e.touches[0]; startDrag(t.clientX, t.clientY);
+        } else if (e.touches.length === 2) {
+          dragging = false;
+          const a = e.touches[0], b = e.touches[1];
+          const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+          pinch = { d0: d, z0: zoom, cx: (a.clientX + b.clientX) / 2, cy: (a.clientY + b.clientY) / 2 };
+        }
+        e.preventDefault();
+      }, { passive: false });
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && !pinch) {
+          const t = e.touches[0]; moveDrag(t.clientX, t.clientY);
+        } else if (e.touches.length === 2 && pinch) {
+          const a = e.touches[0], b = e.touches[1];
+          const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+          const cx = (a.clientX + b.clientX) / 2;
+          const cy = (a.clientY + b.clientY) / 2;
+          applyZoom(pinch.z0 * (d / pinch.d0), cx, cy);
+        }
+        e.preventDefault();
+      }, { passive: false });
+      canvas.addEventListener('touchend', (e) => {
+        if (e.touches.length === 0) {
+          pinch = null;
+          if (e.changedTouches.length > 0) {
+            const t = e.changedTouches[0]; endDrag(t.clientX, t.clientY);
+          }
+        } else if (e.touches.length === 1) {
+          pinch = null;
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.key === 'b' || e.key === 'B') setMode(mode === 'build' ? 'move' : 'build');
+        else if (e.key === 'r' || e.key === 'R') setMode(mode === 'rally' ? 'move' : 'rally');
+        else if (e.key === 'f' || e.key === 'F') setFog(!fogEnabled);
+        else if (e.key === 'p' || e.key === 'P' || e.code === 'Space') { togglePause(performance.now()); e.preventDefault(); }
+        else if (e.key === 'Escape') {
+          selected = null;
+          selectedSet.clear();
+          rallySource = null;
+          if (mode !== 'move') setMode('move');
+        }
+        else if (e.key === '+' || e.key === '=') {
+          const rect = canvas.getBoundingClientRect();
+          applyZoom(zoom * 1.2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+        } else if (e.key === '-' || e.key === '_') {
+          const rect = canvas.getBoundingClientRect();
+          applyZoom(zoom / 1.2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+        }
+      });
+    }
+
+    function handleClick(clientX, clientY) {
+      const w = screenToWorld(clientX, clientY);
+      if (!w.inside) return;
+      const { q, r } = pixelToHex(w.x, w.y);
+      const t = ensureTerritory(q, r);
+
+      // Fog blocks interaction with unseen hexes
+      if (fogEnabled && !isHexSeen(q, r)) {
+        showToast('Unexplored');
+        return;
+      }
+
+      // Rally mode — two-click flow: pick source, then target.
+      if (mode === 'rally') {
+        if (!rallySource) {
+          if (t.owner !== 0) { showToast('Pick one of your hexes'); return; }
+          // Already has a rally → clear it for free
+          if (t.rallyTarget) {
+            t.rallyTarget = null;
+            showToast('Rally cleared');
+            statusText = 'Rally cleared. Pick another source or press Esc.';
+            return;
+          }
+          if (countRallies(0) >= MAX_RALLY_POINTS) {
+            showToast('Rally limit reached (' + MAX_RALLY_POINTS + ')');
+            return;
+          }
+          if (gold[0] < RALLY_BUILD_COST_GOLD) {
+            showToast('Need ' + RALLY_BUILD_COST_GOLD + ' gold (have ' + Math.floor(gold[0]) + ')');
+            return;
+          }
+          rallySource = { q, r };
+          statusText = 'Now click the target hex (or click the source again to cancel).';
+          return;
+        }
+        // Second click — pick destination
+        if (rallySource.q === q && rallySource.r === r) {
+          rallySource = null;
+          statusText = 'Rally cancelled.';
+          return;
+        }
+        if (!isPassable(t.terrain)) { showToast('Target must be passable'); return; }
+        if (hexDistBetween(rallySource, { q, r }) > MAX_PATH_LEN) {
+          showToast('Target too far (max ' + MAX_PATH_LEN + ' hexes)');
+          return;
+        }
+        const src = ensureTerritory(rallySource.q, rallySource.r);
+        if (src.owner !== 0) { rallySource = null; showToast('Source no longer yours'); return; }
+        if (gold[0] < RALLY_BUILD_COST_GOLD) { rallySource = null; showToast('Not enough gold'); return; }
+        gold[0] -= RALLY_BUILD_COST_GOLD;
+        src.rallyTarget = { q, r };
+        rallySource = null;
+        const used = countRallies(0);
+        showToast('Rally set (' + used + '/' + MAX_RALLY_POINTS + ')');
+        statusText = 'Rally set. Pick another source or press R to leave rally mode.';
+        return;
+      }
+
+      // Build mode (road)
+      if (mode === 'build') {
+        if (t.owner !== 0) { showToast('Can only build on your own hexes'); return; }
+        if (roads.has(hexKey(q, r))) { showToast('Already has a road'); return; }
+        if (gold[0] < ROAD_BUILD_COST_GOLD) { showToast('Need ' + ROAD_BUILD_COST_GOLD + ' gold (have ' + Math.floor(gold[0]) + ')'); return; }
+        gold[0] -= ROAD_BUILD_COST_GOLD;
+        roads.add(hexKey(q, r));
+        return;
+      }
+      // Build improvement modes
+      const improvementKey = (mode === 'farm' || mode === 'fortress' || mode === 'tower') ? mode : null;
+      if (improvementKey) {
+        const imp = IMPROVEMENTS[improvementKey];
+        if (t.owner !== 0) { showToast('Can only build on your own hexes'); return; }
+        if (t.improvement) { showToast('Already has ' + IMPROVEMENTS[t.improvement].label); return; }
+        if (gold[0] < imp.cost) { showToast('Need ' + imp.cost + ' gold (have ' + Math.floor(gold[0]) + ')'); return; }
+        gold[0] -= imp.cost;
+        t.improvement = improvementKey;
+        showToast(imp.label + ' built');
+        return;
+      }
+
+      // Move mode
+      if (!isPassable(t.terrain)) {
+        showToast(t.terrain === T_OCEANS ? 'Ocean — impassable' : 'Lake — impassable');
+        return;
+      }
+
+      if (isWalledAgainst(q, r, 0)) {
+        showToast('Capital walls stand for another ' + formatTime(wallsFallAt() - gameTime), 2500);
+        return;
+      }
+
+      // Multi-select dispatch: if the player has painted a selection, this
+      // click is the target. Send half-troops from every selected hex.
+      if (selectedSet.size > 0) {
+        let dispatched = 0;
+        let skipped = 0;
+        selectedSet.forEach((k) => {
+          const [sq, sr] = k.split(',').map(Number);
+          if (sq === q && sr === r) return; // skip the target itself
+          const src = ensureTerritory(sq, sr);
+          if (src.owner !== 0) { skipped++; return; }
+          if (src.troops < 2) { skipped++; return; }
+          if (hexDistBetween({ q: sq, r: sr }, { q, r }) > MAX_PATH_LEN) { skipped++; return; }
+          const path = findPath({ q: sq, r: sr }, { q, r });
+          if (!path || path.length === 0) { skipped++; return; }
+          const send = Math.max(1, Math.floor(src.troops / 2));
+          src.troops -= send;
+          makeMarch(0, send, src, path, gameTime);
+          dispatched++;
+        });
+        selectedSet.clear();
+        if (dispatched > 0) {
+          showToast(dispatched + ' armies marching' + (skipped > 0 ? ' (' + skipped + ' skipped)' : ''));
+          statusText = dispatched + ' armies dispatched.';
+        } else {
+          showToast('No eligible armies');
+        }
+        return;
+      }
+
+      if (!selected) {
+        if (t.owner === 0) {
+          selected = { q, r };
+          statusText = 'Click any hex (up to ' + MAX_PATH_LEN + ' away) to march troops there.';
+        } else {
+          showToast("That's not yours");
+        }
+        return;
+      }
+
+      // Click the same selected hex to deselect
+      if (selected.q === q && selected.r === r) {
+        selected = null;
+        statusText = 'Select one of your territories.';
+        return;
+      }
+
+      const from = ensureTerritory(selected.q, selected.r);
+      if (from.owner !== 0) { selected = null; return; }
+
+      if (from.troops < 2) {
+        showToast('Need 2+ troops to march');
+        selected = null;
+        return;
+      }
+
+      // Gate by direct hex distance (what the player sees on screen), not
+      // by path hop count. With time-weighted pathing a road route can have
+      // more hops than a straight one — we don't want to reject a hex the
+      // player can clearly reach just because the chosen path winds.
+      if (hexDistBetween(selected, { q, r }) > MAX_PATH_LEN) {
+        showToast('Too far (max ' + MAX_PATH_LEN + ' hexes)');
+        return;
+      }
+      const path = findPath(selected, { q, r });
+      if (!path) { showToast('No route'); return; }
+      if (path.length === 0) { selected = null; return; }
+
+      const send = Math.max(1, Math.floor(from.troops / 2));
+      from.troops -= send;
+      makeMarch(0, send, from, path, gameTime);
+      selected = null;
+      statusText = 'Army marching. Select another hex.';
+    }
+
+    // ===== Main loop =====
+    function loop(realTime) {
+      if (!lastRealTime) lastRealTime = realTime;
+      const delta = Math.min(MAX_FRAME_MS, realTime - lastRealTime);
+      lastRealTime = realTime;
+
+      // Auto-end pause after PAUSE_DURATION_MS
+      if (isPaused && realTime - pauseStartedAt >= PAUSE_DURATION_MS) {
+        endPause(realTime);
+      }
+      // Nothing moves behind the start menu or the guide, or after the end
+      const frozen = isPaused || gameOver || !gameStarted ||
+        document.getElementById('manual-overlay').classList.contains('show');
+      if (!frozen) gameTime += delta;
+
+      if (!lastTroopTick) lastTroopTick = gameTime;
+      for (let fid = 1; fid < FACTIONS.length; fid++) {
+        if (!lastFactionTick[fid]) lastFactionTick[fid] = gameTime;
+      }
+
+      if (!frozen) {
+        processMarches(gameTime);
+        if (gameTime - lastTroopTick >= TROOP_TICK_MS) {
+          troopTick();
+          processRallies(gameTime);
+          lastTroopTick = gameTime;
+        }
+        for (let fid = 1; fid < FACTIONS.length; fid++) {
+          const p = AI_PERSONALITIES[fid];
+          if (!p) continue;
+          if (gameTime - lastFactionTick[fid] >= p.tickMs) {
+            aiTickFaction(gameTime, fid);
+            lastFactionTick[fid] = gameTime;
+          }
+        }
+        if (fogEnabled) updateVisibility();
+      }
+
+      render(gameTime);
+      drawPauseOverlay(realTime);
+      const counts = updateHud(realTime);
+      checkGameOver(counts);
+
+      requestAnimationFrame(loop);
+    }
+
+    // ===== Init =====
+    document.addEventListener('DOMContentLoaded', () => {
+      canvas = document.getElementById('game');
+      ctx = canvas.getContext('2d');
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      // Maximize/restore changes the canvas's CSS size without firing a
+      // window resize. ResizeObserver catches every layout change.
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(resizeCanvas).observe(canvas);
+      }
+
+      // ===== Start screen + inline manual =====
+      const startScreen   = document.getElementById('start-screen');
+      const manualOverlay = document.getElementById('manual-overlay');
+      function showStartScreen() {
+        hideGameOver();
+        manualOverlay.classList.remove('show');
+        startScreen.classList.add('show');
+        gameStarted = false;
+      }
+      function hideStartScreen() { startScreen.classList.remove('show'); }
+      function showManual()      { manualOverlay.classList.add('show'); }
+      function hideManual()      { manualOverlay.classList.remove('show'); }
+
+      startScreen.querySelectorAll('.start-btn-mode').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.mode;
+          hideStartScreen();
+          initGame(mode);
+        });
+      });
+      document.getElementById('open-guide').addEventListener('click', showManual);
+      document.getElementById('close-manual').addEventListener('click', hideManual);
+      const openManualMenu = document.getElementById('open-manual-menu');
+      if (openManualMenu) {
+        openManualMenu.addEventListener('click', (e) => { e.preventDefault(); showManual(); });
+      }
+
+      document.getElementById('center-btn').addEventListener('click', centerOnHome);
+      document.getElementById('restart-btn').addEventListener('click', showStartScreen);
+      document.getElementById('play-again').addEventListener('click', showStartScreen);
+      const buildBtn = document.getElementById('build-btn');
+      if (buildBtn) buildBtn.addEventListener('click', () => setMode(mode === 'build' ? 'move' : 'build'));
+      const farmBtn = document.getElementById('farm-btn');
+      if (farmBtn) farmBtn.addEventListener('click', () => setMode(mode === 'farm' ? 'move' : 'farm'));
+      const fortBtn = document.getElementById('fort-btn');
+      if (fortBtn) fortBtn.addEventListener('click', () => setMode(mode === 'fortress' ? 'move' : 'fortress'));
+      const towerBtn = document.getElementById('tower-btn');
+      if (towerBtn) towerBtn.addEventListener('click', () => setMode(mode === 'tower' ? 'move' : 'tower'));
+      const rallyBtn = document.getElementById('rally-btn');
+      if (rallyBtn) rallyBtn.addEventListener('click', () => setMode(mode === 'rally' ? 'move' : 'rally'));
+      const fogBtn = document.getElementById('fog-btn');
+      if (fogBtn) fogBtn.addEventListener('click', () => setFog(!fogEnabled));
+      const pauseBtn = document.getElementById('pause-btn');
+      if (pauseBtn) pauseBtn.addEventListener('click', () => togglePause(performance.now()));
+
+      setupInput();
+      showStartScreen();
+      requestAnimationFrame(loop);
+    });
+  })();
+  </script>
+</body>
+</html>

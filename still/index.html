@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Still - Monday Jeffrey</title>
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <canvas id="cv"></canvas>
+
+  <aside id="book">
+    <h2>Figures <span id="count"></span></h2>
+    <div id="cards"></div>
+    <div id="making"><p class="lab">you're making</p><canvas id="tEng" width="440" height="440"></canvas><p id="tName"></p><p class="how">Bow the plate until its sand draws this. The words under the plate say what to change.</p><button id="where">show me where</button></div>
+  </aside>
+
+  <div id="whisper"></div>
+  <div id="help">hold the mouse on the plate's <b>edge</b> to bow &nbsp;·&nbsp; <b>scroll</b> to aim the pitch (shift for fine) &nbsp;·&nbsp; <b>click the plate</b> to rest a fingertip, click it again to lift</div>
+  <div id="tools">
+    <button id="fresh">fresh sand</button>
+    <button id="lift">lift fingers</button>
+    <button id="mute">sound on</button>
+  </div>
+
+  <div id="found"><canvas id="fEng" width="240" height="240"></canvas><canvas id="fSand" width="240" height="240"></canvas><p id="fText"></p></div>
+
+  <div id="intro">
+    <h1>Still</h1>
+    <p>A square of brass, fifteen centimetres across, with a little sand on it.</p>
+    <p>Draw a bow across its edge and it sings. Where the plate shakes, the sand is thrown off; where it holds still, the sand gathers, and draws the shape of the note.</p>
+    <p>The book beside the plate holds the twenty-five figures this plate can draw. Make them, one at a time.</p>
+    <p class="small">Ernst Chladni showed this in 1787. Every figure here is worked out from the physics of a real brass plate.</p>
+    <button id="begin">begin</button>
+  </div>
+
+  <div id="small"><p>Still is made for a computer with a mouse and a bigger screen.</p><button id="anyway">open anyway</button></div>
+
+  <script src="js/sound.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
+</body>
+</html>

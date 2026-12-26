@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carriage</title>
+<meta name="description" content="A first-class compartment on a train that never stops, a Game Boy with real cartridges, and a console in the games car.">
+<style>
+  :root { --ink: #f3ead8; --dim: #b7a888; --gold: #e2b56a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070605; color: var(--ink); font: 14px/1.5 Georgia, "Times New Roman", serif; user-select: none; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .hidden { display: none !important; }
+  .back { position: fixed; left: 16px; top: 12px; color: var(--dim); text-decoration: none; font-size: 12px; z-index: 30; letter-spacing: .05em; }
+  .back:hover { color: var(--ink); }
+  #dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(255,250,235,.55); box-shadow: 0 0 3px rgba(0,0,0,.6); pointer-events: none; transition: transform .15s, background .15s; }
+  .talking #dot { opacity: 0; }
+  .talking #help { z-index: 15; }
+  #dot.hot { transform: scale(2); background: var(--gold); }
+  #prompt { position: fixed; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font-size: 15px; letter-spacing: .03em; text-shadow: 0 1px 6px rgba(0,0,0,.85); pointer-events: none; white-space: nowrap; }
+  #prompt b, #help b { font: 600 11px/1.6 ui-monospace, Consolas, monospace; border: 1px solid rgba(243,234,216,.45); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin-right: 5px; color: var(--ink); background: rgba(10,8,6,.5); }
+  #help { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); color: var(--dim); font-size: 13px; text-align: center; line-height: 2.1; text-shadow: 0 1px 5px rgba(0,0,0,.9); pointer-events: none; white-space: nowrap; }
+  #help b { margin: 0 3px 0 0; }
+  #toast { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; font-size: 26px; font-style: italic; text-shadow: 0 2px 18px rgba(0,0,0,.9); opacity: 0; transition: opacity .35s; pointer-events: none; }
+  #toast small { display: block; font-size: 14px; font-style: normal; color: var(--dim); margin-top: 6px; }
+  #toast.on { opacity: 1; }
+  .card { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(12,9,6,.55), rgba(5,4,3,.92)); z-index: 20; }
+  .card .in { text-align: center; max-width: 520px; padding: 20px; }
+  .card h1 { font-weight: normal; font-size: 46px; letter-spacing: .32em; margin: 0 0 6px; color: var(--ink); padding-left: .32em; }
+  .card .rule { width: 120px; height: 1px; background: var(--gold); margin: 14px auto 18px; opacity: .7; }
+  .card p { color: var(--dim); margin: 0 0 12px; font-size: 15px; }
+  .card p em { color: var(--ink); }
+  .card button { margin-top: 18px; font: inherit; font-size: 15px; letter-spacing: .25em; color: #1a120a; background: var(--gold); border: 0; border-radius: 2px; padding: 12px 30px; cursor: pointer; }
+  .card button:hover { filter: brightness(1.08); }
+  .card .keys { margin-top: 22px; font-size: 12px; color: #8a7d64; line-height: 2; }
+  /* before the game: the dark while it loads (nothing said, unless something went wrong), the film, then the name and one word */
+  #loading { background: #000; }
+  #bar { width: 120px; height: 1px; background: var(--gold); opacity: .45; transform: scaleX(0); transition: transform .8s ease-out; }
+  #loadmsg { display: none; color: var(--dim); font-style: italic; }
+  #loading.wrong #bar { display: none; } #loading.wrong #loadmsg { display: block; }
+  .film { cursor: none; } .film .back, .film #dot, .film #prompt, .film #help, .film .energy { visibility: hidden; }
+  #start { background: none; transition: opacity 1.2s ease; cursor: default; }
+  #start.gone { opacity: 0; pointer-events: none; }
+  #start h1, #start button { grid-area: 1 / 1; }
+  #start h1 { font-weight: normal; font-size: clamp(34px, 6.4vw, 92px); line-height: 1; letter-spacing: .34em; margin: 0; padding-left: .34em; white-space: nowrap; color: var(--ink); text-shadow: 0 0 40px rgba(0,0,0,.65), 0 2px 10px rgba(0,0,0,.5);
+    opacity: 0; transform: scale(1.045); transition: opacity 2.6s ease, transform 7s cubic-bezier(.16,.7,.3,1); }
+  #start.named h1 { opacity: 1; transform: none; }
+  #start button { margin-top: clamp(150px, 27vh, 260px); font: inherit; font-size: 21px; letter-spacing: .14em; color: var(--ink); background: none; border: 0; border-bottom: 1px solid transparent; padding: 8px 4px 6px; cursor: pointer; text-shadow: 0 1px 12px rgba(0,0,0,.9);
+    opacity: 0; pointer-events: none; transition: opacity 1.8s ease, border-color .3s, color .3s; }
+  #start.ready button { opacity: .92; pointer-events: auto; } #start.ready { cursor: pointer; }
+  #start button:hover, #start button:focus-visible { color: #fff; border-color: var(--gold); outline: none; }
+  #paused { cursor: pointer; }
+  .settings { display: inline-flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 20px; border: 1px solid rgba(226,181,106,.35); border-radius: 3px; color: var(--dim); font-size: 14px; cursor: default; }
+  .settings input { width: 170px; accent-color: var(--gold); cursor: pointer; }
+  .settings label { white-space: nowrap; }
+  .settings output { width: 46px; text-align: right; color: var(--ink); }
+  .card .settings button { margin: 0; padding: 3px 10px; font-size: 12px; letter-spacing: .05em; }
+</style>
+</head>
+<body class="film">
+<a class="back" href="/">&larr; home</a>
+<canvas id="gl" tabindex="0"></canvas>
+<div id="dot"></div>
+<div id="prompt"></div>
+<div id="help"></div>
+<div id="toast"></div>
+
+<div class="card" id="loading"><i id="bar"></i><p id="loadmsg"></p></div>
+<div class="card hidden" id="start"><h1>CARRIAGE</h1><button type="button">Begin</button></div>
+<div class="card hidden" id="paused"><div class="in"><h1>CARRIAGE</h1><div class="rule"></div><p>The train carries on without you.</p><p><em>click to come back</em></p>
+  <div class="settings"><label for="mouse">mouse sensitivity</label><input id="mouse" type="range" min="0.1" max="3" step="0.05" value="1"><output id="mouseNow" for="mouse">100%</output><button id="mouseReset" type="button">reset</button></div><br>
+  <div class="settings"><button id="full" type="button">full screen</button></div>
+</div></div>
+
+<script src="vendor/binjgb.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
+<meta name="theme-color" content="#12042b">
+<meta name="robots" content="noindex">
+<title>Swipe - Monday Jeffrey</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="feed"></main>
+<div id="glass" tabindex="-1" aria-label="Swipe up or down, tap one to play" hidden></div>
+<button id="tab" type="button" aria-label="See the other apps"></button>
+<svg id="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" pathLength="1"/><circle class="done" cx="60" cy="60" r="54" pathLength="1"/></svg>
+<p id="tip" hidden></p>
+<p id="say" role="status"></p>
+<script type="module" src="swipe.js"></script>
+</body>
+</html>
