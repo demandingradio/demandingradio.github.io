@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RPS</title>
+<meta name="description" content="Rock paper scissors, ranked. Taken far too seriously.">
+<style>
+:root{--ink:#1b1714;--paper:#f3ead8;--dim:#7a6d5c;--red:#d3392b;--blue:#1f5fa8;--gold:#e0a21b;--line:#d5c7ac}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font:17px/1.4 Bahnschrift,"Segoe UI",system-ui,sans-serif;overflow-x:hidden}
+.big{font-family:Impact,"Haettenschweiler","Arial Narrow Bold","sans-serif-condensed",sans-serif;font-weight:900;font-synthesis:none;text-transform:uppercase;line-height:1;letter-spacing:.01em}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+button{touch-action:manipulation}
+.scr{display:none;min-height:100vh;min-height:100dvh}.scr.on{display:flex}
+.go{background:var(--red);color:#fff;font-size:clamp(28px,5vw,46px);padding:.35em .8em .4em;box-shadow:0 7px 0 #8d2119;transition:transform .08s,box-shadow .08s}
+.go:hover{background:#e04435}.go:active{transform:translateY(6px);box-shadow:0 1px 0 #8d2119}
+.key{font-size:14px;color:var(--dim);margin-top:14px}
+/* home */
+#home{align-items:stretch}
+.hmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 24px;text-align:center}
+.hmain h1{font-size:clamp(34px,5vw,54px)}#hname{font-size:18px;margin-bottom:10px;overflow-wrap:anywhere}
+.rankname{font-size:clamp(40px,7vw,84px);margin:6px 0 4px}
+.mmr{font-size:20px;color:var(--dim);margin-bottom:12px}.mmr b{color:var(--ink)}
+.bar{width:min(340px,80vw);height:12px;background:var(--line);margin:0 auto}.bar i{display:block;height:100%;background:var(--gold);transition:width .9s}
+.hside{width:360px;background:var(--ink);color:var(--paper);padding:26px 24px;display:flex;flex-direction:column;gap:22px}
+.hside h2{font-size:22px;margin-bottom:8px}
+.lad{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.lad td{padding:4px 6px}.lad td:first-child{color:#a89a85;width:46px}.lad td:last-child{text-align:right}
+.lad .me td{background:var(--gold);color:var(--ink);font-weight:700}
+.lad .gap td{color:#a89a85;padding:0 6px;line-height:1}
+.patch p{font-size:15px;color:#d8ccb7;margin-bottom:5px}
+.links{display:flex;gap:18px;margin-top:22px}.links button{color:var(--dim);text-decoration:underline;font-size:15px;padding:4px}
+/* account */
+#account{align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;gap:10px;background:var(--red);color:#fff}
+.logo{font-size:clamp(120px,27vw,300px);line-height:.86}.logosub{font-size:clamp(17px,2.6vw,28px);margin-bottom:18px}
+.tag{max-width:86vw;background:var(--paper);color:var(--ink);padding:12px 22px;min-width:min(440px,86vw)}.tag span{display:block;color:var(--dim);font-size:15px}.tag b{font-size:clamp(21px,3.4vw,32px);overflow-wrap:anywhere}
+#account .go{background:var(--ink);box-shadow:0 7px 0 #000;margin-top:14px}#account .links{margin-top:12px}#account .links button{color:#fff;font-size:17px}
+@media(pointer:coarse){.key.k,.picks small,.picks br{display:none!important}}
+/* queue */
+#queue{align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:14px}
+#queue .big{font-size:clamp(38px,7vw,80px)}
+.shake{font-size:110px;animation:sh .42s infinite alternate ease-in-out;transform-origin:50% 100%}
+@keyframes sh{from{transform:translateY(14px)}to{transform:translateY(-16px)}}
+/* vs */
+#vs{position:relative}
+.side{flex:1;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:30px 24px 140px}
+.side.l{background:var(--red)}.side.r{background:var(--blue)}
+#vs.on .l{animation:inl .45s cubic-bezier(.2,.9,.2,1)}#vs.on .r{animation:inr .45s cubic-bezier(.2,.9,.2,1)}
+@keyframes inl{from{transform:translateX(-100%)}}@keyframes inr{from{transform:translateX(100%)}}
+.side .nm{font-size:clamp(32px,5vw,64px);overflow-wrap:anywhere}
+.side .od{font-size:20px;margin-top:6px}
+.stake{margin-top:14px;font-size:18px}
+.scout{margin-top:18px;max-width:380px;background:rgba(0,0,0,.25);padding:14px 16px;font-size:17px;text-align:left}
+.scout b{display:block;margin-bottom:3px}
+.meter{display:grid;grid-template-columns:128px 1fr;gap:4px 10px;align-items:center;margin-top:9px;font-size:14px}.meter u{height:8px;background:rgba(255,255,255,.25);display:block}.meter i{display:block;height:100%;background:#fff}
+#vs .go{position:absolute;bottom:44px;left:50%;translate:-50% 0;background:var(--ink);box-shadow:0 7px 0 #000;white-space:nowrap}
+#vsbadge{position:absolute;left:50%;top:9%;translate:-50% 0;background:var(--paper);padding:10px 16px;font-size:44px;color:var(--ink)}
+/* match */
+#match{flex-direction:column;height:100vh;height:100dvh;min-height:560px;transition:background .5s,color .5s}
+#match.mp{background:var(--ink);color:var(--paper)}
+.score{display:flex;justify-content:space-between;align-items:stretch;color:#fff}
+.score>div{flex:1;padding:12px 20px;display:flex;align-items:center;gap:14px;font-size:clamp(18px,2.6vw,28px);min-width:0}
+.score .a{background:var(--red)}.score .b{background:var(--blue);flex-direction:row-reverse;text-align:right}
+.score .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pip{display:inline-block;width:20px;height:20px;border:3px solid #fff;border-radius:50%;margin:0 3px}.pip.f{background:#fff}
+.intel{text-align:center;padding:12px 18px 0;font-size:18px;min-height:66px;color:#574c3f}#match.mp .intel{color:#c6b89f}
+.arena{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(0px,5vw,90px);position:relative;min-height:0}
+.hand{font-size:clamp(110px,22vw,250px);line-height:1;transition:filter .3s,opacity .3s}
+.hand span{display:block}
+#hl span{transform:rotate(90deg)}#hr span{transform:scaleX(-1) rotate(90deg)}
+.hand.pump{animation:pump var(--b) ease-in-out}
+@keyframes pump{0%,100%{transform:translateY(0)}45%{transform:translateY(-70px)}}
+.hand.win{animation:hit .5s}.hand.lose{opacity:.35;filter:grayscale(1)}
+@keyframes hit{0%{transform:scale(1.5)}60%{transform:scale(.95)}}
+.call{position:absolute;top:2%;left:0;right:0;text-align:center;font-size:clamp(34px,6vw,72px);pointer-events:none}
+.cast{background:var(--ink);color:var(--paper);padding:14px 22px;min-height:88px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;font-size:18px;text-align:center}
+#match.mp .cast{background:#000}
+.cast b{color:var(--gold);margin-right:8px;font-weight:600}
+.picks{display:flex;justify-content:center;gap:16px;padding:14px 14px 18px}
+.picks button{flex:1 1 0;min-width:0;max-width:170px;padding:6px 2px 10px;border:4px solid currentColor;font-size:22px;transition:transform .1s}
+.picks button em{display:block;font-size:52px;line-height:1.25;font-style:normal}
+.picks button small{font:14px Bahnschrift,sans-serif;text-transform:none;opacity:.7}
+@media(hover:hover){.picks button:hover:not(:disabled){transform:translateY(-5px);background:var(--gold);color:var(--ink)}}
+.picks button:disabled{opacity:.35;cursor:default}.picks button.sel{opacity:1;background:var(--gold);color:var(--ink)}
+/* result */
+#result{flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px}
+#rh{font-size:clamp(54px,10vw,120px)}
+#rd{font-size:clamp(40px,6vw,70px);font-variant-numeric:tabular-nums}
+.maths{font:19px Consolas,monospace;color:var(--dim);max-width:640px}
+.chat{background:#fff8;border-left:5px solid var(--blue);padding:9px 16px;text-align:left;max-width:560px}
+.chat b{color:var(--blue)}
+.ana{max-width:560px;border-left:5px solid var(--gold);padding:9px 16px;text-align:left}
+#result .go{margin-top:10px}
+/* ceremony */
+#cer{position:fixed;inset:0;background:var(--ink);color:var(--paper);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:10px;z-index:9;overflow:hidden}
+#cer.on{display:flex}
+#cer .rays{position:absolute;width:220vmax;height:220vmax;left:50%;top:50%;translate:-50% -50%;background:repeating-conic-gradient(#2b241e 0 9deg,transparent 9deg 18deg);animation:spin 50s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+#cer.down .rays{display:none}#cer>*:not(.rays){position:relative}
+#cer svg{width:min(46vh,80vw);height:min(46vh,80vw)}#cer.on svg{animation:slam .7s cubic-bezier(.2,1.3,.4,1)}
+@keyframes slam{from{transform:scale(4);opacity:0}}
+#cer.down svg{filter:grayscale(1);animation:sag 1.6s ease-in forwards!important}@keyframes sag{to{transform:rotate(13deg) translateY(18px)}}
+#ct{font-size:clamp(44px,8vw,100px);color:var(--gold)}#cer.down #ct{color:var(--paper)}
+#cs{max-width:560px;font-size:19px;margin-bottom:14px}
+@media(max-width:820px){#home.on{flex-direction:column}.hside{width:auto}.hmain{min-height:86vh}
+ #vs.on{flex-direction:column}.side{padding:16px}.side.r{padding-bottom:130px}#vsbadge{display:none}.scout{font-size:15px}
+ .score>div{padding:10px;gap:6px}.pip{width:15px;height:15px;margin:0 1px}.cast{font-size:15px;padding:10px}}
+@media(max-height:700px){.picks button em{font-size:34px}.hand{font-size:min(22vw,150px)}.cast{min-height:70px;padding:8px 20px}.intel{min-height:50px}}
+@media(max-height:480px){#match{min-height:0}.score>div{padding:3px 14px;font-size:17px}.intel{min-height:0;padding:3px 10px;font-size:13px;line-height:1.25}.call{font-size:26px;top:0}.hand{font-size:92px}.cast{min-height:0;padding:3px 12px;font-size:13px;gap:0}.picks{padding:5px 10px}.picks button{padding:1px 2px 3px;font-size:16px;border-width:3px}.picks button em{font-size:22px;line-height:1.15}.picks small,.picks br{display:none}
+ .side{padding-bottom:84px}#vs .go{bottom:14px;font-size:24px}#vsbadge{display:none}.scout{margin-top:6px;padding:8px 12px;font-size:14px}.side .nm{font-size:28px}.logo{font-size:100px}#account{gap:5px;padding:10px}.logosub{margin-bottom:4px}#account .go{margin-top:4px;font-size:24px}#cer svg{width:110px;height:100px}#ct{font-size:38px}#cs{font-size:15px;margin:0}#rh{font-size:44px}#rd{font-size:32px}#result{gap:5px;padding:8px}#result .go,#cer .go{font-size:22px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+</style></head><body>
+
+<section class="scr" id="account"><div class="logo big">RPS</div><div class="logosub big">Ranked Rock Paper Scissors</div>
+ <div class="tag"><span id="acl"></span><b id="acn"></b><span id="acs"></span></div>
+ <button class="go big" id="create">Create account</button><div class="links"><button id="reroll">Different name</button><button id="never">Never mind</button></div></section>
+<section class="scr" id="home">
+ <div class="hmain"><h1 class="big">RPS</h1><div id="hname"></div><div id="hem"></div>
+  <div class="rankname big" id="hrk"></div><div class="mmr" id="hmm"></div><div class="bar"><i id="hbar"></i></div><div class="key" id="hnext" style="margin:8px 0 24px"></div>
+  <button class="go big" id="find">Find match</button><div class="key k">or press Space</div>
+  <div class="links"><button id="music"></button><button id="mute"></button></div><div class="links" style="margin-top:6px"><button id="smurf" style="font-size:18px;color:var(--ink)">Make a smurf account</button></div></div>
+ <aside class="hside"><div><h2 class="big">World ladder</h2><table class="lad" id="lad"></table></div>
+  <div class="patch"><h2 class="big" id="pv"></h2><div id="pn"></div></div>
+  <p style="font-size:14px;color:#a89a85;margin-top:auto">Everyone else on this ladder is a computer player, or an old account of yours in a false moustache.</p></aside>
+</section>
+<section class="scr" id="queue"><div class="shake">✊</div><div class="big">Finding match</div><div id="qt"></div></section>
+<section class="scr" id="vs"><div class="side l" id="vl"></div><div class="side r" id="vr"></div><div id="vsbadge" class="big">VS</div><button class="go big" id="ready">I am ready</button></section>
+<section class="scr" id="match">
+ <div class="score big"><div class="a"><span class="n" id="mn"></span><span id="pa"></span></div><div class="b"><span class="n" id="on"></span><span id="pb"></span></div></div>
+ <div class="intel" id="intel"></div>
+ <div class="arena"><div class="hand" id="hl"><span>✊</span></div><div class="hand" id="hr"><span>✊</span></div><div class="call big" id="call"></div></div>
+ <div class="cast" id="cast" aria-live="polite"></div>
+ <div class="picks" id="picks"></div>
+</section>
+<section class="scr" id="result"><div class="big" id="rh"></div><div class="big" id="rd"></div><div class="maths" id="rm"></div><div class="ana" id="ra"></div><div class="chat" id="rc"></div><button class="go big" id="cont">Continue</button></section>
+<div id="cer"><div class="rays"></div><div class="big" id="ck" style="font-size:30px"></div><div id="cem"></div><div class="big" id="ct"></div><div id="cs"></div><button class="go big" id="cok">Accept</button></div>
+
+<script src="sounds.js" async></script>
+<script>
+"use strict";
+const $=i=>document.getElementById(i),sleep=t=>new Promise(r=>setTimeout(r,t)),rnd=n=>Math.floor(Math.random()*n),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const H=["✊","✋","✌️"],N=["Rock","Paper","Scissors"],beat=x=>(x+1)%3,res=(a,b)=>(a-b+3)%3; // 0 draw, 1 a wins, 2 b wins
+const KEY="rps-v1",PLACE=3;
+/* ---------- ranking ---------- */
+const TIERS=[["Gravel","#8c8377"],["Cardboard","#b98a55"],["Safety Scissors","#e8743b"],["Granite","#69788a"],["Parchment","#d9bd7a"],["Steel Shears","#8fb3c4"],["Bedrock","#4a3f63"],["Grandhand","#e0a21b"]];
+const BASE=700,TW=150,DW=50;
+const expected=(a,b)=>1/(1+10**((b-a)/400));
+const kFor=g=>g<PLACE?120:64;
+const change=(me,opp,won,g)=>Math.round(kFor(g)*((won?1:0)-expected(me,opp)))||(won?1:-1);
+function rank(m){const s=clamp(Math.floor((m-BASE)/DW),0,21),t=Math.floor(s/3);return{s,t,d:t==7?0:3-s%3,name:TIERS[t][0]+(t==7?"":" "+["","I","II","III"][3-s%3]),pct:t==7?100:clamp((m-BASE-s*DW)/DW*100,0,100),next:BASE+(s+1)*DW}}
+function emblem(t,size){const c=TIERS[t][1],n=t+1;let o="";
+ for(let i=0;i<n;i++){const a=n==1?0:(t>=6?360/n*i:-78+156/(n-1)*i);o+=`<g transform="rotate(${a} 100 100)"><text x="100" y="42" font-size="38" text-anchor="middle">${H[i%3]}</text></g>`}
+ const vh=t<6?160:200;return `<svg viewBox="0 0 200 ${vh}" width="${size}" height="${size*vh/200}" aria-hidden="true">${o}<path d="M100 52 143 68V104Q140 136 100 154 60 136 57 104V68Z" fill="${c}" stroke="#1b1714" stroke-width="5"/><path d="M100 62 134 75V103Q131 128 100 143Z" fill="#fff" opacity=".18"/><text x="100" y="120" font-size="46" text-anchor="middle">${H[t%3]}</text></svg>`}
+/* ---------- opponents: each has a real habit, better ones read you ---------- */
+const TAGS="Keith|xX_PaperCut_Xx|Grandma Pam|ShiverMeScissors|TheRockIsNotJohnson|a4_enjoyer|FistOfLegend|Origami Dad|palmreader|NoHandsNoah|Blunt Object|cutlery_drawer|SedimentaryMyDear|Two Fingers Tony|ream_team|igneous_genius|ButItWasPaper|Snips|laminated|knuckles1987|HighFiveHero|JustAGuyCalledRock|stationery_cop|Left Handed Lisa|craft_scissors|Papyrus Font|BoulderShoulder|wristy_business|Dr. Hand|gg_ez_paper|pebble_dash|Mitten Smitten|ColdHandsColin|TheThirdOption|SharpButFair|crumpled|Thumb War Vet|notarock|ClenchedJaw|carpal_tony|OneTrueRock|foolscap|Barry (work account)|snip_dogg|shale_we_dance|PaperTrained|Fingers McGraw|limestone_cowboy|receipt_hoarder|AndyHandy|quartz_and_all|Bluntforce Brenda|jazzhands|ringbinder|slab_lad|Pam's Grandson|cuticle|Wet Paper Bag|open_palm_policy|TriesHisBest|handshake.exe|A Literal Child|rocky_start|scissorhandled|WhatBeatsWhat|post_it_notorious|gravel_gary|sleevestuck|MyFirstHands|Accidental Paper|thumbs|Mouse On Keyboard|BothHandsAtOnce|Forgot The Rules|cat_on_desk".split("|");
+const HAB=[
+ {t:"Loves rock. Trusts rock. Throws rock.",f:()=>0},{t:"Throws paper whenever possible, and it is always possible.",f:()=>1},{t:"Bought expensive scissors and will be using them.",f:()=>2},
+ {t:"Goes rock, then paper, then scissors, then round again.",f:c=>c.o.length?beat(c.o.at(-1)):rnd(3)},
+ {t:"Copies whatever you threw last.",f:c=>c.m.length?c.m.at(-1):rnd(3)},
+ {t:"Throws whatever beats your last throw.",f:c=>c.m.length?beat(c.m.at(-1)):rnd(3)},
+ {t:"Never throws the same thing twice in a row.",f:c=>c.o.length?(c.o.at(-1)+1+rnd(2))%3:rnd(3)}];
+const OLD=7; // one of your own old accounts
+function share(h){const c=[0,0,0];h.forEach(x=>c[x]++);const i=c.indexOf(Math.max(...c));return{i,p:Math.round(c[i]/h.length*100)}}
+const report=o=>{if(o.h!=OLD)return HAB[o.h].t;const f=share(o.hist);return`This is your old account. It throws exactly like you do: ${N[f.i].toLowerCase()}, ${f.p}% of the time.`};
+function skill(r){const s=clamp((r-700)/1150,0,1);return{habit:.88*(1-s)+.05,read:.82*s**1.4}}
+function predict(h){ // what the player usually throws next
+ for(const n of[3,2,1,0]){const tail=h.slice(h.length-n).join(""),c=[0,0,0];let tot=0;if(h.length<=n)continue;
+  for(let i=n;i<h.length;i++)if(h.slice(i-n,i).join("")===tail){c[h[i]]++;tot++}
+  if(tot>=(n?3:1)){const mx=Math.max(...c),b=[0,1,2].filter(i=>c[i]==mx);return b[rnd(b.length)]}}
+ return rnd(3)}
+function oppThrow(o,c,hist){const k=skill(o.r),x=Math.random();if(o.h==OLD)return o.hist[rnd(o.hist.length)];if(x<k.read)return beat(predict(hist));if(x<k.read+k.habit)return HAB[o.h].f(c);return rnd(3)}
+/* ---------- saved account ---------- */
+function fresh(){const n=TAGS.length;return{name:"",root:"",music:true,king:false,mmr:1000,g:0,w:0,streak:0,hist:[],peak:0,acct:1,mute:false,last:"",opens:[],afterLoss:[0,0],lad:TAGS.map((t,i)=>({n:t,r:Math.max(560-i,Math.round(1010-217*Math.log((i+.5)/(n-i-.5)))),h:i%7}))}}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!Array.isArray(S.lad)||S.lad.length<40||!Array.isArray(S.hist)||!Number.isFinite(S.mmr)||!Number.isFinite(S.g))S=fresh();else S=Object.assign(fresh(),S);
+const four=()=>1000+rnd(9000),one=a=>a[rnd(a.length)];
+function newName(){const w=one(["Hand","Palm","Knuckle","Thumb","Wrist","Pinky","Mitten","Elbow","Glove","Handshake"]);
+ const r=S.root||"Hand",l=S.name?[()=>"definitely_not_"+r,()=>r+"_2",()=>"TotalBeginner"+four(),()=>"first_time_playing_"+four(),()=>"not_"+r+"_again",()=>"JustHereToLearn"+four(),()=>r+"s_little_cousin",()=>"what_are_the_rules_"+four()]:[()=>w+four(),()=>"xX_"+w+"_Xx",()=>"The_Real_"+w,()=>w+"Official",()=>"Big"+w+four(),()=>"Captain"+w,()=>"Lord"+w];
+ let n;do n=one(l)();while(n==S.name||n==pending||S.lad.some(p=>p.n==n));return n}
+let pending="";
+function smurf(n){const o=S,f=fresh(),lad=o.lad.filter(p=>p.h!=OLD),old=o.lad.filter(p=>p.h==OLD).slice(-5);if(o.g)old.push({n:o.name,r:o.mmr,h:OLD,hist:o.hist.slice(-80)});
+ S=Object.assign(f,{name:n,root:o.root||n,acct:o.acct+(o.name?1:0),mute:o.mute,music:o.music,lad:o.name?[...lad,...old]:f.lad});save()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function matchmake(){const me=S.lad.filter(p=>p.h==OLD&&p.n!=S.last&&Math.abs(p.r-S.mmr)<260);if(me.length&&Math.random()<.22)return me[rnd(me.length)];const l=S.lad.filter(p=>p.n!=S.last).sort((a,b)=>Math.abs(a.r-S.mmr)-Math.abs(b.r-S.mmr));return l[rnd(7)]}
+function restOfWorld(){for(let i=0;i<12;i++){const a=S.lad[rnd(S.lad.length)],b=S.lad.filter(p=>p!=a).sort((x,y)=>Math.abs(x.r-a.r)-Math.abs(y.r-a.r))[rnd(6)],e=expected(a.r,b.r),d=Math.round(14*((Math.random()<e?1:0)-e));a.r+=d;b.r-=d}}
+/* ---------- sound ---------- */
+const LOOP=96*60/132;let AC,MG,FG,bufs={},want=null,cur=null; // title is 96 beats at 132 a minute
+function soundsReady(){if(!AC||!window.RPS_SOUNDS)return;for(const k in RPS_SOUNDS)if(!(k in bufs)){bufs[k]=null;const b=atob(RPS_SOUNDS[k]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);AC.decodeAudioData(u.buffer,x=>{bufs[k]=x;if(want==k&&!cur)music(k)},()=>{})}}
+function unlock(){try{if(!AC){AC=new(window.AudioContext||webkitAudioContext)();MG=AC.createGain();FG=AC.createGain();MG.connect(AC.destination);FG.connect(AC.destination);MG.gain.value=S.music?.8:0;FG.gain.value=S.mute?0:.9;soundsReady()}if(AC.state!="running"&&!document.hidden)AC.resume()}catch(e){}}
+for(const e of["pointerdown","pointerup","keydown"])addEventListener(e,unlock,true);
+document.addEventListener("visibilitychange",()=>{if(AC)document.hidden?AC.suspend():AC.resume()});
+function music(k,fade=.35){if(k==want&&cur)return;want=k;if(cur){const c=cur,t=AC.currentTime;c.g.gain.setValueAtTime(1,t);c.g.gain.linearRampToValueAtTime(0,t+fade);c.s.stop(t+fade+.05);cur=null}
+ if(!k||!AC||!bufs[k])return;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=bufs[k];s.connect(g).connect(MG);cur={s,g,k};
+ if(k=="title"){s.loop=true;s.loopStart=.5;s.loopEnd=.5+LOOP;s.start(AC.currentTime+.02,1)}else{s.start(AC.currentTime+.02);s.onended=()=>{if(cur&&cur.s==s)cur=null}}}
+function fx(k){if(!AC||!bufs["fx-"+k])return;const s=AC.createBufferSource();s.buffer=bufs["fx-"+k];s.connect(FG);s.start()}
+/* ---------- commentary ---------- */
+const used={};function pick(k,a){used[k]=used[k]||[];let l=a.filter(x=>!used[k].includes(x));if(!l.length){const last=used[k].at(-1);used[k]=[];l=a.length>1?a.filter(x=>x!=last):a}const v=l[rnd(l.length)];used[k].push(v);return v}
+const L={
+start:["Two hands. Three options. No excuses.|I've cleared my whole evening for this, Glenn.","Both competitors have hands, which is what you look for at this level.|You simply cannot teach hands, Glenn.","The crowd is on its feet.|There were no chairs, Glenn.","Conditions today: indoors.|Perfect scissors weather.","For anyone just joining us, it's rock paper scissors.|And it always has been, Glenn."],
+won:{0:["ROCK! Straight through the scissors!|They'll be finding bits of scissor for weeks.","It's a rock! Where did they GET that?|Years of clenching, Glenn.","Rock. Simple. Ancient. Heavy.|You can't cut a rock. People keep trying."],
+ 1:["PAPER! It's covered the rock completely!|And the rock can't see a thing in there.","Paper takes it! I still don't fully understand why!|It covers it, Glenn. We've been over this.","The open palm! The audacity!|That's eighty gsm of pure courage."],
+ 2:["SCISSORS! Clean through the page!|Straight along the dotted line, Glenn.","Two fingers, and it's all over!|The other three fingers did the defensive work.","Snip! Oh, that is surgical!|I've had haircuts with less precision."]},
+lost:{0:["Rock from the opponent, and that is brutal.|You could hear the hinge go.","Crushed. Just crushed.|Scissors looked good on paper. Only on paper."],
+ 1:["Wrapped up by paper. What a way to go.|Beaten by stationery, Glenn.","Paper! They've been completely covered!|Millions of years old, that rock. Gone."],
+ 2:["Snipped! Right down the middle!|That paper had its whole life ahead of it.","Scissors! And that's confetti.|Somebody will have to sweep that up."]},
+draw:["The same thing! They've thrown the SAME THING!|One in three, Glenn. I still get goosebumps.","A draw! Neither hand gives an inch!|That's basically a mirror, Glenn.","Identical! Do they know each other?|We'll be checking for wires."],
+draw2:["ANOTHER draw! I need to sit down!|You are sitting down, Glenn.","They are LOCKED together!|At some point this is just waving."],
+mpBoth:["Next hand wins the match. I can't feel my legs.|Nobody needs legs for this, Glenn.","It all comes down to one hand!|My mother is watching this. She's furious."],
+mpYou:["Match point. One more hand and it's done.|Don't think about it. Now they're thinking about it.","One throw from glory!|Look at that wrist. That is a match point wrist."],
+mpOpp:["This is for survival now.|They've got three options, and I hate all of them.","Backs to the wall. Hands to the front.|I'd throw the right one here, Glenn."]};
+function say(l){const[a,b]=l.split("|");$("cast").innerHTML=`<div><b>GLENN</b>${a}</div><div><b>MARGARET</b>${b}</div>`}
+const CHAT={w:["gg","lag","my hand slipped","rock is broken, please nerf","i was playing with my off hand","reported for having hands","my brother was playing","i meant to throw the other one","enjoy the free points i guess","one more? one more. ONE MORE"],l:["gg ez","saw that coming from space","maybe try a different hand","thanks for the points","i have been awake for 31 hours","my coach will be so proud","you blinked","have you considered paper"]};
+const PATCH=["Rock: unchanged. It is a rock.","Paper: thickness increased from 80 to 90 gsm.","Scissors: safety cap removed after feedback from professionals.","Fixed a bug where paper beat rock for no clear reason. Then put it back.","Fingers are now counted correctly.","Lizard and Spock remain banned.","Well: still under review by the European federation.","Reduced the wind-up on scissors by one knuckle.","Rock no longer sinks in deep water.","Thumbs: cosmetic only."];
+/* ---------- screens ---------- */
+let state="";function show(id){state=id;document.querySelectorAll(".scr").forEach(e=>e.classList.toggle("on",e.id==id));scrollTo(0,0)}
+function account(){show("account");music("title");const sm=!!S.name;pending=newName();$("acn").textContent=pending;$("acl").textContent=sm?`Account number ${S.acct+1}`:"Your new account";$("acs").textContent=sm?"Nobody will suspect a thing. Your old account stays on the ladder without you.":"0 matches, 0 wins, unlimited potential";$("never").style.display=sm?"":"none"}
+function create(){smurf(pending);home()}
+function ladder(){const all=[...S.lad.map(p=>({n:p.n,r:p.r,old:p.h==OLD}))];if(S.g>=PLACE)all.push({n:S.name,r:S.mmr,me:1});all.sort((a,b)=>b.r-a.r);all.forEach((p,i)=>p.p=i+1);return all}
+function home(){show("home");music("title");$("hname").textContent=S.name;const pl=S.g<PLACE,R=rank(S.mmr);
+ $("hem").innerHTML=pl?`<div style="font-size:120px;line-height:1.2">✊</div>`:emblem(R.t,220);
+ $("hrk").textContent=pl?"Unranked":R.name;
+ $("hmm").innerHTML=pl?`Win or lose, ${PLACE-S.g} placement ${PLACE-S.g==1?"match":"matches"} until you get a rank`:`<b>${S.mmr} MMR</b>, ${S.w} won, ${S.g-S.w} lost`;
+ $("hbar").style.width=(pl?S.g/PLACE*100:R.pct)+"%";$("hnext").textContent=pl?"First to two takes each match":R.t==7?"There is nothing above this":`${Math.max(1,R.next-S.mmr)} MMR to ${rank(R.next).name}`;
+ const all=ladder(),me=all.findIndex(p=>p.me);let rows=[];if(me<0||me<7)rows=all.slice(0,9);else rows=[...all.slice(0,3),null,...all.slice(me-2,me+3)];
+ $("lad").innerHTML=rows.map(p=>p?`<tr class="${p.me?"me":""}"><td>${p.p}</td><td>${p.n}${p.old?" 🥸":""}</td><td>${p.r}</td></tr>`:`<tr class="gap"><td>⋮</td><td></td><td></td></tr>`).join("");
+ $("pv").textContent=`Patch notes 7.${S.g+1}`;$("pn").innerHTML=[0,1,2].map(i=>`<p>${PATCH[(S.g*3+i)%PATCH.length]}</p>`).join("");
+ $("mute").textContent=S.mute?"Sounds are off":"Sounds are on";$("music").textContent=S.music?"Music is on":"Music is off";$("smurf").style.display=S.g?"":"none"}
+let opp,M;
+async function find(){if(state!="home")return;show("queue");opp=matchmake();$("qt").textContent=pick("q",["Searching for someone else with hands","Measuring your wrist","Checking opponents for hidden scissors","Estimated wait: three more seconds than you'd like"]);await sleep(1500);versus()}
+const fav=()=>S.hist.length<6?null:share(S.hist);
+function versus(){show("vs");fx("shake");const pl=S.g<PLACE,e=expected(S.mmr,opp.r),up=change(S.mmr,opp.r,true,S.g),dn=change(S.mmr,opp.r,false,S.g),k=opp.h==OLD?{habit:.5,read:0}:skill(opp.r),pos=ladder().find(p=>p.n==opp.n).p,f=fav();
+ $("vl").innerHTML=`<div class="nm big">${S.name}</div><div class="od">${pl?`Unranked, placement ${S.g+1} of ${PLACE}`:`${rank(S.mmr).name}, ${S.mmr} MMR`}</div><div class="stake">${Math.round(e*100)}% chance to win<br>${pl?"The points are secret until you are placed":`Win <b>+${up}</b>, lose <b>${dn}</b>`}</div>`;
+ $("vr").innerHTML=`<div class="nm big">${opp.n}</div><div class="od">${rank(opp.r).name}, ${opp.r} MMR, world no. ${pos}</div><div class="scout"><b>${opp.h==OLD?"Scouting report":"Scouting report: what they usually do"}</b>${report(opp)}<div class="meter"><span>Predictable</span><u><i style="width:${k.habit*100}%"></i></u><span>Reads your mind</span><u><i style="width:${k.read*100}%"></i></u></div>${opp.h!=OLD&&k.read>.22&&f?`<div style="margin-top:9px">They know you throw ${N[f.i].toLowerCase()} ${f.p}% of the time.</div>`:""}</div>`}
+$("picks").innerHTML=N.map((n,i)=>`<button class="big" data-i="${i}"><em>${H[i]}</em>${n}<br><small>${"RPS"[i]} key</small></button>`).join("");
+const pbtn=[...$("picks").children];
+const pips=n=>[0,1].map(i=>`<span class="pip ${i<n?"f":""}"></span>`).join("");
+function startMatch(){if(state!="vs")return;show("match");music(null,.9);$("mn").textContent=S.name;M={a:0,b:0,m:[],o:[],draws:0,lastLost:false};$("on").textContent=opp.n;$("match").classList.remove("mp");$("cast").innerHTML="";round(true)}
+function round(first){M.next=oppThrow(opp,M,S.hist); // the opponent commits before you choose
+ $("pa").innerHTML=pips(M.a);$("pb").innerHTML=pips(M.b);
+ for(const h of["hl","hr"]){$(h).className="hand";$(h).firstChild.textContent=H[0]}
+ pbtn.forEach(b=>{b.disabled=false;b.classList.remove("sel")});
+ const mp=M.a==1||M.b==1;$("match").classList.toggle("mp",mp);
+ $("call").textContent=mp?(M.a==M.b?"Deciding hand":"Match point"):first?"Choose":"Choose again";
+ $("intel").innerHTML=`Scouting report: ${opp.h==OLD?report(opp):"usually, "+report(opp)[0].toLowerCase()+report(opp).slice(1)}<br>${M.o.length?`Their throws: ${M.o.map(x=>H[x]).join(" ")} &nbsp; Yours: ${M.m.map(x=>H[x]).join(" ")}`:"First to two wins"}`;
+ if(first)say(pick("start",L.start));else if(mp&&!M.draws)say(pick("mp"+M.a+M.b,M.a==M.b?L.mpBoth:M.a?L.mpYou:L.mpOpp));
+ M.open=true}
+async function play(i){if(state!="match"||!M.open)return;M.open=false;pbtn.forEach((b,j)=>{b.disabled=true;b.classList.toggle("sel",j==i)});
+ const o=M.next,mp=M.a==1||M.b==1,bt=mp?480:270,hs=[$("hl"),$("hr")];
+ for(const w of N){$("call").textContent=w;hs.forEach(h=>{h.style.setProperty("--b",bt+"ms");h.classList.remove("pump");void h.offsetWidth;h.classList.add("pump")});await sleep(bt*.85);fx("shake");await sleep(bt*.15)}
+ if(mp){$("call").textContent="";await sleep(450)}
+ hs[0].firstChild.textContent=H[i];hs[1].firstChild.textContent=H[o];hs.forEach(h=>h.classList.remove("pump"));
+ const r=res(i,o);if(!M.m.length){S.opens.push(i);S.opens=S.opens.slice(-5)}
+ if(M.lastLost){S.afterLoss[1]++;if(i==M.m.at(-1))S.afterLoss[0]++}
+ M.m.push(i);M.o.push(o);S.hist.push(i);S.hist=S.hist.slice(-80);M.lastLost=r==2;
+ if(r==0){M.draws++;$("call").textContent="Draw";say(M.draws>1?pick("d2",L.draw2):pick("d",L.draw));fx("draw")}
+ else{M.draws=0;r==1?M.a++:M.b++;hs[r-1].classList.add("win");hs[2-r].classList.add("lose");$("call").textContent=r==1?`${N[i]} wins`:`${N[o]} beats you`;say(r==1?pick("w"+i,L.won[i]):pick("l"+o,L.lost[o]));fx(r==1?"hit":"miss")}
+ $("pa").innerHTML=pips(M.a);$("pb").innerHTML=pips(M.b);save();
+ await Promise.race([sleep(r==0?1500:2200),new Promise(q=>M.skip=q)]);M.skip=null;if(state!="match")return;if(M.a==2||M.b==2)finish();else round(false)}
+function analysis(won){const c=[0,0,0];S.hist.forEach(x=>c[x]++);const n=S.hist.length,a=[],op=S.opens;
+ if(op.length>=3&&op.slice(-3).every(x=>x==op.at(-1)))a.push(`You have opened with ${N[op.at(-1)].toLowerCase()} three matches running. People talk.`);
+ if(S.afterLoss[1]>=4){const p=Math.round(S.afterLoss[0]/S.afterLoss[1]*100);if(p>=50)a.push(`After losing a hand, you throw the same thing again ${p}% of the time. This is called hope.`);if(p<=15)a.push(`After losing a hand, you change your throw ${100-p}% of the time. Good opponents have noticed.`)}
+ if(n>=8){const i=c.indexOf(Math.max(...c)),j=c.indexOf(Math.min(...c)),p=Math.round(c[i]/n*100);if(p>=42)a.push(`${N[i]} is ${p}% of your game. ${["You may have a rock problem.","You are basically a printer.","Please put the scissors down."][i]}`);if(c[j]/n<=.2)a.push(`You throw ${N[j].toLowerCase()} only ${Math.round(c[j]/n*100)}% of the time. It has feelings.`);if(p<=37)a.push("Your throws are almost perfectly even. Either a genius, or not paying attention.")}
+ if(S.streak<=-3)a.push(`${-S.streak} losses in a row. Our analysts recommend a glass of water and a different hand.`);if(S.streak>=3)a.push(`${S.streak} wins in a row. Please insure your hand.`);
+ if(!a.length)a.push(won?"Strong wrist, confident fingers. Nothing to add.":"Technically sound. The only issue was the choice of rock, paper or scissors.");
+ return pick("an",a)}
+let after;
+function finish(){const won=M.a==2,b4=S.mmr,g=S.g,e=expected(b4,opp.r),d=change(b4,opp.r,won,g),r0=rank(b4);
+ S.mmr=Math.max(100,b4+d);opp.r-=Math.round(d*.4);S.g++;if(won)S.w++;S.streak=won?Math.max(1,S.streak+1):Math.min(-1,S.streak-1);S.last=opp.n;restOfWorld();if(S.g>=PLACE)S.peak=Math.max(S.peak,S.mmr);save();
+ show("result");$("rh").textContent=won?"Victory":"Defeat";$("rh").style.color=won?"var(--red)":"var(--dim)";music(won?"win":"lose",.05);
+ $("ra").innerHTML="<b>Performance analysis</b><br>"+analysis(won);$("rc").innerHTML=`<b>${opp.n}</b><br>${pick(won?"cw":"cl",CHAT[won?"w":"l"])}`;
+ const r1=rank(S.mmr);after=null;
+ if(g<PLACE){$("rd").textContent=`Placement ${g+1} of ${PLACE}`;$("rm").textContent=S.g<PLACE?"Your MMR has moved. We are not allowed to say where.":"The committee has reached a decision.";if(S.g==PLACE)after=()=>ceremony("You have been placed",r1,"Three matches of rock paper scissors have told us everything we need to know about you.")}
+ else{const t0=performance.now();(function tick(t){const k=clamp((t-t0)/900,0,1);if(state!="result")return;$("rd").textContent=`${Math.round(b4+(S.mmr-b4)*k)} MMR (${d>0?"+":""}${d})`;if(k<1)requestAnimationFrame(tick)})(t0);
+  $("rm").textContent=`${kFor(g)} × (${won?1:0} − ${e.toFixed(3)} expected) = ${d>0?"+":""}${d}`;
+  if(r1.s>r0.s)after=()=>ceremony("Promoted",r1,r1.t>r0.t?UP[r1.t]:"One division higher. Your family has been notified.");
+  if(!S.king&&ladder()[0].me){S.king=true;save();after=()=>ceremony("World number one",{t:7,name:"The Hand"},"You are the best in the world at rock paper scissors. Keith has gone very quiet.")}
+  if(r1.t<r0.t)after=()=>ceremony("Demoted",r1,`You are no longer ${r0.name}. Please hand in your ${["","cardboard","safety scissors","granite","parchment","shears","bedrock","extra hands"][r0.t]} at the front desk.`,1)}}
+const UP=["","You are now worth recycling.","You may be trusted near scissors, with an adult present.","Strangers will now ask to see your fist.","Your throws will be written down and kept somewhere dry.","Legally, your index and middle fingers are now a tool.","Nothing gets under you. That is what bedrock means.","There is no higher rank. There is only Keith."];
+function ceremony(k,r,s,down){$("cer").className=down?"on down":"on";$("ck").textContent=k;$("cem").innerHTML=emblem(r.t,300);$("ct").textContent=r.name;$("cs").textContent=s;$("cok").textContent=down?"I understand":"Accept";music(null,.3);fx(down?"down":"up")}
+function cont(){if(state!="result")return;if(after){const f=after;after=null;f()}else home()}
+function closeCer(){$("cer").className="";home()}
+$("find").onclick=find;document.querySelector(".arena").onclick=()=>{if(M&&M.skip)M.skip()};$("ready").onclick=startMatch;$("cont").onclick=cont;$("cok").onclick=closeCer;pbtn.forEach((b,i)=>b.onclick=()=>play(i));
+$("mute").onclick=()=>{S.mute=!S.mute;save();if(FG)FG.gain.value=S.mute?0:.9;home()};$("music").onclick=()=>{S.music=!S.music;save();if(MG)MG.gain.value=S.music?.8:0;home()};
+$("smurf").onclick=account;$("reroll").onclick=()=>{pending=newName();$("acn").textContent=pending};$("create").onclick=create;$("never").onclick=home;
+addEventListener("keydown",e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
+ if(k==" "||k=="enter"){const f=document.activeElement;if(f.tagName=="BUTTON"&&f.offsetParent&&f.matches(":focus-visible"))return;e.preventDefault();if($("cer").classList.contains("on"))closeCer();else if(state=="account")create();else if(state=="home")find();else if(state=="vs")startMatch();else if(state=="match"){if(M.skip)M.skip()}else if(state=="result")cont()}
+ const i="rps".indexOf(k);if(i>=0)play(i)});
+S.name?home():account();
+</script></body></html>

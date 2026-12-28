@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>rps thumb</title>
+<style>html,body{margin:0;width:960px;height:540px;overflow:hidden;background:#1f5fa8}
+.l{position:absolute;inset:0;background:#d3392b;clip-path:polygon(0 0,57% 0,43% 100%,0 100%)}
+.h{position:absolute;font-size:330px;line-height:1;top:105px;filter:drop-shadow(0 14px 0 rgba(0,0,0,.28))}
+#a{left:62px;transform:rotate(90deg)}#b{right:62px;transform:scaleX(-1) rotate(90deg)}
+svg{position:absolute;inset:0}</style></head><body><div class="l"></div>
+<svg width="960" height="540"><g fill="#f3ead8" transform="translate(480 270)"><path id="s" d=""/></g></svg>
+<div class="h" id="a">✊</div><div class="h" id="b">✌️</div>
+<script>// Rps: red corner against blue corner, meeting in a burst
+let d='';for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=i%2?92:(i%4?150:190);d+=(i?'L':'M')+Math.cos(a)*r+' '+Math.sin(a)*r}document.getElementById('s').setAttribute('d',d+'Z')</script></body></html>
