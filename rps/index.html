@@ -51,7 +51,6 @@ button{touch-action:manipulation}
 .stake{margin-top:14px;font-size:18px}
 .scout{margin-top:18px;max-width:380px;background:rgba(0,0,0,.25);padding:14px 16px;font-size:17px;text-align:left}
 .scout b{display:block;margin-bottom:3px}
-.meter{display:grid;grid-template-columns:128px 1fr;gap:4px 10px;align-items:center;margin-top:9px;font-size:14px}.meter u{height:8px;background:rgba(255,255,255,.25);display:block}.meter i{display:block;height:100%;background:#fff}
 #vs .go{position:absolute;bottom:44px;left:50%;translate:-50% 0;background:var(--ink);box-shadow:0 7px 0 #000;white-space:nowrap}
 #vsbadge{position:absolute;left:50%;top:9%;translate:-50% 0;background:var(--paper);padding:10px 16px;font-size:44px;color:var(--ink)}
 /* match */
@@ -62,7 +61,7 @@ button{touch-action:manipulation}
 .score .a{background:var(--red)}.score .b{background:var(--blue);flex-direction:row-reverse;text-align:right}
 .score .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pip{display:inline-block;width:20px;height:20px;border:3px solid #fff;border-radius:50%;margin:0 3px}.pip.f{background:#fff}
-.intel{text-align:center;padding:12px 18px 0;font-size:18px;min-height:66px;color:#574c3f}#match.mp .intel{color:#c6b89f}
+.intel{text-align:center;padding:12px 18px 0;font-size:18px;min-height:44px;color:#574c3f}#match.mp .intel{color:#c6b89f}
 .arena{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(0px,5vw,90px);position:relative;min-height:0}
 .hand{font-size:clamp(110px,22vw,250px);line-height:1;transition:filter .3s,opacity .3s}
 .hand span{display:block}
@@ -153,14 +152,16 @@ function emblem(t,size){const c=TIERS[t][1],n=t+1;let o="";
 /* ---------- opponents: each has a real habit, better ones read you ---------- */
 const TAGS="Keith|xX_PaperCut_Xx|Grandma Pam|ShiverMeScissors|TheRockIsNotJohnson|a4_enjoyer|FistOfLegend|Origami Dad|palmreader|NoHandsNoah|Blunt Object|cutlery_drawer|SedimentaryMyDear|Two Fingers Tony|ream_team|igneous_genius|ButItWasPaper|Snips|laminated|knuckles1987|HighFiveHero|JustAGuyCalledRock|stationery_cop|Left Handed Lisa|craft_scissors|Papyrus Font|BoulderShoulder|wristy_business|Dr. Hand|gg_ez_paper|pebble_dash|Mitten Smitten|ColdHandsColin|TheThirdOption|SharpButFair|crumpled|Thumb War Vet|notarock|ClenchedJaw|carpal_tony|OneTrueRock|foolscap|Barry (work account)|snip_dogg|shale_we_dance|PaperTrained|Fingers McGraw|limestone_cowboy|receipt_hoarder|AndyHandy|quartz_and_all|Bluntforce Brenda|jazzhands|ringbinder|slab_lad|Pam's Grandson|cuticle|Wet Paper Bag|open_palm_policy|TriesHisBest|handshake.exe|A Literal Child|rocky_start|scissorhandled|WhatBeatsWhat|post_it_notorious|gravel_gary|sleevestuck|MyFirstHands|Accidental Paper|thumbs|Mouse On Keyboard|BothHandsAtOnce|Forgot The Rules|cat_on_desk".split("|");
 const HAB=[
- {t:"Loves rock. Trusts rock. Throws rock.",f:()=>0},{t:"Throws paper whenever possible, and it is always possible.",f:()=>1},{t:"Bought expensive scissors and will be using them.",f:()=>2},
- {t:"Goes rock, then paper, then scissors, then round again.",f:c=>c.o.length?beat(c.o.at(-1)):rnd(3)},
- {t:"Copies whatever you threw last.",f:c=>c.m.length?c.m.at(-1):rnd(3)},
- {t:"Throws whatever beats your last throw.",f:c=>c.m.length?beat(c.m.at(-1)):rnd(3)},
- {t:"Never throws the same thing twice in a row.",f:c=>c.o.length?(c.o.at(-1)+1+rnd(2))%3:rnd(3)}];
+ {f:()=>0},{f:()=>1},{f:()=>2},
+ {f:c=>c.o.length?beat(c.o.at(-1)):rnd(3)},
+ {f:c=>c.m.length?c.m.at(-1):rnd(3)},
+ {f:c=>c.m.length?beat(c.m.at(-1)):rnd(3)},
+ {f:c=>c.o.length?(c.o.at(-1)+1+rnd(2))%3:rnd(3)}];
 const OLD=7; // one of your own old accounts
-function share(h){const c=[0,0,0];h.forEach(x=>c[x]++);const i=c.indexOf(Math.max(...c));return{i,p:Math.round(c[i]/h.length*100)}}
-const report=o=>{if(o.h!=OLD)return HAB[o.h].t;const f=share(o.hist);return`This is your old account. It throws exactly like you do: ${N[f.i].toLowerCase()}, ${f.p}% of the time.`};
+
+// deliberately useless: nothing on screen may hint at what an opponent throws
+const FACTS=["Has two hands. Uses one.","Once shook hands with a mayor.","Allergic to shellfish.","Owns a very good coat.","Height: yes.","Trains at altitude, on a stepladder.","Undefeated at home, where they live alone.","Left school early that day to go to the dentist.","Knuckles insured for forty dollars.","Has a cousin.","Claims to have invented Tuesday.","Warms up for three hours, then naps.","Currently between haircuts.","Coached by their mum.","Banned from a petting zoo.","Blood type: competitive.","Has never been to Belgium.","Sleeps in the glove."];
+const report=o=>o.h==OLD?"This is your old account. It would like a word.":FACTS[[...o.n].reduce((a,c)=>(a*31+c.codePointAt(0))%9973,7)%FACTS.length];
 function skill(r){const s=clamp((r-700)/1150,0,1);return{habit:.88*(1-s)+.05,read:.82*s**1.4}}
 function predict(h){ // what the player usually throws next
  for(const n of[3,2,1,0]){const tail=h.slice(h.length-n).join(""),c=[0,0,0];let tot=0;if(h.length<=n)continue;
@@ -225,10 +226,9 @@ function home(){show("home");music("title");$("hname").textContent=S.name;const 
  $("mute").textContent=S.mute?"Sounds are off":"Sounds are on";$("music").textContent=S.music?"Music is on":"Music is off";$("smurf").style.display=S.g?"":"none"}
 let opp,M;
 async function find(){if(state!="home")return;show("queue");opp=matchmake();$("qt").textContent=pick("q",["Searching for someone else with hands","Measuring your wrist","Checking opponents for hidden scissors","Estimated wait: three more seconds than you'd like"]);await sleep(1500);versus()}
-const fav=()=>S.hist.length<6?null:share(S.hist);
-function versus(){show("vs");fx("shake");const pl=S.g<PLACE,e=expected(S.mmr,opp.r),up=change(S.mmr,opp.r,true,S.g),dn=change(S.mmr,opp.r,false,S.g),k=opp.h==OLD?{habit:.5,read:0}:skill(opp.r),pos=ladder().find(p=>p.n==opp.n).p,f=fav();
+function versus(){show("vs");fx("shake");const pl=S.g<PLACE,e=expected(S.mmr,opp.r),up=change(S.mmr,opp.r,true,S.g),dn=change(S.mmr,opp.r,false,S.g),pos=ladder().find(p=>p.n==opp.n).p;
  $("vl").innerHTML=`<div class="nm big">${S.name}</div><div class="od">${pl?`Unranked, placement ${S.g+1} of ${PLACE}`:`${rank(S.mmr).name}, ${S.mmr} MMR`}</div><div class="stake">${Math.round(e*100)}% chance to win<br>${pl?"The points are secret until you are placed":`Win <b>+${up}</b>, lose <b>${dn}</b>`}</div>`;
- $("vr").innerHTML=`<div class="nm big">${opp.n}</div><div class="od">${rank(opp.r).name}, ${opp.r} MMR, world no. ${pos}</div><div class="scout"><b>${opp.h==OLD?"Scouting report":"Scouting report: what they usually do"}</b>${report(opp)}<div class="meter"><span>Predictable</span><u><i style="width:${k.habit*100}%"></i></u><span>Reads your mind</span><u><i style="width:${k.read*100}%"></i></u></div>${opp.h!=OLD&&k.read>.22&&f?`<div style="margin-top:9px">They know you throw ${N[f.i].toLowerCase()} ${f.p}% of the time.</div>`:""}</div>`}
+ $("vr").innerHTML=`<div class="nm big">${opp.n}</div><div class="od">${rank(opp.r).name}, ${opp.r} MMR, world no. ${pos}</div><div class="scout"><b>Scouting report</b>${report(opp)}</div>`}
 $("picks").innerHTML=N.map((n,i)=>`<button class="big" data-i="${i}"><em>${H[i]}</em>${n}<br><small>${"RPS"[i]} key</small></button>`).join("");
 const pbtn=[...$("picks").children];
 const pips=n=>[0,1].map(i=>`<span class="pip ${i<n?"f":""}"></span>`).join("");
@@ -239,7 +239,7 @@ function round(first){M.next=oppThrow(opp,M,S.hist); // the opponent commits bef
  pbtn.forEach(b=>{b.disabled=false;b.classList.remove("sel")});
  const mp=M.a==1||M.b==1;$("match").classList.toggle("mp",mp);
  $("call").textContent=mp?(M.a==M.b?"Deciding hand":"Match point"):first?"Choose":"Choose again";
- $("intel").innerHTML=`Scouting report: ${opp.h==OLD?report(opp):"usually, "+report(opp)[0].toLowerCase()+report(opp).slice(1)}<br>${M.o.length?`Their throws: ${M.o.map(x=>H[x]).join(" ")} &nbsp; Yours: ${M.m.map(x=>H[x]).join(" ")}`:"First to two wins"}`;
+ $("intel").textContent="First to two wins";
  if(first)say(pick("start",L.start));else if(mp&&!M.draws)say(pick("mp"+M.a+M.b,M.a==M.b?L.mpBoth:M.a?L.mpYou:L.mpOpp));
  M.open=true}
 async function play(i){if(state!="match"||!M.open)return;M.open=false;pbtn.forEach((b,j)=>{b.disabled=true;b.classList.toggle("sel",j==i)});
@@ -256,7 +256,7 @@ async function play(i){if(state!="match"||!M.open)return;M.open=false;pbtn.forEa
  await Promise.race([sleep(r==0?1500:2200),new Promise(q=>M.skip=q)]);M.skip=null;if(state!="match")return;if(M.a==2||M.b==2)finish();else round(false)}
 function analysis(won){const c=[0,0,0];S.hist.forEach(x=>c[x]++);const n=S.hist.length,a=[],op=S.opens;
  if(op.length>=3&&op.slice(-3).every(x=>x==op.at(-1)))a.push(`You have opened with ${N[op.at(-1)].toLowerCase()} three matches running. People talk.`);
- if(S.afterLoss[1]>=4){const p=Math.round(S.afterLoss[0]/S.afterLoss[1]*100);if(p>=50)a.push(`After losing a hand, you throw the same thing again ${p}% of the time. This is called hope.`);if(p<=15)a.push(`After losing a hand, you change your throw ${100-p}% of the time. Good opponents have noticed.`)}
+ if(S.afterLoss[1]>=4){const p=Math.round(S.afterLoss[0]/S.afterLoss[1]*100);if(p>=50)a.push(`After losing a hand, you throw the same thing again ${p}% of the time. This is called hope.`);if(p<=15)a.push(`After losing a hand, you change your throw ${100-p}% of the time. It has not helped.`)}
  if(n>=8){const i=c.indexOf(Math.max(...c)),j=c.indexOf(Math.min(...c)),p=Math.round(c[i]/n*100);if(p>=42)a.push(`${N[i]} is ${p}% of your game. ${["You may have a rock problem.","You are basically a printer.","Please put the scissors down."][i]}`);if(c[j]/n<=.2)a.push(`You throw ${N[j].toLowerCase()} only ${Math.round(c[j]/n*100)}% of the time. It has feelings.`);if(p<=37)a.push("Your throws are almost perfectly even. Either a genius, or not paying attention.")}
  if(S.streak<=-3)a.push(`${-S.streak} losses in a row. Our analysts recommend a glass of water and a different hand.`);if(S.streak>=3)a.push(`${S.streak} wins in a row. Please insure your hand.`);
  if(!a.length)a.push(won?"Strong wrist, confident fingers. Nothing to add.":"Technically sound. The only issue was the choice of rock, paper or scissors.");
