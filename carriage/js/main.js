@@ -10,6 +10,8 @@ import { CARTS } from './gameboy.js';
 import { ask } from './ahead.js';
 import { painted } from './tex.js';
 import { Sound } from './audio.js';
+import { makeRealSounds } from './real-sounds.js';
+import { crossT } from './walkmap.js';
 import { makeTV } from './tv.js';
 import { makeReflections } from './reflections.js';
 import { L_ROOM, L_HAND, L_OUT, setLayer } from './layers.js';
@@ -32,6 +34,7 @@ import { makeOwnBooks } from './own-books.js';
 import { makeMice } from './mice.js';
 import { makeCats, CATS } from './cats.js';
 import { settings, pauseMenu } from './settings.js';
+import { voices } from './voices.js';
 import { hold, steady } from './mouse.js';
 import { makeFullScreen } from './full-screen.js';
 import { early, makeOpening } from './opening.js';
@@ -155,6 +158,19 @@ function findAct() {
 }
 
 // ---------- doing things ----------
+// the sound, once: made for the film, or when you begin. The recordings are told each frame who's about you, and what you can't see for a wall
+// (the compartment's own walls and door aren't among the train's: use.occluded doesn't know of them)
+const walled = (me) => { const c = cam.position, hit = (b) => crossT(c.x, c.z, me.x, me.z, b) >= 0; return Math.abs(c.z) < 12 && (room.solid.slice(0, 6).some(hit) || (room.door.k < 0.5 && hit(room.door.box))); };
+const makeSound = () => {
+  if (snd) return snd; snd = new Sound(); voices.start(snd); const folk = [], met = new Map();
+  const note = (id, me, asleep) => { let f = met.get(id); if (!f) met.set(id, f = { me, asleep, behind: () => !!use && (use.occluded(me) || walled(me)) }); folk.push(f); };
+  const about = { P, folk, hours: 0, elsewhere: false, drowsy: 0 };
+  snd.real = makeRealSounds(snd, () => {
+    folk.length = 0; if (cast) for (const c of cast.cast) note(c.id, c.me, () => c.me.asleep); if (wife) note('june', wife.me, () => wife.me.pose === 'lie');
+    about.hours = hours; about.elsewhere = !!(mice && mice.on) || !!(crash && crash.on); about.drowsy = use && use.sleeping ? 1 : 0; return about;
+  });
+  return snd;
+};
 const sfx = (k) => snd && snd.sfx(k);
 function toast(text, sub) {
   const t = $('toast'); t.innerHTML = text + (sub ? `<small>${sub}</small>` : ''); t.classList.add('on');
@@ -217,7 +233,7 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   $('paused').classList.toggle('hidden', locked || !started);
 });
-pauseMenu(lockPointer);
+pauseMenu(lockPointer, voices.loud, (v) => { if (score) score.loud(v); if (crash && crash.score) crash.score.loud(v); });
 const fullScreen = makeFullScreen($('full'), canvas);
 
 const talking = () => !!((wife && wife.busy()) || (cast && cast.busy()));
@@ -304,7 +320,7 @@ function move(dt) {
     const moved = Math.hypot(P.x - ox, P.z - oz);
     if (moved < sp * 0.3) you.still();                          // (running at a wall isn't running)
     P.bob += moved * lerp(7.5, 4.4, you.runK); P.stepAcc += moved;
-    if (P.stepAcc > lerp(0.62, 1.05, you.runK)) { P.stepAcc = 0; snd.sfx('step'); }
+    if (P.stepAcc > lerp(0.62, 1.05, you.runK)) { P.stepAcc = 0; snd.sfx('step', you.runK); }
   }
 }
 
@@ -385,7 +401,7 @@ async function boot() {
   } catch (err) { console.warn('no cats:', err); cats = null; }
   registerActs();
   // (the film's made ready beside the rest)
-  const making = straightIn ? null : makeOpening({ renderer, post, getSound: () => (snd = snd || new Sound()) }); if (making) making.catch(() => {});
+  const making = straightIn ? null : makeOpening({ renderer, post, getSound: makeSound }); if (making) making.catch(() => {});
   status('warming the compartment'); await nextFrame();
   // compile everything once before the doors open
   placeCamera(0, { x: 0, y: 0, z: 0 }, 0);
@@ -397,26 +413,32 @@ async function boot() {
   if (!straightIn) try {
     film = await making; await film.rehearse(nextFrame);
   } catch (err) { console.warn('no film:', err); film = null; }
+  // a page is silent until it's clicked on, and the film has music: one word in the dark, and a click or a key starts it (#look: straight in, for tests)
+  if (film && location.hash !== '#look') await asked();
   frame(performance.now());
   $('loading').classList.add('hidden');
   if (straightIn) { dawn = 0; begin(); return; }
   $('start').classList.remove('hidden');
   if (!film) { $('start').classList.add('named', 'ready'); return; }
-  film.roll(() => $('start').classList.add('named'), (skipped) => {
+  score = film.roll(() => $('start').classList.add('named'), (skipped) => {
     // the platform melts into your compartment (or, if you skipped it, that comes up out of the dark)
     if (skipped) dawn = 1; else { post.keep(); melting = 1; }
     film.drop(); film = null; frame.exp = 0;
     setTimeout(() => $('start').classList.add('ready'), skipped ? 900 : 2600);
   });
 }
-let melting = 0;
+let melting = 0, score = null;      // (the film's music, which rings on after it: score.js)
+const asked = () => new Promise((go) => {
+  const box = $('loading'), yes = (e) => { if (e.type === 'keydown' && (e.repeat || e.ctrlKey || e.altKey || e.metaKey || /^(Tab|Shift|Control|Alt|Meta|Escape|F\d+)/.test(e.key))) return; box.removeEventListener('click', yes); removeEventListener('keydown', yes); box.classList.remove('asking'); makeSound().a.resume(); go(); };
+  box.classList.add('asking'); box.addEventListener('click', yes); addEventListener('keydown', yes);
+});
 // a click or a key during the film goes straight to the name
-for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { if (film && film.on) { film.skip(); if (snd) snd.a.resume(); } });
+for (const e of ['keydown', 'pointerdown']) addEventListener(e, (ev) => { if (film && film.on && !ev.repeat) { film.skip(); if (snd) snd.a.resume(); } });
 async function begin() {
   if (started) return;
   started = true; document.body.classList.remove('film');
   $('start').classList.add('gone'); setTimeout(() => $('start').classList.add('hidden'), 1300);
-  snd = snd || new Sound(); snd.a.resume();
+  makeSound(); snd.a.resume(); if (score) score.fade(4);
   if (cast) cast.board(() => registerActs());
   updateHelp();
   lockPointer();
@@ -465,10 +487,10 @@ function placeCamera(dt, jolt, sway) {
 function frame(ms) {
   requestAnimationFrame(frame);
   // (time runs slow in the mice's leap)
-  const real = last ? clamp((ms - last) / 1000, 0.0001, 0.05) : 0.016, dt = real * (mice ? mice.slow : 1); last = ms; t += dt;
+  const gap = last ? (ms - last) / 1000 : 0, real = last ? clamp(gap, 0.0001, 0.05) : 0.016, dt = real * (mice ? mice.slow : 1); last = ms; t += dt;
   if (!room) return;
-  if (film && film.on) { film.step(real); return; }        // (the train waits: no time passes)
-  if (crash && crash.frame(real)) return;
+  if (film && film.on) { film.step(Math.max(real, Math.min(0.25, gap))); return; }        // (the train waits: no time passes)
+  if (crash && crash.frame(crash.state === 'out' ? clamp(gap, 0.0001, 0.1) : real)) return;      // (the music there is written to the second: no falling behind)
   if (melting > 0) post.oldK = melting = Math.max(0, melting - real / 3.2);
   dawn = damp(dawn, started ? 0 : 0.35, started ? 2.2 : 1.1, real);
   // the train: steady, with a slow breathing in speed
@@ -548,7 +570,8 @@ function frame(ms) {
     cam.getWorldDirection(fwd); up.set(0, 1, 0).applyQuaternion(cam.quaternion);
     hand.obj.getWorldPosition(gbPos);
     const shower = use ? use.showerSound(room.shower) : { pos: room.shower.head, on: room.shower.on };
-    snd.update(dt, { speed, travelAbs, pz: pzRel, tunnel: ws.inTunnel, rain: weather.v.rain,
+    // (the train isn't heard under the end of the film's music: it comes up as you begin)
+    if (started || !score) snd.update(dt, { speed, travelAbs, pz: pzRel, tunnel: ws.inTunnel, rain: weather.v.rain,
       snow: weather.v.snow, glass: weather.glass, cam: cam.position, fwd, up, gbPos, showerPos: shower.pos, shower: shower.on });
     if (mice) mice.hear();
   }

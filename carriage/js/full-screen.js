@@ -19,7 +19,7 @@ export function makeFullScreen(button, canvas) {
   document.addEventListener('fullscreenchange', () => {
     label(); if (on()) return;
     // you held Esc down: you meant it. (a moment's wait, so that closing the page doesn't count)
-    if (ours) setTimeout(() => { if (!on()) { settings.full = false; keep(); } }, 300); ours = false;
+    if (ours) setTimeout(() => { if (!on() && !document.hidden) { settings.full = false; keep(); } }, 300); ours = false;
   });
   button.addEventListener('click', () => {
     settings.full = !on(); keep(); button.blur();

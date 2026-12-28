@@ -1,5 +1,6 @@
-// Carriage: every sound is made here, live: the train's rumble and roar, the rail joints under each
-// axle, the shower, little clicks. The Game Boy's own sound comes from its emulator, through a panner.
+// Carriage: the sound engine, and every sound that's made on the spot: the shower, little clicks, and a train and rain of its own.
+// Those last two are only stand-ins now: the train, rain, talk and footsteps you hear are recordings (real-sounds.js, kept here as
+// `real`), and these take over if a recording won't come. The Game Boy's own sound comes from its emulator, through a panner.
 export class Sound {
   constructor() {
     const a = this.a = new (window.AudioContext || window.webkitAudioContext)();
@@ -22,7 +23,7 @@ export class Sound {
     this.roar = gain(0); src(1).connect(filt('lowpass', 340, 0.5)).connect(filt('highpass', 90)).connect(this.roar).connect(this.bus);
     this.wind = gain(0); src(1.3).connect(filt('highpass', 1300)).connect(filt('lowpass', 4200)).connect(this.wind).connect(this.bus);
     // the carriage rocks gently on its springs: a slow swell in the rumble
-    const rock = a.createOscillator(); rock.frequency.value = 0.21; const rockG = gain(0.07); rock.connect(rockG).connect(this.rumble.gain); rock.start();
+    const rock = a.createOscillator(); rock.frequency.value = 0.21; const rockG = this.rockG = gain(0.07); rock.connect(rockG).connect(this.rumble.gain); rock.start();
     // the track is heard through the floor and the padded room: muffled, with a little of the room's ring
     this.trackBus = gain(1); const muffle = filt('lowpass', 1100, 0.5); this.trackBus.connect(muffle).connect(this.bus);
     const verb = a.createConvolver(); verb.buffer = this.roomIR(); const wet = gain(0.22); muffle.connect(verb).connect(wet).connect(this.bus);
@@ -48,6 +49,7 @@ export class Sound {
     this.dripAcc = 0;
     this.lastAhead = null;
     this.told = new Map();            // what each volume was last asked to be (update)
+    this.real = null;                 // the recordings (real-sounds.js; main.js puts them here)
   }
   // k: 0 to 1, how far away everything sounds (when you've had a lot to drink)
   muffle(k) {
@@ -94,18 +96,20 @@ export class Sound {
   // called every frame
   update(dt, o) {
     const a = this.a, t = a.currentTime, v = o.speed, k = Math.min(1, v / 30);
-    const tun = o.tunnel;
+    const tun = o.tunnel, real = this.real; if (real) real.update(dt, o);
+    const made = real ? 1 - real.have.train : 1, madeRain = real ? 1 - real.have.rain : 1;       // how much is left to these
     const set = (p, x) => {
       if (this.told.get(p) === x) return;                 // (it's on its way there already)
       this.told.set(p, x); p.setTargetAtTime(x, t, 0.15);
     };
-    set(this.rumble.gain, (0.5 + 0.25 * tun) * k);
-    set(this.roar.gain, (0.07 + 0.2 * tun) * k);
+    set(this.rumble.gain, (0.5 + 0.25 * tun) * k * made);
+    set(this.roar.gain, (0.07 + 0.2 * tun) * k * made);
+    set(this.rockG.gain, 0.07 * made); set(this.hum.gain, 0.012 * made);
     const rain = o.rain || 0, snow = o.snow || 0;
-    set(this.wind.gain, (0.008 + 0.022 * tun + rain * 0.006) * k * (1 - snow * 0.35));
-    set(this.rainG.gain, rain * 0.045 * (1 - tun));
-    set(this.rainLow.gain, rain * 0.07 * (1 - tun * 0.7));
-    this.dripAcc += dt * (o.glass || 0) * 16 * (1 - tun);
+    set(this.wind.gain, (0.008 + 0.022 * tun + rain * 0.006) * k * (1 - snow * 0.35) * made);
+    set(this.rainG.gain, rain * 0.045 * (1 - tun) * madeRain);
+    set(this.rainLow.gain, rain * 0.07 * (1 - tun * 0.7) * madeRain);
+    this.dripAcc += dt * (o.glass || 0) * 16 * (1 - tun) * madeRain;
     while (this.dripAcc > 1) { this.dripAcc -= 1 + Math.random() * 0.6; this.drip(); }
     set(this.echo.gain, tun * 0.6);
     // rail joints every 25 m; axles at fixed places along the train relative to this compartment
@@ -113,12 +117,12 @@ export class Sound {
     const ahead = o.travelAbs + v * 0.2;
     if (this.lastAhead === null) this.lastAhead = ahead;
     // (walking along the train, the axles pass under you: pz is where you are, as if in this car)
-    for (const [ax0, vol] of AX) { const ax = ax0 - (o.pz || 0);
+    if (made > 0.02) for (const [ax0, vol] of AX) { const ax = ax0 - (o.pz || 0);
       // joints J (multiples of 25) with lastAhead < J - ax <= ahead
       const k0 = Math.floor((this.lastAhead + ax) / 25) + 1, k1 = Math.floor((ahead + ax) / 25);
       for (let j = k0; j <= k1; j++) {
         const when = t + (j * 25 - ax - o.travelAbs) / Math.max(v, 0.1);
-        this.play(this.click[vol > 0.5 ? 0 : 1], Math.max(t, when), vol * (0.5 + 0.5 * k) * (1 + tun * 0.6) * 0.8, 0.94 + Math.random() * 0.12);
+        this.play(this.click[vol > 0.5 ? 0 : 1], Math.max(t, when), vol * (0.5 + 0.5 * k) * (1 + tun * 0.6) * 0.8 * made, 0.94 + Math.random() * 0.12);
       }
     }
     this.lastAhead = ahead;
@@ -135,8 +139,9 @@ export class Sound {
     pp(this.gbP, o.gbPos); pp(this.showerP, o.showerPos); pp(this.winP, { x: 1.35, y: 1.3, z: c.z + 0.3 });
     set(this.showerG.gain, o.shower ? 0.5 : 0);
   }
-  // small one-off noises
-  sfx(kind) {
+  // small one-off noises. run: for a footstep, how nearly you're running (0 to 1)
+  sfx(kind, run = 0) {
+    if (kind === 'step' && this.real && this.real.step(run)) return;
     const a = this.a, t = a.currentTime, g = a.createGain(); g.connect(this.master);
     const tone = (f, d, vol, type = 'sine', f2) => {
       const o = a.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);

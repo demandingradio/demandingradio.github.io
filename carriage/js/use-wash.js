@@ -11,6 +11,8 @@ export function makeWash(kit) {
   const { scene, train, A, ui, fx, G, cars, hitBox, act, say } = kit;
   const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), tv = new THREE.Vector3(), ts = new THREE.Vector3();
 
+  const real = () => { const s = A.snd(); return !!(s && s.real && s.real.beds.hearth.R.buf); };       // has the recording of the fire come?
+
   // ---------- showers ----------
   const showers = [];
   for (const car of train.cars) for (const it of car.items) if (it.type === 'shower') {
@@ -72,7 +74,7 @@ export function makeWash(kit) {
         f.position.set(it.x - 0.06, 0.25, it.z - 0.28 + i * 0.09); f.userData.p = Math.random() * 6; G[k].add(f);
         fire.flames.push(f);
       }
-      return ['stoke the fire', () => { fire.heat = 1; fx.play('fire'); say('The fire takes.', 'Warmth on your shins.'); }]; },
+      return ['stoke the fire', () => { fire.heat = 1; if (!real()) fx.play('fire'); say('The fire takes.', 'Warmth on your shins.'); }]; },
     sauna: (k, it) => { sauna = { box: roomBox(cars[k], it.room), heat: 0.7, puffs: puffs(10, k), stove: new THREE.Vector3(it.x, 0.65, it.z), k };
       return ['throw a ladle of water on the stones', () => {
         sauna.heat = Math.min(1.6, sauna.heat + 0.35); fx.play('loyly');
@@ -118,7 +120,10 @@ export function makeWash(kit) {
         const s = (0.6 + 0.4 * Math.sin(t * 9 + f.userData.p) + 0.2 * Math.sin(t * 23 + f.userData.p * 3)) * k;
         f.scale.set(1, Math.max(0.2, s), 1); f.position.y = 0.17 + 0.08 * f.scale.y;
       }
-      fx.loop('fire', G[fire.k].visible && Math.hypot(P.x - fire.it.x, P.z - fire.it.z) < 4 ? 0.02 + fire.heat * 0.05 : 0, 1800 + Math.sin(t * 13) * 600, 1.5);
+      // (a recording, heard all through the car; or if that hasn't come, a made-up one, close to)
+      const far = Math.hypot(P.x - fire.it.x, P.z - fire.it.z), there = G[fire.k].visible, near = Math.max(0.3, 1.1 - Math.max(0, far - 1) * 0.08) * Math.min(1, Math.max(0, (15 - far) / 3));
+      const taken = A.snd() && A.snd().real && A.snd().real.fire(there ? near * (0.85 + fire.heat * 0.6) : 0);
+      fx.loop('fire', !taken && there && far < 4 ? 0.02 + fire.heat * 0.05 : 0, 1800 + Math.sin(t * 13) * 600, 1.5);
     }
     // the sauna and the steam room
     let tint = null, tintK = 0, hud = '';

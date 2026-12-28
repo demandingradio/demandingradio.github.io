@@ -1,0 +1,19 @@
+CARRIAGE: THE VOICES
+
+Every spoken line is made by computer, with Chatterbox Turbo by Resemble AI. No line
+was spoken by the people named here, and they had no part in the game.
+
+These voices were made from short samples in the CSTR VCTK Corpus (version 0.92) by
+Junichi Yamagishi, Christophe Veaux and Kirsten MacDonald, University of Edinburgh,
+The Centre for Speech Technology Research. https://doi.org/10.7488/ds/2645
+Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Changes made: new words in a voice like the speaker's; some made deeper or lighter.
+
+  Callum p241   Tamsin p250   Thea p266     Yasmin p262   Priya p248
+  Desmond p256  Finch p243    Imogen p239   Lavinia p225  Bert p270
+  Reggie p251   Nico p228
+
+June's was made from an invented voice (Kokoro 82M, Apache 2.0).
+
+Everybody else's was made from short samples in Mozilla Common Voice 17.0, given to the
+public domain (CC0) by the people who read them. https://commonvoice.mozilla.org

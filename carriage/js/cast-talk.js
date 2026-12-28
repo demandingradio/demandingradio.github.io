@@ -9,6 +9,7 @@ import { WHO, weekdayOf, castPlace } from './cast-day.js';
 import { makeManners, makeNotice, yourSeat } from './people-habits.js';
 import { noticing } from '../people/you-lines.js';
 import { list, pick } from './util.js';
+import { voices } from './voices.js';
 
 // within earshot: the bar and the piano lounge are one room
 // who shares a cabin: anybody else 'in their own' is behind another door
@@ -150,14 +151,15 @@ export function makeCastTalk(them, C, LINES, settle) {
   function bark(trigger, more = {}, chance = 1) {
     if (talk.on || june() && june().busy() || me.pose === 'lie' && trigger !== 'wake') return false;
     const now = performance.now() / 1000;
-    if (now - (lastBark[trigger] || -999) < (WAIT_BARK[trigger] || 25) || now - C.barkAt < 9 || Math.random() > chance) return false;
+    if (now - (lastBark[trigger] || -999) < (WAIT_BARK[trigger] || 25) || now - C.barkAt < 9 || voices.busy || Math.random() > chance) return false;
     const S = snapshot(more), b = bestFresh(lines.bark, S, (e) => e.trigger === trigger); if (!b) return false;
     lastBark[trigger] = C.barkAt = now; seenIt(b.id);
     const parts = list(b.say).map(parseLine), length = parts.reduce((t, l) => t + l.text.length, 0);
     const to = trigger === 'aside' ? list(b.when && b.when.with).find((w) => S.with.has(w)) : null,
       toName = to && (to === 'june' ? 'JUNE' : nameOf(to).toUpperCase());
-    talk.bark(nameOf(id).toUpperCase() + (to ? ', TO ' + toName : ''), parts.map((l) => l.text).join(' '), 2800 + length * 48);
-    gesture(parts[0].tag, false); p.face.talking = true; setTimeout(() => { if (!mySide()) p.face.talking = false; }, Math.min(5000, 700 + length * 45));
+    const aloud = voices.say(id, parts.map((l) => l.text), me);
+    talk.bark(nameOf(id).toUpperCase() + (to ? ', TO ' + toName : ''), parts.map((l) => l.text).join(' '), Math.max(2800 + length * 48, aloud * 1000 + 900));
+    gesture(parts[0].tag, false); p.face.talking = true; setTimeout(() => { if (!mySide()) p.face.talking = false; }, aloud * 1000 || Math.min(5000, 700 + length * 45));
     const o = to && to !== 'june' && cast.find((q) => q.id === to);        // they look at whoever it's to
     p.lookAt.target = o ? new THREE.Vector3(o.me.x, o.me.pose === 'seat' ? 1.15 : WHO[o.id].size ? 1.2 : 1.55, o.me.z) : ctx.cam.position;
     p.lookAt.weight = 0.9; lookAwayIn(3800);

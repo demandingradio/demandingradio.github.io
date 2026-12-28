@@ -9,6 +9,7 @@ import { WHO } from './cast-day.js';
 import { addCap, addSpecs, hang, makeProp } from './cast-props.js';
 import { layPath, stepAlong } from './moving.js';
 import { loadPerson } from './people.js';
+import { fetchScore, playScore } from './score.js';
 import { D, FLOOR, WINDOWS, PITCH, makeSet } from './opening-set.js';
 import { mergeShapes } from './pieces.js';
 import { clamp, damp, lerp, roundedBox, soft, wrap } from './util.js';
@@ -67,9 +68,9 @@ async function player(id, scene, renderer) {
 }
 
 // ---------- its sound ----------
-// Made on the game's own sound (audio.js). Browsers keep a page silent until you've clicked on it or the page before, so it's often a silent film
-function noises(snd) {
-  const a = snd.a, out = a.createGain(); out.gain.value = 1; out.connect(snd.master);
+// Made on the game's own sound (audio.js). scored: there's music (score.js), so these go well under it, and the whistle, which has notes of its own, keeps quiet
+function noises(snd, scored) {
+  const a = snd.a, out = a.createGain(); out.gain.value = scored ? 0.4 : 1; out.connect(snd.master);
   const loop = (type, f, q, rate = 1) => { const s = a.createBufferSource(); s.buffer = snd.noise; s.loop = true; s.playbackRate.value = rate; const b = a.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = a.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(); return { s, b, g }; };
   const air = loop('lowpass', 260, 0.4, 0.8), steam = loop('highpass', 2600, 0.5), roll = loop('lowpass', 110, 0.6, 0.7), rush = loop('bandpass', 420, 0.5), all = [air, steam, roll, rush];
   const to = (g, v, t = 0.4) => g.gain.setTargetAtTime(v, a.currentTime, t), on = () => a.state === 'running';
@@ -79,10 +80,11 @@ function noises(snd) {
     foot() { if (on()) { burst(210 + Math.random() * 160, 0.07, 0.1 + Math.random() * 0.1, 1.4); burst(1900 + Math.random() * 900, 0.025, 0.035, 2); } },
     door(v) { if (on()) { burst(95, 0.3, 1.3 * v, 0.9, 'lowpass'); burst(520, 0.12, 0.5 * v, 1.2); burst(2300, 0.05, 0.22 * v, 3); } },
     whistle() {                                          // two notes, a long way up the platform
-      if (!on()) return; const t = a.currentTime; for (const [f, v] of [[622, 0.05], [740, 0.04], [932, 0.022]]) for (const d of [0, 1]) { const o = a.createOscillator(), e = a.createGain(), b = t + d * 0.62, l = d ? 1.5 : 0.42; o.type = 'triangle'; o.frequency.setValueAtTime(f * 0.975, b); o.frequency.linearRampToValueAtTime(f, b + 0.12); o.frequency.linearRampToValueAtTime(f * 0.97, b + l); e.gain.setValueAtTime(0, b); e.gain.linearRampToValueAtTime(v, b + 0.08); e.gain.setValueAtTime(v, b + l - 0.2); e.gain.linearRampToValueAtTime(0, b + l); o.connect(e).connect(out); o.start(b); o.stop(b + l + 0.05); }
+      if (!on() || scored) return; const t = a.currentTime; for (const [f, v] of [[622, 0.05], [740, 0.04], [932, 0.022]]) for (const d of [0, 1]) { const o = a.createOscillator(), e = a.createGain(), b = t + d * 0.62, l = d ? 1.5 : 0.42; o.type = 'triangle'; o.frequency.setValueAtTime(f * 0.975, b); o.frequency.linearRampToValueAtTime(f, b + 0.12); o.frequency.linearRampToValueAtTime(f * 0.97, b + l); e.gain.setValueAtTime(0, b); e.gain.linearRampToValueAtTime(v, b + 0.08); e.gain.setValueAtTime(v, b + l - 0.2); e.gain.linearRampToValueAtTime(0, b + l); o.connect(e).connect(out); o.start(b); o.stop(b + l + 0.05); }
     },
-    rolling(v, near) { const k = Math.min(1, v / 14); to(roll.g, 1.1 * k * near, 0.25); to(rush.g, 0.16 * k * near, 0.25); },
-    joint(v) { if (on()) snd.play(snd.click[0], a.currentTime, v, 0.92 + Math.random() * 0.12); },
+    // (the music ends as quietly as it began: the wheels and the rail joints mustn't fill it)
+    rolling(v, near) { const k = Math.min(1, v / 14) * (scored ? 0.14 : 1); to(roll.g, 1.1 * k * near, 0.25); to(rush.g, 0.16 * k * near, 0.25); },
+    joint(v) { if (on()) snd.play(snd.click[0], a.currentTime, scored ? v * 0.09 : v, 0.92 + Math.random() * 0.12); },
     end() { to(out, 0, 0.5); setTimeout(() => { for (const n of all) n.s.stop(); out.disconnect(); }, 2600); },
   };
 }
@@ -93,9 +95,9 @@ export async function makeOpening({ renderer, post, getSound }) {
   const set = makeSet(renderer), { scene, cars } = set, here = cars.find((c) => c.n === 0), before = cars.find((c) => c.n === -1);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.08, 400), V = (x, y, z) => new THREE.Vector3(x, y, D + z), look = new THREE.Vector3(); cam.layers.enable(set.L_UNDER);
   // (somebody who doesn't come leaves a gap in the queue)
-  const people = {}; await Promise.all(PLAYERS.map(async (id) => { try { people[id] = await player(id, scene, renderer); } catch (e) { console.warn(id, 'missed the film:', e); } }));
+  const tune = fetchScore(), people = {}; await Promise.all(PLAYERS.map(async (id) => { try { people[id] = await player(id, scene, renderer); } catch (e) { console.warn(id, 'missed the film:', e); } }));
   const all = Object.values(people), cue = (id, how) => { if (people[id]) people[id].stage(how); };
-  let ears = null, speed = 0, gone = 0, joints = 0;
+  let ears = null, score = null, speed = 0, gone = 0, joints = 0;
   // in at the door, and away down the corridor behind the windows
   const aboard = (...pts) => [...pts, [0.95, 0], [-0.62, 0], [-0.9, 0.5], [-0.95, 2.4]];
   const move = (k, a, b, at0, at1) => { cam.position.lerpVectors(a, b, k); look.lerpVectors(at0, at1, k); };
@@ -166,14 +168,14 @@ export async function makeOpening({ renderer, post, getSound }) {
   }
 
   // every surface made and every shot drawn once, out of sight, so that nothing has to be made while it runs
-  post.filmInto(); await Promise.race([renderer.compileAsync(scene, cam), new Promise((ok) => setTimeout(ok, 20000))]);
+  const music = await tune; post.filmInto(); await Promise.race([renderer.compileAsync(scene, cam), new Promise((ok) => setTimeout(ok, 20000))]);
 
   return {
-    get on() { return state === 'rolling'; }, get done() { return state === 'done'; }, len: LEN, SHOTS, set, people, cam,
+    get on() { return state === 'rolling'; }, get done() { return state === 'done'; }, get t() { return t; }, get score() { return score; }, len: LEN, SHOTS, set, people, cam,
     // draws the middle of each shot to nowhere, one at a time
     async rehearse(wait) { set.restart(); for (let i = 0; i < SHOTS.length; i++) { begin(i); for (const p of all) p.step(0.02); SHOTS[i].run(0.02, 0.5, 0.02); draw(0.02); await wait(); } speed = gone = joints = 0; set.depart(0); },
     // named: called once, when the name should come up; over: called when the picture should give way to the game
-    roll(named, over) { state = 'rolling'; this.named = named; this.over = over; t = clock = 0; dark = 1; set.restart(); try { ears = noises(getSound()); } catch (e) { ears = null; } begin(0); },
+    roll(named, over) { state = 'rolling'; this.named = named; this.over = over; t = clock = 0; dark = 1; set.restart(); try { const snd = getSound(); ears = noises(snd, !!music); if (music) score = playScore(snd, music); } catch (e) { ears = null; } begin(0); return score; },
     skip() { if (state === 'rolling' && !skipAt && t > 0.3) skipAt = t; },
     // one picture of it
     step(dt) {
@@ -182,9 +184,9 @@ export async function makeOpening({ renderer, post, getSound }) {
       const S = SHOTS[shot], k = clamp(inShot / S.len, 0, 1); S.run(inShot, k, dt); for (const p of all) p.step(dt);
       // up from black at the start; a breath of black before June, and either side of nothing else
       const cut = skipAt ? clamp((t - skipAt) / 0.45, 0, 1) : 0; dark = Math.max(1 - soft(clamp((t - 0.4) / 2.6, 0, 1)), cut);
-      sounds(dt); draw(dt);
+      sounds(dt); if (score && !skipAt) score.follow(t); draw(dt);
       if (this.named && (t > NAME || cut >= 1)) { this.named(!!skipAt); this.named = null; }
-      if (t > LEN || cut >= 1) { state = 'done'; if (ears) ears.end(); this.over(!!skipAt); }
+      if (t > LEN || cut >= 1) { state = 'done'; if (ears) ears.end(); if (score) { if (skipAt) score.fade(1.6); else score.letRing(); } this.over(!!skipAt); }
     },
     // hold the film at a moment, for looking at (tests)
     hold(i, s) { begin(i); for (let q = 0; q < s; q += 0.04) { inShot = q; SHOTS[i].run(q, q / SHOTS[i].len, 0.04); for (const p of all) p.step(0.04); set.drift(0.04, cam, 1, 0, 1); } dark = 0; clock = s; draw(0.001); },

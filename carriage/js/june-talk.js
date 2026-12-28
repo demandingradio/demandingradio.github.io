@@ -9,6 +9,7 @@ import { WINDS } from '../people/june-winds.js';
 import { makePatience } from './patience.js';
 import { noticing } from '../people/you-lines.js';
 import { wrap, list, pick } from './util.js';
+import { voices } from './voices.js';
 import { carAt } from './train.js';
 
 const SAVE = 'carriage_june';
@@ -136,20 +137,21 @@ export function makeJuneTalk({ ctx, me, p, settle }) {
   const lastBark = {}; let barkAt = 0;
   function bark(trigger, more = {}, chance = 1) {
     if (talk.on || me.pose === 'lie' && trigger !== 'wake' || ctx.quiet && ctx.quiet()) return false;
-    const now = performance.now() / 1000; if (now - (lastBark[trigger] || -999) < (WAIT_BARK[trigger] || 20) || now - barkAt < 6) return false;
+    const now = performance.now() / 1000; if (now - (lastBark[trigger] || -999) < (WAIT_BARK[trigger] || 20) || now - barkAt < 6 || voices.busy) return false;
     if (Math.random() > chance) return false;
     const b = best(lines.bark, snapshot(more), said, (e) => e.trigger === trigger); if (!b) return false;
     lastBark[trigger] = barkAt = now; seenIt(b.id);
     if (b.sound && ctx.things) ctx.things.ring(b.sound);
     const parts = list(b.say).map(parseLine);
-    talk.bark('JUNE', parts.map((l) => l.text).join(' '), 2600 + parts.reduce((t, l) => t + l.text.length, 0) * 45);
+    const aloud = voices.say('june', parts.map((l) => l.text), me);
+    talk.bark('JUNE', parts.map((l) => l.text).join(' '), Math.max(2600 + parts.reduce((t, l) => t + l.text.length, 0) * 45, aloud * 1000 + 900));
     gesture(parts[0].tag, false); p.face.talking = true;
-    setTimeout(() => { if (!talk.on) p.face.talking = false; }, Math.min(4500, 600 + parts[0].text.length * 45));
+    setTimeout(() => { if (!talk.on) p.face.talking = false; }, aloud * 1000 || Math.min(4500, 600 + parts[0].text.length * 45));
     p.lookAt.target = ctx.cam.position; p.lookAt.weight = 0.9; lookAwayIn(3500); return true;
   }
   const { followed, unprompted } = makeNotice({ me, talk, lately, bark, youNow, rules: NOTICE });
 
-  const her = { name: 'June', person: p, gesture, listen, run, end };         // (for the talk box)
+  const her = { id: 'june', me, name: 'June', person: p, gesture, listen, run, end };         // (for the talk box)
   return {
     get mem() { return mem; }, reset: () => { mem = { ...S0, flags: {}, seen: {} }; save(); }, save,
     talk, lately, walking, where, snapshot, effects, start, end, bark, attend, glance, followed, unprompted,

@@ -10,6 +10,7 @@
 //   climb   your eyes shut; glass underfoot
 //   out     in the grass beside it. The hours go by: the lit windows go out, night, dawn. Nobody else comes
 //   end     dark; The End; and when you're ready, the page begins again
+// Once you're outside there's music, written to the seconds of 'out' (score.js): the fire, a silence, each cat, the sun. It rings on under The End.
 // crash-let-go.js: leaving whatever you were doing. crash-bodies.js: the people. crash-debris.js: what flies about, the dust.
 // crash-outside.js: the wreck, and where it lies. crash-sound.js: its sounds. Nothing's saved from the moment you're pulled out.
 import * as THREE from '../vendor/three.module.js';
@@ -24,6 +25,7 @@ import { cutOff, friends, lastWord, letGo, stopSaving } from './crash-let-go.js'
 import { makeWreck, nearestOpen } from './crash-outside.js';
 import { DAWN, RISE, SHOW, clockFor, makeCatsOut, sunView } from './crash-cats.js';
 import { crashSound } from './crash-sound.js';
+import { fetchScore, playScore } from './score.js';
 import { bed, drawnGround, sunShadows } from './crash-look.js';
 import { makeNearGround } from './crash-ground.js';
 import { clamp, damp, lerp, soft, wrap } from './util.js';
@@ -35,6 +37,7 @@ const smooth = (a, b, x) => soft(clamp((x - a) / (b - a), 0, 1)), UP = new THREE
 // A: { C: window.CARRIAGE, farCam, passes, collide, sky, tables: () => , snd, now: () => ({ t, speed, hours, travelAbs, inTunnel, exposure, drops }) }
 export function makeCrash(A) {
   const { C, farCam, passes, sky } = A, { scene, cam, renderer, post, P, weather, train, world, room } = C, snd = A.snd, noise = crashSound(snd);
+  let tune = null, score = null; fetchScore('ending-music').then((b) => { tune = b; });      // (there's most of a minute before it's wanted)
   const known = friends(C.cast, C.wife);                    // who you'd got to know, for whatever comes after
   let state = 'first', s = 0, T = 0, K = carAt(P.z), speed = A.now().speed, hours = A.now().hours, t = A.now().t, travel = 0, exposure = 1, drops = A.now().drops, inTunnel = 0;
   let cats = null, ground = null, swing = 0; const outLong = () => (cats ? CATS_AT + SHOW : OUT);
@@ -292,7 +295,9 @@ export function makeCrash(A) {
     if (!stars && starWait++ % 60 === 0) { scene.traverse((o) => { if (o.isPoints && o.geometry.attributes.mag && o.material.uniforms?.dpr) stars = o; }); }
     if (stars) { const dark = 1 - day(), k = dark * dark * (1 - smooth(-0.32, -0.16, ws.sunDir.y)) * (1 - clamp(SKY_U.ovc.value, 0, 1)); stars.visible = k > 0.01; stars.material.uniforms.k.value = k / Math.max(0.01, exposure); }
     lids = 1 - smooth(0.2, 2.2, s); blur = 0.25 * (1 - smooth(1, 4, s)); fade = Math.max(1 - smooth(0, 0.6, s), smooth(outLong() - 5.5, outLong() - 0.8, s));
-    noise.air((show ? 0.4 : 0.9) + (show ? 0.12 : 0.35) * Math.sin(t * 0.21), 1.5); noise.gust(380 + 260 * Math.sin(t * 0.27) + 90 * Math.sin(t * 0.71)); noise.rain(weather.v.rain * 0.8, 2); noise.breathe(0, true); if ((tickAt -= dt) <= 0) { tickAt = 0.9 + Math.random() * 3; if (e < 0.5) Math.random() < 0.75 ? noise.tick(0.025) : noise.groan(0.06, 60); else if (e > 0.86 && hours < 9) { noise.bird(0.028); tickAt = 0.35 + Math.random() * 1.3; } }
+    if (tune && cats && !score) score = playScore(snd, tune, snd.a.destination); if (score) score.follow(s);
+    // (the wind makes way for the music, and has the silence before the first cat to itself)
+    const quieter = score ? lerp(show ? 0.22 : 0.12, 0.7, smooth(33, 37, s) * (1 - smooth(43.5, 47.5, s))) : 1; noise.air(quieter * ((show ? 0.4 : 0.9) + (show ? 0.12 : 0.35) * Math.sin(t * 0.21)), 1.5); noise.gust(380 + 260 * Math.sin(t * 0.27) + 90 * Math.sin(t * 0.71)); noise.rain(weather.v.rain * 0.8, 2); noise.breathe(0, true); if ((tickAt -= dt) <= 0) { tickAt = 0.9 + Math.random() * 3; if (e < 0.5) Math.random() < 0.75 ? noise.tick(0.025) : noise.groan(0.06, 60); else if (e > 0.86 && hours < 9 && !(score && s > 46)) { noise.bird(0.028); tickAt = 0.35 + Math.random() * 1.3; } }
     drawOut();
   }
   function drawOut() {
@@ -300,7 +305,7 @@ export function makeCrash(A) {
   }
 
   // ---------- one frame ----------
-  function to(next) { state = next; s = 0; if (next === 'black') { darkAt = performance.now(); fade = 1; lamps(0); noise.quiet(0.03); noise.air(0, 0.1); noise.ear(260, 0.05); noise.ringing(0.075, 0.12); layOut().catch((e) => console.warn('crash:', e)).finally(() => { ready = true; }); } if (next === 'climb') picked = 0; if (next === 'wake') { dusty = 1; exposure = -1; breathAt = 0; lens(56); } if (next === 'out') goOut(); if (next === 'end') { noise.fade(1.1); } }
+  function to(next) { state = next; s = 0; if (next === 'black') { darkAt = performance.now(); fade = 1; lamps(0); noise.quiet(0.03); noise.air(0, 0.1); noise.ear(260, 0.05); noise.ringing(0.075, 0.12); layOut().catch((e) => console.warn('crash:', e)).finally(() => { ready = true; }); } if (next === 'climb') picked = 0; if (next === 'wake') { dusty = 1; exposure = -1; breathAt = 0; lens(56); } if (next === 'out') goOut(); if (next === 'end') { noise.fade(1.1); if (score) score.letRing(); } }
   // the first few seconds: main.js draws; something's wrong
   let base = null, darkAt = 0, stars = null, starWait = 0;
   function first() {
@@ -324,7 +329,7 @@ export function makeCrash(A) {
     }
   }
   function oneFrame(real) {
-    const dt = Math.min(0.05, real) * hurry; s += dt; T += dt;
+    const dt = Math.min(state === 'out' ? 0.1 : 0.05, real) * hurry; s += dt; T += dt;
     if (state === 'first') return first(); t += dt;
     if (state === 'brake') { braking(dt); return true; }
     if (state === 'over') { over(dt); place(dt); drawIn(dt); if (s >= OVER) to('black'); return true; }
@@ -346,7 +351,7 @@ export function makeCrash(A) {
       #theend button { margin-top: clamp(150px, 27vh, 260px); font: inherit; font-size: 21px; letter-spacing: .14em; color: inherit; background: none; border: 0; border-bottom: 1px solid transparent; padding: 8px 4px 6px; cursor: pointer; pointer-events: none; }
       #theend.on h1 { opacity: 1; } #theend.ready button { opacity: .8; pointer-events: auto; transition-duration: 1.6s; } #theend button:hover, #theend button:focus-visible { opacity: 1; border-color: var(--gold, #b98a35); outline: none; }`;
     const box = document.createElement('div'), h = document.createElement('h1'), b = document.createElement('button'); box.id = 'theend'; h.textContent = 'THE END'; b.type = 'button'; b.textContent = 'Begin again'; box.append(h, b); document.head.append(c); document.body.append(box);
-    document.body.classList.add('ended'); if (document.pointerLockElement) document.exitPointerLock(); b.addEventListener('click', () => location.reload()); addEventListener('keydown', (ev) => { if (box.classList.contains('ready') && /^(Enter|NumpadEnter|Space)$/.test(ev.code)) { ev.stopImmediatePropagation(); ev.preventDefault(); location.reload(); } }, true);
+    document.body.classList.add('ended'); if (document.pointerLockElement) document.exitPointerLock(); const again = () => { if (again.on) return; again.on = true; if (score) score.fade(0.5); setTimeout(() => location.reload(), score ? 550 : 0); }; b.addEventListener('click', again); addEventListener('keydown', (ev) => { if (box.classList.contains('ready') && /^(Enter|NumpadEnter|Space)$/.test(ev.code)) { ev.stopImmediatePropagation(); ev.preventDefault(); again(); } }, true);
     setTimeout(() => box.classList.add('on'), 300); setTimeout(() => { box.classList.add('ready'); b.focus({ preventScroll: true }); }, 5200);
   }
 
@@ -362,7 +367,7 @@ export function makeCrash(A) {
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) snd.a.suspend(); else snd.a.resume(); });
 
-  const api = { eyes: farCam, look(e) { const was = exposure; exposure = e; fade = lids = blur = 0; drawOut(); exposure = was; }, frame, known, done: null, get on() { return taken(); }, get state() { return state; }, get s() { return s; }, get ready() { return ready; }, get bodies() { return bodies; }, get debris() { return debris; }, get wreck() { return wreck; }, get rest() { return rest; }, get cats() { return cats; }, get mid() { return carFront(K) - LEN / 2; }, get exposure() { return exposure; }, me, get K() { return K; }, get booms() { return booms; }, get hours() { return hours; }, get box() { return box; }, noise, turn,
+  const api = { get score() { return score; }, eyes: farCam, look(e) { const was = exposure; exposure = e; fade = lids = blur = 0; drawOut(); exposure = was; }, frame, known, done: null, get on() { return taken(); }, get state() { return state; }, get s() { return s; }, get ready() { return ready; }, get bodies() { return bodies; }, get debris() { return debris; }, get wreck() { return wreck; }, get rest() { return rest; }, get cats() { return cats; }, get mid() { return carFront(K) - LEN / 2; }, get exposure() { return exposure; }, me, get K() { return K; }, get booms() { return booms; }, get hours() { return hours; }, get box() { return box; }, noise, turn,
     set hurry(v) { hurry = v; }, get theta() { return theta; },
     // (main.js, just before it draws, while the game's still going: your compartment's lamps)
     dim() { if (state === 'first' && carAt(P.z) === 16) roomLamps(level); } };

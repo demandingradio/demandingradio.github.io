@@ -1,0 +1,38 @@
+CARRIAGE: THE RECORDINGS
+
+These sounds were recorded in real places by the people below. Each has been
+shortened, cleaned and adjusted for the train. Everything else you hear is made by
+the game as you play.
+
+train.m4a     "16-train-to-donetsk-everyone-asleep-lying-in-bed.wav" by Bram
+              https://freesound.org/people/Bram/sounds/11695/
+              Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+              Changes made: shortened, noise taken down, tone adjusted.
+
+dining.m4a    "Restaurant #3" by Joseph Sardin and Axeline T., BigSoundBank. CC0
+              https://bigsoundbank.com/restaurant-3-s3377.html
+bar.m4a       "Walla Group: Strong Discussions" by Joseph Sardin, BigSoundBank. CC0
+              https://bigsoundbank.com/walla-group-strong-discussions-s0685.html
+lounge.m4a    "Walla Group: Averages Discussions" by Joseph Sardin, BigSoundBank. CC0
+              https://bigsoundbank.com/walla-group-averages-discussions-s0684.html
+roof.m4a      "Rain on car roof" by Joseph Sardin, BigSoundBank. CC0
+              https://bigsoundbank.com/rain-on-car-roof-s1293.html
+kitchen.m4a   Restaurant kitchen window, by maciej janasik, radio aporee. Public domain
+              https://archive.org/details/aporee_64750_74750
+glass.m4a     "Stereo Interior Rain on Window" by AderuMoro. CC0
+              https://freesound.org/people/AderuMoro/sounds/845591/
+fire.m4a      "Fireplace crackling wood little flame.wav" by BonnyOrbit. CC0
+              https://freesound.org/people/BonnyOrbit/sounds/484338/
+steps.m4a     "walk carpet.wav" by taure. CC0
+              https://freesound.org/people/taure/sounds/575321/
+
+THE MUSIC
+
+opening-music.m4a and ending-music.m4a
+              written for Carriage, and played on recordings of real instruments:
+              Salamander Grand Piano V3 by Alexander Holm
+              https://archive.org/details/SalamanderGrandPianoV3
+              Licensed under CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+              Changes made: single notes retuned, shortened and mixed.
+              VS Chamber Orchestra: Community Edition, by Versilian Studios. CC0
+              https://vis.versilstudios.net/vsco-community.html

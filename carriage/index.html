@@ -38,6 +38,9 @@
   #bar { width: 120px; height: 1px; background: var(--gold); opacity: .45; transform: scaleX(0); transition: transform .8s ease-out; }
   #loadmsg { display: none; color: var(--dim); font-style: italic; }
   #loading.wrong #bar { display: none; } #loading.wrong #loadmsg { display: block; }
+  #listen { display: none; font: inherit; font-size: 21px; letter-spacing: .14em; color: var(--ink); background: none; border: 0; border-bottom: 1px solid transparent; padding: 8px 4px 6px; cursor: pointer; opacity: 0; animation: listen 2.4s ease .3s forwards; }
+  @keyframes listen { to { opacity: .8; } }
+  #loading.asking { cursor: pointer; } #loading.asking #bar { display: none; } #loading.asking #listen { display: block; } #listen:hover { color: #fff; border-color: var(--gold); } #listen:focus { outline: none; } #listen:focus-visible { border-color: var(--gold); }
   .film { cursor: none; } .film .back, .film #dot, .film #prompt, .film #help, .film .energy { visibility: hidden; }
   #start { background: none; transition: opacity 1.2s ease; cursor: default; }
   #start.gone { opacity: 0; pointer-events: none; }
@@ -52,6 +55,7 @@
   #paused { cursor: pointer; }
   .settings { display: inline-flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 20px; border: 1px solid rgba(226,181,106,.35); border-radius: 3px; color: var(--dim); font-size: 14px; cursor: default; }
   .settings input { width: 170px; accent-color: var(--gold); cursor: pointer; }
+  .settings.credit { gap: 6px; border: 0; padding: 0; font-size: 12px; } .settings.credit a { color: inherit; }
   .settings label { white-space: nowrap; }
   .settings output { width: 46px; text-align: right; color: var(--ink); }
   .card .settings button { margin: 0; padding: 3px 10px; font-size: 12px; letter-spacing: .05em; }
@@ -65,11 +69,16 @@
 <div id="help"></div>
 <div id="toast"></div>
 
-<div class="card" id="loading"><i id="bar"></i><p id="loadmsg"></p></div>
+<div class="card" id="loading"><i id="bar"></i><p id="loadmsg"></p><button id="listen" type="button">Listen</button></div>
 <div class="card hidden" id="start"><h1>CARRIAGE</h1><button type="button">Begin</button></div>
 <div class="card hidden" id="paused"><div class="in"><h1>CARRIAGE</h1><div class="rule"></div><p>The train carries on without you.</p><p><em>click to come back</em></p>
   <div class="settings"><label for="mouse">mouse sensitivity</label><input id="mouse" type="range" min="0.1" max="3" step="0.05" value="1"><output id="mouseNow" for="mouse">100%</output><button id="mouseReset" type="button">reset</button></div><br>
-  <div class="settings"><button id="full" type="button">full screen</button></div>
+  <div class="settings"><label for="voices">voices</label><input id="voices" type="range" min="0" max="1.5" step="0.05" value="1"><output id="voicesNow" for="voices">100%</output></div><br>
+  <div class="settings"><label for="music">music</label><input id="music" type="range" min="0" max="1.5" step="0.05" value="1"><output id="musicNow" for="music">100%</output></div><br>
+  <div class="settings"><button id="full" type="button">full screen</button></div><br>
+  <div class="settings credit">train recorded by Bram, CC BY 4.0 &middot; <a href="sounds/credits.txt" target="_blank" rel="noopener">all the recordings</a></div><br>
+  <div class="settings credit">music played on the Salamander Grand Piano by Alexander Holm, CC BY 3.0</div><br>
+  <div class="settings credit">some voices are made by computer from the CSTR VCTK Corpus, CC BY 4.0 &middot; <a href="voices/credits.txt" target="_blank" rel="noopener">whose</a></div>
 </div></div>
 
 <script src="vendor/binjgb.js"></script>

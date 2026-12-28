@@ -2,6 +2,7 @@
 // (its [tag] picks a face and a gesture; an emoji in it says how it's meant), and the conversation on the screen:
 // what's being said now in the middle, under their face; what was said before down the right. And how what has passed between you is kept (keeper).
 import { list, pick } from './util.js';
+import { voices } from './voices.js';
 
 // ---------- which lines fit ----------
 export const HOURS = { early: [5, 7], morning: [7, 12], noon: [12, 14], afternoon: [14, 18], evening: [18, 22], night: [22, 5] };
@@ -181,7 +182,7 @@ export function keeper(name, what, atOnce) {
 
 // ---------- the conversation ----------
 // one at a time. Whoever it's with is the box's `with`:
-// { name, person, gesture(tag, speaking), listen(), run(node, isTopic), end(chose) }
+// { id, me, name, person, gesture(tag, speaking), listen(), run(node, isTopic), end(chose) }
 // talk.state: 'say' (words arriving), 'read' (they've arrived: E goes on), 'menu' (you choose), 'pause' (you've spoken; they take it in)
 // sound(k): 'move' or 'choose', as you go over what you could say
 export function makeTalkBox(id, barkAt, sound = () => {}) {
@@ -222,7 +223,7 @@ export function makeTalkBox(id, barkAt, sound = () => {}) {
     });
     talk.t = 0; talk.state = 'say'; talk.full = at; talk.goOn = last && !talk.wait;
     if (!talk.goOn) { talk.mark = w.parentNode.appendChild(el('span', 'on-e')); talk.mark.textContent = 'E'; }
-    who.gesture(L.tag, true); p.face.talking = true; talk.speakT = Math.min(5, 0.6 + L.text.length * 0.045); p.lookAt.weight = L.tag === 'look' ? 0.15 : 1;
+    who.gesture(L.tag, true); p.face.talking = true; talk.speakT = (who.me && voices.say(who.id, [L.text], who.me)) || Math.min(5, 0.6 + L.text.length * 0.045); p.lookAt.weight = L.tag === 'look' ? 0.15 : 1;
   }
   const arrived = () => {
     for (const [, s] of talk.coming) s.classList.add('here');
@@ -249,16 +250,16 @@ export function makeTalkBox(id, barkAt, sound = () => {}) {
   const T = {
     get on() { return talk; }, get with() { return who; },
     open(person) {
-      who = person;
+      who = person; voices.stop();
       clearMenu();
       now.textContent = before.textContent = '';
       talk = { lines: [], i: 0, menu: null, hot: 0, coming: [], state: 'read', t: 0 };
       box.classList.remove('back');
       box.classList.add('on');
     },
-    close() { talk = null; who = null; box.classList.remove('on'); },
+    close() { voices.stop(); talk = null; who = null; box.classList.remove('on'); },
     // they say these lines, one at a time (each(i) as it begins), and then. wait: E once more after the last (when `then` is them going, and not you choosing)
-    say(lines, then, wait, each) { clearMenu(); talk.menu = null; talk.lines = lines.map(parseLine); talk.i = 0; talk.then = then; talk.wait = !!wait; talk.each = each; showLine(); },
+    say(lines, then, wait, each) { clearMenu(); talk.menu = null; talk.lines = lines.map(parseLine); talk.i = 0; talk.then = then; talk.wait = !!wait; talk.each = each; if (who.me) voices.ahead(who.id, talk.lines.map((l) => l.text)); showLine(); },
     next() {
       if (!talk || talk.menu) return;
       down();
@@ -273,7 +274,7 @@ export function makeTalkBox(id, barkAt, sound = () => {}) {
     },
     // yours lights up and the rest go; it slides up into the conversation; a moment, and they answer
     choose(i) {
-      const m = talk && talk.menu && talk.menu[i]; if (!m) return; hot(i); sound('choose');
+      const m = talk && talk.menu && talk.menu[i]; if (!m) return; hot(i); sound('choose'); voices.stop();
       if (m.leave) { who.end(true); return; }
       const li = ol.children[i]; ol.classList.add('gone'); li.classList.add('picked'); talk.menu = null; talk.chosen = m; talk.state = 'pause'; talk.t = 0; talk.up = li;
     },
