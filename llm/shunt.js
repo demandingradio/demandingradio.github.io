@@ -223,7 +223,8 @@ export function compile(text, names, globals = []) {
     else if (w.t === 'id' && peek('(')) { p = 0; expr(); emit(POP); }
     else if (w.t === 'id' && peek('=')) bad(`to fill a wagon, say: put ${W.slice(2).map((q) => (q.t === 'str' ? `"${q.v}"` : q.v)).join(' ') || 'something'} in ${w.v}`);
     else if (names.funcs[w.v]) bad(`${w.v} gives you something back, so say it or put it in a wagon`);
-    else bad(`I don't know how to "${w.v}".${lines[w.v] ? ` To send a train down that line: run ${w.v}` : nearest(w.v, [...Object.keys(S), ...Object.keys(names.cmds)])}`);
+    else bad(`I don't know how to "${w.v}".${lines[w.v] ? ` To send a train down that line: run ${w.v}`
+      : nearest(w.v, [...Object.keys(S), ...Object.keys(names.cmds)])}`);
     if (p < W.length) bad(`I understood this up to "${W[p].v}"`);
   });
   if (blocks.length) { const b = blocks[blocks.length - 1]; throw new Trouble(b.line, `this ${b.k} never gets its end`); }
@@ -242,12 +243,15 @@ export function show(v, inside) {
   if (v === true) return 'yes';
   if (v === false) return 'no';
   if (typeof v === 'number') { if (Object.is(v, -0)) v = 0; const s = String(+v.toPrecision(12)); return s; }
-  if (Array.isArray(v)) return inside > 3 ? '[...]' : '[' + v.slice(0, 200).map((q) => (typeof q === 'string' ? `"${q}"` : show(q, (inside || 0) + 1))).join(', ') + (v.length > 200 ? ', ...' : '') + ']';
+  if (Array.isArray(v)) return inside > 3 ? '[...]'
+    : '[' + v.slice(0, 200).map((q) => (typeof q === 'string' ? `"${q}"` : show(q, (inside || 0) + 1))).join(', ') + (v.length > 200 ? ', ...' : '') + ']';
   return String(v);
 }
-export const kind = (v) => (v === null || v === undefined ? 'nothing' : typeof v === 'number' ? 'a number' : typeof v === 'string' ? 'words' : typeof v === 'boolean' ? 'yes or no' : 'a train');
+export const kind = (v) => (v === null || v === undefined ? 'nothing'
+  : typeof v === 'number' ? 'a number' : typeof v === 'string' ? 'words' : typeof v === 'boolean' ? 'yes or no' : 'a train');
 const truth = (v) => !(v === false || v === null || v === undefined || v === 0 || v === '');
-const same = (a, b, d = 0) => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : Array.isArray(a) && Array.isArray(b) ? a.length === b.length && d < 50 && a.every((q, i) => same(q, b[i], d + 1)) : (a ?? null) === (b ?? null));
+const same = (a, b, d = 0) => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase()
+  : Array.isArray(a) && Array.isArray(b) ? a.length === b.length && d < 50 && a.every((q, i) => same(q, b[i], d + 1)) : (a ?? null) === (b ?? null));
 const BIG = 1e6, DEEP = 4000;
 
 // ---------- running ----------
@@ -268,9 +272,14 @@ export class Machine {
   run(ms = 6) {
     if (this.state === 'wait') { if (performance.now() < this.until) return 'wait'; this.state = 'run'; }
     if (this.state !== 'run') return this.state;
-    const t = performance.now(), C = this.p.code; let n = 0;
+    const t = performance.now(), C = this.p.code; let n = 0, look = 1500;       // look: how many more steps until it looks at the clock
     try {
-      while (this.state === 'run') { this.step(C[this.pc++]); if (++n % 1500 === 0 && performance.now() - t > ms) break; }
+      while (this.state === 'run') {
+        const c = C[this.pc++]; this.step(c); n++;
+        // (one word of the computer's can be a lot of work: a big disc, a hard word to spell)
+        look -= c.op === HOSTC || c.op === HOSTF ? 50 : 1;
+        if (look <= 0) { if (performance.now() - t > ms) break; look = 1500; }
+      }
     } catch (e) {
       if (!(e instanceof Error)) throw e;
       this.state = 'trouble';
@@ -284,7 +293,9 @@ export class Machine {
   spot(a, i, past = 0) {
     if (!Array.isArray(a) && typeof a !== 'string') throw new Error(`only a train or some words have a number ${show(i)}, and this is ${kind(a)}`);
     this.num(i, 'the number in [ ]'); i = Math.round(i);
-    if (i < 1 || i > a.length + past) throw new Error(a.length ? `there's no wagon ${i}: this ${typeof a === 'string' ? 'has' : 'train has'} ${a.length}` : `there's no wagon ${i}: this is empty`);
+    if (i < 1
+      || i > a.length + past) throw new Error(a.length ? `there's no wagon ${i}: this ${typeof a === 'string' ? 'has' : 'train has'} ${a.length}`
+        : `there's no wagon ${i}: this is empty`);
     return i - 1;
   }
   step(c) {
@@ -395,7 +406,8 @@ export const FUNCS = {
   }], floor: [1, 1, ([a], m) => Math.floor(N(m, a, 'floor'))], abs: [1, 1, ([a], m) => Math.abs(N(m, a, 'abs'))],
   sqrt: [1, 1, ([a], m) => {
     if (N(m, a, 'sqrt') < 0) throw new Error('there\'s no square root of less than nought'); return Math.sqrt(a);
-  }], sin: [1, 1, ([a], m) => Math.sin(N(m, a, 'sin') * Math.PI / 180)], cos: [1, 1, ([a], m) => Math.cos(N(m, a, 'cos') * Math.PI / 180)], angle: [2, 2, ([x, y], m) => (Math.atan2(N(m, y, 'angle'), N(m, x, 'angle')) * 180 / Math.PI + 360) % 360],
+  }], sin: [1, 1, ([a], m) => Math.sin(N(m, a, 'sin') * Math.PI / 180)], cos: [1, 1, ([a], m) => Math.cos(N(m, a, 'cos') * Math.PI / 180)],
+    angle: [2, 2, ([x, y], m) => (Math.atan2(N(m, y, 'angle'), N(m, x, 'angle')) * 180 / Math.PI + 360) % 360],
   least: [2, 9, (a, m) => Math.min(...a.map((v) => N(m, v, 'least')))], most: [2, 9, (a, m) => Math.max(...a.map((v) => N(m, v, 'most')))],
   upper: [1, 1, ([a]) => say1(a).toUpperCase()], lower: [1, 1, ([a]) => say1(a).toLowerCase()], part: [3, 3, ([a, i, n], m) => {
     i = Math.max(1, Math.round(N(m, i, 'part'))) - 1; n = Math.max(0, Math.round(N(m, n, 'part')));
@@ -408,7 +420,8 @@ export const FUNCS = {
   }], join: [2, 2, ([a, b], m) => { m.train(a); return a.map((v) => show(v)).join(say1(b)); }],
   number: [1, 1, ([a]) => {
     if (typeof a === 'number') return a; const v = parseFloat(say1(a)); return Number.isFinite(v) && /^\s*[-+.\d]/.test(say1(a)) ? v : null;
-  }], letter: [1, 1, ([a], m) => String.fromCharCode(Math.max(32, Math.min(126, Math.round(N(m, a, 'letter')))))], code: [1, 1, ([a]) => (say1(a).length ? say1(a).charCodeAt(0) : 0)],
+  }], letter: [1, 1, ([a], m) => String.fromCharCode(Math.max(32, Math.min(126, Math.round(N(m, a, 'letter')))))], code: [1, 1, ([a]) => (say1(a).length
+    ? say1(a).charCodeAt(0) : 0)],
   copy: [1, 1, ([a]) => {
     const f = (v, d) => { if (d > 50) throw new Error('that train goes round in a circle'); return Array.isArray(v) ? v.map((q) => f(q, d + 1)) : v; };
     return f(a, 0);

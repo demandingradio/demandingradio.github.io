@@ -61,15 +61,15 @@ export function makeComputer(A) {
   let M = null, mine = false, mem = {}, defs = '', shownAt = 0;      // M: what's running; mine: it's the program (not a line from the prompt)
   const NAMES = { funcs: {}, cmds: {} }, host = { funcs: {}, cmds: {}, say: (s) => S.say(s) };
   // words the computer learnt later: a program that already has one as a name of its own keeps it
-  const LATER = ['spell', 'hear', 'saying'];
+  const LATER = ['spell', 'hear', 'saying', 'aloud'];
   function compileIt(src, known) {
-    const funcs = { ...NAMES.funcs }; for (const w of LATER) if (known.includes(w)) delete funcs[w];
+    const funcs = { ...NAMES.funcs }, cmds = { ...NAMES.cmds }, drop = (w) => { delete funcs[w]; delete cmds[w]; }; for (const w of LATER) if (known.includes(w)) drop(w);
     for (;;) {
-      try { return compile(src, { ...NAMES, funcs }, known); }
+      try { return compile(src, { ...NAMES, funcs, cmds }, known); }
       catch (e) {
-        const w = e instanceof Trouble && LATER.find((q) => funcs[q] && e.message.startsWith(`"${q}" is one of my own words`));
+        const w = e instanceof Trouble && LATER.find((q) => (funcs[q] || cmds[q]) && e.message.startsWith(`"${q}" is one of my own words`));
         if (!w) throw e;
-        delete funcs[w];
+        drop(w);
       }
     }
   }
@@ -91,7 +91,7 @@ export function makeComputer(A) {
     }
   }
   function finish(how) {
-    const m = M; M = null; speaker.hush(); mem = { ...mem, ...m.memory }; S.ink = 2; if (S.cx) S.newline(); S.bar(S.cy, 0);
+    const m = M; M = null; if (how === 'done') speaker.quiet(); else speaker.hush(); mem = { ...mem, ...m.memory }; S.ink = 2; if (S.cx) S.newline(); S.bar(S.cy, 0);
     if (how === 'trouble') {
       const n = m.trouble.line - (mine ? 0 : defs ? defs.split('\n').length : 0); S.ink = 3;
       if (mine) { E.bad = n - 1; E.y = clamp(n - 1, 0, E.lines.length - 1); E.x = E.lines[E.y].length; E.msg = `line ${n}: ${m.trouble.message}`; }

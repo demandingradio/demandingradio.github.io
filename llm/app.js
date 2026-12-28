@@ -6,6 +6,8 @@ import { compile, Machine, FUNCS, show } from './shunt.js';
 import { spell } from './spell.js';
 import { DISK, MADE } from './disk.js';
 import { hearing } from './hear.js';
+import { makeVoice } from './voice.js';
+import { elsewhere } from './elsewhere.js';
 
 const $ = (id) => document.getElementById(id), log = $('log'), q = $('q'), SAVE = 'pete_phone_notes', CHAT = 'pete_phone_chat';
 const plain = (s) => String(s).replace(/[\u2018\u2019]/g, '\'').replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\n -~]/g, '?');
@@ -33,6 +35,19 @@ function train(s) { write(`[${s}]\n`, 'train'); last = null; }
 let ear = null;
 import('./pete.js').then((m) => { ear = hearing(m.DRAWER, spell); }).catch(() => write('\nHis drawer of lines didn\'t load. Check the connection and open the page again.\n'));
 
+// ---------- his voice ----------
+// each line is worked out on your phone as he says it (voice.js). A page may make no sound until it's been touched, so he starts with your first line
+let sound = null;
+function wake() {
+  if (!sound) {
+    const Sound = window.AudioContext || window.webkitAudioContext; if (!Sound) return;
+    const a = new Sound(), f = a.createBiquadFilter(), g = a.createGain(); f.type = 'highpass'; f.frequency.value = 180; g.gain.value = 1.3; f.connect(g).connect(a.destination); sound = { a, to: f };
+  }
+  if (sound.a.state !== 'running') sound.a.resume().catch(() => { /* he stays quiet */ });
+}
+const voice = makeVoice({ sound: () => sound, work: elsewhere('voice-work.js', 180000) });
+function label() { const off = notes.pete_mute === true; $('voice').textContent = off ? 'Voice off' : 'Voice on'; $('voice').setAttribute('aria-pressed', String(!off)); }
+
 // ---------- a pretend train ----------
 const CARS = ['power and luggage', 'crew car', 'sleeper car 1', 'sleeper car 2', 'sleeper car 3', 'sleeper car 4', 'sleeper car 5', 'dining car', 'bar car', 'lounge car', 'games car', 'library car', 'fitness car', 'spa car', 'luxury suites 1', 'luxury suites 2', 'luxury suites 3', 'observatory car'];
 const HERE = 'observatory car', ABOARD = { June: 'lounge car', Odile: 'crew car', 'the barman': 'bar car', 'the pianist': 'lounge car', 'the butler': 'luxury suites 1', 'the waitress': 'dining car', 'the chef': 'dining car', 'the lady with the pencil': 'library car' };
@@ -48,7 +63,7 @@ const funcs = {
   who: ([c]) => { const L = Object.keys(ABOARD).filter((n) => ABOARD[n] === c); if (c === HERE) L.push('you'); return L; },
   where: ([w]) => (['you', 'me', 'i'].includes(show(w).toLowerCase()) ? HERE : ABOARD[person(w)] ?? null),
   planets: () => ['mars', 'venus', 'moon'], up: ([p]) => (p === 'venus' ? -4 : 20), pointing: () => [5.5, -5],
-  key: () => taps.shift() ?? null, held: () => false, timer: () => Math.round((performance.now() - t0) / 10) / 100, playing: () => false, look: () => 0,
+  key: () => taps.shift() ?? null, held: () => false, timer: () => Math.round((performance.now() - t0) / 10) / 100, playing: () => voice.playing, look: () => 0,
   hear: ([t, last]) => (ear ? ear.hear(show(t), last) : null), saying: ([n, x]) => (ear ? ear.lines(show(n), x) : []), kept: ([n, d = null]) => (show(n) in notes ? copy(notes[show(n)]) : d), spell: ([s, more]) => (ear && ear.knows(show(s).toLowerCase()) ? show(s) : spell(show(s), more)),
 };
 const said = {};
@@ -60,14 +75,14 @@ function toCars(what, c, v) {
 }
 const cmds = {
   clear: () => { if (carryOn) { carryOn = false; if (transcript) write('\n- - -\n\n', 'i1'); return; } log.textContent = ''; last = null; transcript = ''; stick = true; }, ink: ([c]) => { ink = Math.max(1, Math.min(3, c)); },
-  wait: ([s], m) => m.wait(s),
-  keep: ([n, v]) => { notes[show(n)] = copy(v ?? null); try { localStorage.setItem(SAVE, JSON.stringify(notes)); } catch (e) { /* no room, or not allowed: it forgets when the page closes */ } },
+  wait: ([s], m) => m.wait(s), aloud: ([s]) => voice.say(plain(show(s))), hush: () => voice.hush(),
+  keep: ([n, v]) => { notes[show(n)] = copy(v ?? null); label(); try { localStorage.setItem(SAVE, JSON.stringify(notes)); } catch (e) { /* no room, or not allowed: it forgets when the page closes */ } },
   lights: ([c, v]) => toCars('lamps', c, v === true || v === 1 ? 'on' : v ? Math.round(v * 100) + '%' : 'off'),
   blinds: ([c, v]) => toCars('blinds', c, v ? 'down' : 'up'),
   bell: () => train('the bell rings'), announce: ([s]) => train('loudspeaker: ' + plain(show(s)).slice(0, 120)),
 };
 // words the language has that do nothing here: how many things each takes
-const QUIET = { cursor: [2, 2], dot: [2, 2], draw: [4, 4], box: [4, 4], block: [4, 4], ring: [3, 3], disc: [3, 3], letters: [3, 4], shape: [3, 4], beep: [0, 2], hush: [0, 0], play: [1, 2], pause: [0, 0], point: [2, 2] };
+const QUIET = { cursor: [2, 2], dot: [2, 2], draw: [4, 4], box: [4, 4], block: [4, 4], ring: [3, 3], disc: [3, 3], letters: [3, 4], shape: [3, 4], beep: [0, 2], play: [1, 2], pause: [0, 0], point: [2, 2] };
 const NAMES = { funcs: {}, cmds: { ...QUIET } }, host = { funcs: {}, cmds: {}, say: (s) => write(plain(s)) };
 for (const n in QUIET) host.cmds[n] = () => {};
 for (const n in FUNCS) { NAMES.funcs[n] = FUNCS[n].slice(0, 2); host.funcs[n] = FUNCS[n][2]; }
@@ -95,10 +110,15 @@ requestAnimationFrame(frame);
 
 $('f').addEventListener('submit', (e) => {
   e.preventDefault(); const s = typed(q.value).slice(0, 200); q.focus();
-  if (!s) return; q.value = '';
+  if (!s) return; q.value = ''; send(s);
+});
+function send(s) {
+  wake();
   if (!M) { if (prog) begin(true, s); return; }
   if (M.state === 'ask') answer(s); else { next = s; taps.push('enter'); }
-});
+}
+// the button says it to him, so that he always knows which he is
+$('voice').addEventListener('click', () => send(notes.pete_mute === true ? 'voice on' : 'voice off')); label();
 // a tap on the chat hurries it up, as a key does on the train
 log.addEventListener('click', () => { if (M && M.state !== 'ask' && String(getSelection()) === '') taps.push('space'); });
 
@@ -107,7 +127,7 @@ let sure = 0;
 $('again').addEventListener('click', (e) => {
   const b = e.currentTarget;
   if (!sure) { b.textContent = 'Forget all?'; b.className = 'sure'; sure = setTimeout(calm, 3000); return; }
-  calm(); notes = {}; carryOn = false; try { localStorage.removeItem(SAVE); localStorage.removeItem(CHAT); } catch (x) { /* nothing to remove */ }
+  calm(); voice.hush(); notes = {}; label(); carryOn = false; try { localStorage.removeItem(SAVE); localStorage.removeItem(CHAT); } catch (x) { /* nothing to remove */ }
   cmds.clear(); if (prog) begin();
   function calm() { clearTimeout(sure); sure = 0; b.textContent = 'Start again'; b.className = ''; }
 });
@@ -120,7 +140,7 @@ $('copy').addEventListener('click', async (e) => {
 });
 
 // a phone may drop the page when you look at something else: keep the chat for when you come back
-document.addEventListener('visibilitychange', () => { if (document.hidden) keepChat(); }); addEventListener('pagehide', keepChat);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keepChat(); voice.hush(); } }); addEventListener('pagehide', keepChat);
 
 // iPhones lay the keyboard over the page, so fit the page to what's left showing
 const vv = window.visualViewport;

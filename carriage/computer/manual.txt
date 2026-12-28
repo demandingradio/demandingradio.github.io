@@ -304,6 +304,9 @@ The computer carries on while it plays. Say how many notes a minute if you want 
 |   wait 0.1
 | end
 `hush` stops it.
+The computer can talk as well as beep. `aloud` says something in its own voice, and carries on with the program while it does:
+| aloud "Tea is served in the bar car."
+`playing` is yes while it's talking too, and `hush` stops that as well. It reads what you give it, sums and all, but it learned English from a very small book.
 
 = A whole game
 Parcels are falling off the luggage rack. Catch them. Type it in, or find it in the box of disks under parcels.
@@ -475,5 +478,6 @@ If it doesn't stop, press F5.
 : key, held("a") | the keyboard
 : timer | seconds since the program started
 : beep, play, playing, hush | see Noises
+: aloud "hello" | it says it, in its own voice
 : keep "a", b | put something away for good
 : kept("a") | get it back

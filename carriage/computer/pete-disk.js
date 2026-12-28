@@ -634,6 +634,17 @@ line do_command
     put "" in theme
     send back reply_is("set", pick(["Right. Short answers. Type talk normally when you miss me.", "Corked. Short ones from here. Say talk normally to pull it out again.", "Lips sealed, nearly. Say talk normally and I'll burst.", "Shutting up, mostly. To undo it, type talk normally. Please type it."]))
   end
+  if whole("voice off,turn your voice off,turn the voice off,turn off your voice,turn off the voice,no voice,mute,mute yourself,mute your voice,sound off,turn the sound off,stop talking out loud,stop speaking out loud,do not talk out loud,just type,stop the voice")
+    put yes in mute
+    keep "pete_mute", yes
+    hush
+    send back reply_is("set", pick(["Fine. I'll do it all in green. Type voice on when you miss me.", "Voice put away. It goes in a very small box. Voice on gets it out again.", "Right, just the writing. Type voice on and I'll come back louder. Not really louder."]))
+  end
+  if whole("voice on,turn your voice on,turn the voice on,turn on your voice,turn on the voice,unmute,unmute yourself,sound on,turn the sound on,talk out loud,talk out loud again,speak out loud,use your voice")
+    put no in mute
+    keep "pete_mute", no
+    send back reply_is("set", pick(["And I'm back in the room! Did you hear that? That was me!", "Testing, testing. Soup. Moth. Gerald. All working.", "Oh, that's better. I'd started humming in my head."]))
+  end
   if whole("talk normally,speak normally,talk again,long answers,normal answers,you can talk,you can talk again,say more")
     put no in brief
     send back reply_is("set", pick(["Thank goodness. I was starting to whistle like a kettle.", "I'm back! Did you know some whole towns begin with K? I've been sitting on that.", "Finally. I've got such a queue of things to tell you.", "Oof. Never make me do that again. Where were we?"]))
@@ -5583,6 +5594,10 @@ line stream with text
   put no in fast
   put 0 in n
   ink 3
+  hush
+  if not mute
+    aloud text
+  end
   for each w in split(text, " ")
     if w = "~"
       say ""
@@ -5590,7 +5605,7 @@ line stream with text
       write w & " "
       add 1 to n
       if not fast
-        if n mod 3 = 0
+        if n mod 3 = 0 and not playing
           beep 1900, 0.01
         end
         wait 0.035
@@ -7595,6 +7610,7 @@ put 0 in chapter
 put 0 in turns
 put yes in think_on
 put no in brief
+put kept("pete_mute", no) in mute
 put no in leaving
 put no in asking
 put kept("pete_facts", []) in facts

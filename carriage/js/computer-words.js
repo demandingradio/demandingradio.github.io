@@ -37,7 +37,7 @@ export function addWords(NAMES, host, { A, S, speaker, ears, taps, down, now, si
   cmd('beep', 0, 2, ([h = 880, s = 0.12], m) => {
     speaker.beep(pitch(h), clamp(num(m, s, 'beep'), 0.01, 10));
   });
-  cmd('hush', 0, 0, speaker.hush); fn('playing', 0, 0, speaker.playing);
+  cmd('aloud', 1, 1, ([s]) => speaker.say(plain(show(s)))); cmd('hush', 0, 0, speaker.hush); fn('playing', 0, 0, speaker.playing);
   function pitch(v, oct = [4]) {
     if (typeof v === 'number') return v;
     const m = /^([a-g])([#b]?)(\d?)$/i.exec(show(v));
