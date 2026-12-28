@@ -79,11 +79,13 @@ export function makeJuneDay({ ctx, me }) {
   }
   const SPOTS = new Map(); for (const e of [...DAY, JIGSAW]) SPOTS.set(e[2], e[5].map(resolveSpot).filter(Boolean));
   function chooseSpot(e) {
+    if (e.spot) return e.spot;                          // (she's come to play you at something: outings.js)
     const spots = SPOTS.get(e[2]) || [], ps = yourSeat(ctx.P);
     return spots.find((s) => !(s.src && ps === s.src)) || spots[0];
   }
   // where she should be: where her day has her now, or its next place if she must set off now to be there in time
   function wanted(h, day) {
+    if (me.outing) return me.outing;
     const rainy = ['rain', 'drizzle'].includes(ctx.getWeather()), now = dayAt(h, day, rainy);
     const row = now === JIGSAW ? DAY.find((e) => e[2] === 'fire') : now, next = DAY[(DAY.indexOf(row) + 1) % DAY.length],
       z = (SPOTS.get(next[2])[0] || {}).z ?? BED.z;

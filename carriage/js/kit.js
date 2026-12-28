@@ -21,7 +21,7 @@ const GROUND = new Set(['toolbox', 'basket', 'case', 'shoebox', 'linen', 'bag'])
 const LOW = new Set(['polishtin', 'chalkcloth', 'logbookby', 'sewingbox', 'spannerlaid', 'filmkit', 'photograph', 'papers', 'booklaid', 'mat', 'notelaid', 'biscuittin', 'towelslaid']);
 const FLOOR = { floor: [[0.2, 0.46], [0.2, -0.46]], stand: [[0.5, 0.4]], foot: [[0.62, 0]], under: [[0, 0]], hang: [[0.62, 0]] };
 
-export function makeKit({ scene, train, cast, getHours, day, flag, june }) {
+export function makeKit({ scene, train, cast, getHours, day, flag, june, outings }) {
   const root = new THREE.Group(); root.name = 'what people have with them'; scene.add(root); const drawn = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), full = new THREE.Vector3(1, 1, 1);
   const TABLES = train.cars.flatMap((c) => c.items.filter((i) => i.type === 'table').map((t) => ({ ...t, car: c.k })));
   // everything put down is drawn in two goes, the solid and the clear, whatever there is of it: each kind of thing goes in the first time it's wanted
@@ -47,7 +47,8 @@ export function makeKit({ scene, train, cast, getHours, day, flag, june }) {
   const known = new Map();
   // where they are has these, the best first: [x, y, z, 1 if it's in front of them]
   function surfaceAt(me) {
-    const seat = me.pose === 'seat' && me.seat && me.seat.src, x = seat ? seat.near.x : me.x, z = seat ? seat.near.z : me.z, k = x.toFixed(1) + ',' + z.toFixed(1); if (known.has(k)) return known.get(k);
+    const seat = me.pose === 'seat' && me.seat && me.seat.src; if (seat && seat.board) return [];      // (at a games table there's a game on it: their things go beside them)
+    const x = seat ? seat.near.x : me.x, z = seat ? seat.near.z : me.z, k = x.toFixed(1) + ',' + z.toFixed(1); if (known.has(k)) return known.get(k);
     let best = null, bd = 0.35; for (const s of SURFACES[carAt(z)] || []) { if (!!s[3] !== !!seat) continue; const d = Math.hypot(s[0] - x, s[1] - z); if (d < bd) { bd = d; best = s; } }
     let pts = best ? best[4].map(([a, y, b, f]) => [best[0] + a / 100, y / 1000, best[1] + b / 100, f]) : [];
     if (soft(me)) { const T = lowTable(me); pts = T ? near(T, x, z).map(([a, b]) => [a, T.h + 0.001, b, 0]) : []; }
@@ -71,7 +72,7 @@ export function makeKit({ scene, train, cast, getHours, day, flag, june }) {
   const place = (c) => { const w = c.me.row && c.me.row[4].walk; return c.place ? c.place() : w ? c.me.row[2] : c.me.row[2]; };
   const always = (c, p) => { const s = new Set([...ROOMS.any, ...(ROOMS[p] || []), ...(WORN[c.id] || [])]); if (c.id === 'bert' && c.mem.seen.bert_s_after_saw_miriam) s.add('scarf'); if (c.id === 'odile' && p !== 'own') s.add('hat'); if (p === 'bar' || p === 'piano') for (const t of ROOMS[p === 'bar' ? 'piano' : 'bar']) s.add(t); return s; };
   // (what they hold: the kit's, or else what their day gives them, unless they've the like of it by them)
-  function inHand(c) { const K = kitFor(c.id, c.me.row[3], c.me.row[2], flag), p = c.me.row[4].prop, by = K.by.some((n) => ['glass', 'cup', 'stand'].includes((THINGS[n] || {}).how)); return { K, hold: K.hold || (by && DRINKS.includes(p) ? null : p || null) }; }
+  function inHand(c) { if (outings && (outings.row(c.id) && outings.what(c.id) !== 'cards' || outings.at === 'poker' && ['poker', 'banking'].includes(c.me.row[3]))) return { K: { hold: null, by: [] }, hold: null }; const K = kitFor(c.id, c.me.row[3], c.me.row[2], flag), p = c.me.row[4].prop, by = K.by.some((n) => ['glass', 'cup', 'stand'].includes((THINGS[n] || {}).how)); return { K, hold: K.hold || (by && DRINKS.includes(p) ? null : p || null) }; }
   function kitOf(c) {
     const me = c.me, row = me.row, act = row[3], h = getHours(), d = day(), { K, hold } = inHand(c), out = { hold, laid: [], has: always(c, row[2]) };
     const seated = me.pose === 'seat', yaw = seated && me.seat ? me.seat.src.face : me.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx, toMe = yaw + Math.PI, used = [];
@@ -86,6 +87,7 @@ export function makeKit({ scene, train, cast, getHours, day, flag, june }) {
       if (h >= 17.5 || h < 1) out.has.add('candle'); side = [[-0.175, 0.085], [-0.175, -0.07], [0.17, -0.06]].map(([a, b]) => [x + rx * a + fx * b, y, z + rz * a + fz * b, 1]); }
     }
     let pts = side || surfaceAt(me); if (!pts.length && seated && (row[2] === 'cards' || row[2] === 'games')) { const t = tableFor(me); if (t) pts = near(t, me.x + fx * 0.4, me.z + fz * 0.4).map(([a, b], i) => [a, t.h + 0.004, b, i ? 0 : 1]); }
+    if (train.boards) pts = pts.filter((p) => !train.boards.some(([x, z, rx1, rz1]) => Math.abs(p[0] - x) < rx1 && Math.abs(p[2] - z) < rz1));          // (not on somebody's game)
     const front = pts.find((p) => p[3] && p[1] > 0.6 && p[1] < 1.1), flat = hold && THINGS[hold] && (THINGS[hold].how === 'write' || !HELD.has(THINGS[hold].how));
     if (flat && !T && front && seated) { lay(hold, front[0], front[1] + 0.0015, front[2]); out.hold = null; }
     else if (hold) { if (THINGS[hold] && !HELD.has(THINGS[hold].how)) { K.by.includes(hold) || K.by.unshift(hold); out.hold = null; } else said(out.has, hold); }

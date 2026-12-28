@@ -26,6 +26,12 @@ import { castFurniture } from './cast-furniture.js';
 import { buildUse } from './use.js';
 import { Weather, WX_U, STATES } from './weather.js';
 import { makeYou } from './you.js';
+import { makePurse } from './purse.js';
+import { makeRatings } from './ratings.js';
+import { makeOutings } from './outings.js';
+import { makeDealings } from './dealings.js';
+import { makeJourney } from './journey.js';
+import { makeSleepers } from './sleepers.js';
 import { makeToy } from './toy.js';
 import { makeScope } from './scope.js';
 import { makeComputer } from './old-computer.js';
@@ -86,6 +92,9 @@ let crash = null, skyArt = null, laid = null;      // the train crash, once it h
 let film = null, dawn = 0.35;       // the film before the game (opening.js); how dark the picture is until you begin
 let inTunnel = 0;
 const you = makeYou((a, b) => toast(a, b));       // your energy, and what you've had to drink (you.js)
+// how long till the crash (journey.js): not while you're a mouse, or have let go of the game
+const journey = makeJourney({ day: () => (wife ? wife.mem.day : 0), hour: () => hours, clear: () => started && locked && !(mice && mice.on) && !(cards && cards.on), crash: () => setOff() });
+const purse = makePurse(), ratings = makeRatings(); let outings = null, dealings = null, cards = null;       // your money; how good everybody is at chess and cards; who's away from their day to play you
 const tmpV = new THREE.Vector3(), handsFree = () => !hand || hand.G.at === 'table', reading = () => !!(lib && lib.reading), atTV = () => !!(tv && tv.on);
 // something that has you, and your keys: a book, a menu, a machine, somebody talking
 const busy = () => reading() || !!(use && use.busy()) || !!(mice && mice.on), free = () => handsFree() && !atTV() && !busy();
@@ -343,7 +352,7 @@ async function boot() {
   toy = makeToy({ scene, train, room, post, renderer, P, cam, cast: () => cast, june: () => wife, freeHands: () => use.freeHands(), play: (k) => use.play(k) });
   scope = makeScope({ scene, toast, train, renderer, exposure: () => frame.exp || 1, P, weather, getHours: () => hours,
     setHours: (h) => { hours = h; }, freeHands: () => use.freeHands(), fx: () => use.fx });
-  computer = makeComputer({ train, P, sitDown, standUp, scope, weather, exposure: () => frame.exp || 1, getHours: () => hours,
+  computer = makeComputer({ ratings, journey, train, P, sitDown, standUp, scope, weather, exposure: () => frame.exp || 1, getHours: () => hours,
     speed: () => speed, cast: () => cast, june: () => wife, taken: (s) => (cast ? cast.inSeat(s) : null), snd: () => snd,
     fx: () => use.fx, use: () => use, freeHands: () => use.freeHands(), say: toast, help: () => updateHelp() });
   books = makeOwnBooks({ scene, train, room, cam, P, lib: () => lib, free: () => started && locked && free() && !hand.G.swap
@@ -374,15 +383,20 @@ async function boot() {
   hand = await makeGameBoy({ scene, cam, room, keys, toast, sfx, help: updateHelp, freeHands: () => use && use.freeHands() });
   shine = makeReflections(renderer, scene, room);
   room.group.traverse((o) => { if (o.material && o.material.userData && o.material.userData.isWindow) glassMat = o.material; });
+  outings = makeOutings({ cast: () => cast, june: () => wife, train, getHours: () => hours });
   use = buildUse(scene, train, room,
-    { you, toy, scope, computer, typewriter, books, taken: (s) => (cast ? cast.inSeat(s) : null), met: (id) => !!(cast && cast.knows(id)), P, cam,
+    { cards: () => cards, talking: () => talking(), you, toy, scope, computer, typewriter, books, taken: (s) => (cast ? cast.inSeat(s) : null), met: (id) => !!(cast && cast.knows(id)), P, cam, purse, ratings, outings, cast: () => cast, june: () => wife,
       keys, sitDown, standUp, toast, snd: () => snd, getHours: () => hours, setHours: (h) => { hours = h; },
       help: () => updateHelp() });
+  cards = makeSleepers({ ratings, outings, purse, fx: () => use.fx, toast, day: () => (wife ? wife.mem.day : 1), knows: (id) => id === 'june' || !!(cast && cast.knows(id)), help: () => updateHelp(),
+    // (what's going by when you begin is what's really going by)
+    outside: () => (inTunnel > 0.5 ? 'tunnel' : { fog: 'fog', mist: 'fog', snow: 'snow', storm: 'thunder', thunder: 'thunder' }[weather.name] || (speed < 2 ? 'station' : weather.name === 'clear' && (hours > 21 || hours < 4) ? 'moon' : 'fields')) });
+  dealings = makeDealings({ outings, ratings, purse, use: () => use, toast, P, standUp, sitDown, day: () => (wife ? wife.mem.day : 1), cards: () => cards });
   mice = makeMice({ scene, train, renderer, post, cam, P, keys, settings, collide, cast: () => cast, june: () => wife, snd: () => snd, help: updateHelp,
     started: () => started, running: () => locked, free: () => locked && free() && !hand.G.swap && !talking(), freeHands: () => use.freeHands() });
   status('your wife is getting ready'); await nextFrame();
   try {
-    const ctx = { scene, train, room, use, P, cam, renderer, getHours: () => hours, getWeather: () => weather.name, getTunnel: () => inTunnel > 0.5,
+    const ctx = { scene, train, room, use, P, cam, renderer, outings, purse, ratings, dealings: () => dealings, getHours: () => hours, getWeather: () => weather.name, getTunnel: () => inTunnel > 0.5,
       busy: () => !free(), sfx, onTalk: updateHelp, getOutside: (z) => outOfWindow(world, z),
       you: () => { const y = new Set(); y.add(P.mode === 'sit' ? 'sitting' : 'standing'); if (keys.has('KeyC') && P.mode !== 'sit') y.add('crouching');
         if ((lib && lib.carrying !== null) || (books && books.carrying)) y.add('book');
@@ -477,6 +491,7 @@ function placeCamera(dt, jolt, sway) {
   const [yaw, pitch] = tv ? tv.aim(P.yaw, P.pitch) : [P.yaw, P.pitch];
   cam.rotation.set(pitch + jolt.p * calm, yaw + (jolt.yaw || 0) * calm, sway * calm);
   if (toy) toy.place(cam);
+  if (use) use.boards.place(cam);
   if (scope) scope.place(cam);
   if (computer) computer.place(cam);
   if (typewriter) { typewriter.place(cam); books.place(cam); }
@@ -499,6 +514,7 @@ function frame(ms) {
   const dh = dt / 180 * (keys.has('KeyT') && handsFree() ? 40 : 1);
   hours = (hours + dh) % 24;
   weather.update(dh, hours);
+  if (started && !crash) { journey.update(dt); if (wife) ratings.day(wife.mem.day); }
   if (started) { if (!(mice && mice.on)) move(dt); you.update(dt, dh, use && use.gym ? use.gym.eff : 0); }
   you.show(started && free());
   // the carriage's movement: a slow roll, a lateral sway, and a knock at each rail joint under the near bogie
@@ -597,7 +613,7 @@ function frame(ms) {
 boot().catch((e) => { $('loading').classList.add('wrong'); document.body.classList.remove('film'); $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
 // a handle for testing from the console
 window.CARRIAGE = {
-  you, settings, P, keys, post, renderer, scene, cam, weather, sitDown, standUp,
+  you, purse, ratings, get outings() { return outings; }, get dealings() { return dealings; }, get journey() { return journey; }, get cards() { return cards; }, settings, P, keys, post, renderer, scene, cam, weather, sitDown, standUp,
   get room() { return room; }, get train() { return train; }, get world() { return world; }, get use() { return use; }, get lib() { return lib; },
   get cast() {
     return cast;

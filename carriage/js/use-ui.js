@@ -1,5 +1,5 @@
-// Carriage: the paper things you hold up to read and choose from (menus, a chess board, a hand of cards,
-// a postcard), and the little readouts at the edge of the view. While one is open the mouse moves a
+// Carriage: the paper things you hold up to read and choose from (menus, a
+// postcard), and the little readouts at the edge of the view. While one is open the mouse moves a
 // pointer over it instead of turning your head (the pointer stays locked to the page throughout).
 const css = `
 #usePanel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 15; max-height: 86vh; overflow: auto;
@@ -13,24 +13,13 @@ const css = `
 #usePanel .it small { display: block; color: #6a5434; font-style: italic; font-size: 12.5px; }
 #usePanel .it .r { color: #7a5424; white-space: nowrap; font-size: 13px; }
 #usePanel [data-act].hot { background: rgba(140,100,40,.18); outline: 1px solid rgba(140,100,40,.5); }
+#usePanel .it.dear { opacity: .5; }
 #usePanel .btns { display: flex; justify-content: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
 #usePanel .btn { border: 1px solid #8a6a3a; padding: 5px 16px; letter-spacing: .12em; font-size: 13px; text-transform: uppercase; background: rgba(255,255,255,.35); }
 #usePanel .btn.dim { opacity: .45; }
 #usePanel .note { text-align: center; color: #6a5434; font-size: 13px; margin-top: 10px; font-style: italic; }
 #usePanel .keys { text-align: center; color: #8a7450; font: 11px/1.6 ui-monospace, Consolas, monospace; margin-top: 12px; }
 #usePanel textarea { width: 100%; box-sizing: border-box; height: 150px; resize: none; background: rgba(255,255,255,.45); border: 1px solid #b89a62; font: italic 17px/1.5 Georgia, serif; color: #1a1208; padding: 10px; outline: none; }
-#usePanel .board { display: grid; grid-template-columns: repeat(8, 46px); margin: 6px auto; width: 368px; border: 6px solid #4a2c14; }
-#usePanel .sq { width: 46px; height: 46px; display: grid; place-items: center; font-size: 34px; line-height: 1; user-select: none; }
-#usePanel .sq.l { background: #e8d4a8; } #usePanel .sq.d { background: #9a6a3c; }
-#usePanel .sq.sel { box-shadow: inset 0 0 0 3px #2a6a2a; } #usePanel .sq.tgt::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: rgba(30,80,30,.55); position: absolute; }
-#usePanel .sq { position: relative; } #usePanel .sq.last { box-shadow: inset 0 0 0 3px rgba(200,150,40,.75); }
-#usePanel .sq .w { color: #fffaf0; text-shadow: 0 0 2px #000, 0 1px 2px #000; } #usePanel .sq .b { color: #140c06; text-shadow: 0 0 2px rgba(255,240,210,.6); }
-#usePanel .cards { display: flex; gap: 10px; justify-content: center; margin: 10px 0 4px; }
-#usePanel .card { width: 64px; height: 92px; border-radius: 6px; background: #fffdf6; border: 1px solid #6a5434; display: flex; flex-direction: column; justify-content: space-between; padding: 5px 7px; font-size: 20px; box-sizing: border-box; box-shadow: 0 2px 4px rgba(0,0,0,.25); }
-#usePanel .card .s { font-size: 30px; text-align: center; } #usePanel .card.red { color: #a8182a; } #usePanel .card.back { background: repeating-linear-gradient(45deg, #2a4a6a 0 6px, #1d3450 6px 12px); }
-#usePanel .card.held { transform: translateY(-10px); box-shadow: 0 0 0 3px #2a6a2a, 0 6px 8px rgba(0,0,0,.3); }
-#usePanel .card .hl { font-size: 10px; letter-spacing: .1em; text-align: center; color: #2a6a2a; height: 12px; }
-#usePanel table.pay { margin: 6px auto 0; font-size: 12.5px; border-collapse: collapse; } #usePanel table.pay td { padding: 1px 10px; } #usePanel table.pay tr.win { background: rgba(40,110,40,.2); }
 #useCursor { position: fixed; width: 14px; height: 14px; margin: -2px 0 0 -2px; z-index: 16; pointer-events: none; display: none;
   background: conic-gradient(from 135deg at 2px 2px, #fff 0 45deg, transparent 0); filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 #useCursor.on { display: block; }

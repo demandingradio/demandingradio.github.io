@@ -319,6 +319,389 @@ say ""
 say "It's twenty-one minutes past three."
 say ""
 say "You did it in", goes, "goes."` },
+{ name: 'chess', note: 'play it, and find out about the club', text: `# chess: against the computer, as good or as bad as you like.
+# Arrows and space. The club's book is in here somewhere
+put 24 in size
+put 6 in left
+put 30 in top
+put "abcdefgh" in files
+
+# the men, a dot at a time. The black ones are the same, hollowed out
+put ["p", "n", "b", "r", "q", "k"] in kinds
+put [] in solid
+couple ["...###...", "..#####..", "..#####..", "...###...", "...###...", "..#####..", ".#######.", ".#######."] to solid
+couple ["...##.#..", "..######.", ".########", ".####.###", "...####..", "..####...", ".#######.", ".#######."] to solid
+couple ["....#....", "...###...", "..##.##..", "..#...#..", "..##.##..", "...###...", ".#######.", ".#######."] to solid
+couple [".##.#.##.", ".#######.", "..#####..", "..#####..", "..#####..", "..#####..", ".#######.", ".#######."] to solid
+couple ["#...#...#", "##.###.##", "#########", ".#######.", "..#####..", "..#####..", ".#######.", ".#######."] to solid
+couple ["....#....", "...###...", "....#....", ".###.###.", "#########", ".#######.", "..#####..", ".#######."] to solid
+
+line hollow with a
+  own out, row, r, c, d
+  put [] in out
+  for r from 1 to length(a)
+    put "" in row
+    for c from 1 to 9
+      put part(a[r], c, 1) in d
+      if d = "#" and r > 1 and r < length(a) and c > 1 and c < 9
+        if part(a[r], c - 1, 1) = "#" and part(a[r], c + 1, 1) = "#" and part(a[r - 1], c, 1) = "#" and part(a[r + 1], c, 1) = "#"
+          put "." in d
+        end
+      end
+      put row & d in row
+    end
+    couple row to out
+  end
+  send back out
+end
+put [] in empty
+for each a in solid
+  couple hollow(a) to empty
+end
+
+line name with x, y
+  send back part(files, x, 1) & (9 - y)
+end
+line man with g, x, y
+  send back part(g, (y - 1) * 8 + x, 1)
+end
+line white with p
+  send back code(p) < 97 and p <> "."
+end
+
+line board
+  own x, y, p, k, sx, sy
+  clear
+  ink 3
+  letters "THE LONG LINE CHESS CLUB" at left, 8
+  ink 1
+  box left - 2, top - 2, size * 8 + 3, size * 8 + 3
+  for y from 1 to 8
+    for x from 1 to 8
+      put left + (x - 1) * size in sx
+      put top + (y - 1) * size in sy
+      if (x + y) mod 2 = 0
+        ink 1
+        block sx, sy, size - 1, size - 1
+      end
+      put man(game, x, y) in p
+      if p <> "."
+        put find(lower(p), kinds) in k
+        if white(p)
+          ink 0
+          block sx + 2, sy + 2, 20, 19
+          ink 3
+          shape solid[k] at sx + 3, sy + 3, 2
+        else
+          ink 0
+          block sx + 2, sy + 2, 20, 19
+          ink 2
+          shape empty[k] at sx + 3, sy + 3, 2
+        end
+      end
+      if name(x, y) = held_
+        ink 3
+        box sx, sy, size - 1, size - 1
+        box sx + 1, sy + 1, size - 3, size - 3
+      end
+      if held_ <> "" and find(held_ & name(x, y), can) > 0
+        ink 3
+        disc sx + 11, sy + 11, 2
+      end
+    end
+  end
+  ink 3
+  box left + (cx - 1) * size - 1, top + (cy - 1) * size - 1, size + 1, size + 1
+  ink 2
+  letters "you are white" at 212, 34
+  letters "strength " & strong at 212, 48
+  put 70 in sy
+  for each p in part(told, most(1, length(told) - 11), 12)
+    letters p at 212, sy
+    add 10 to sy
+  end
+  ink 3
+  letters news at 212, 200
+  ink 1
+  letters "q gives up" at 212, 214
+end
+
+line play_it
+  own k, mv, n, says
+  put chessmen in game
+  put 5 in cx
+  put 7 in cy
+  put "" in held_
+  put [] in told
+  put 0 in n
+  forever
+    # you
+    put chessmoves(game) in can
+    put chesssays(game) in says
+    if says = "mate" or says = "stalemate"
+      put says in news
+      if says = "mate"
+        put "It wins." in news
+      end
+      leave
+    end
+    put "your move" in news
+    if says = "check"
+      put "check" in news
+    end
+    put "" in mv
+    run board
+    while mv = ""
+      put key in k
+      if k is not nothing
+        if k = "left"
+          put most(1, cx - 1) in cx
+        else if k = "right"
+          put least(8, cx + 1) in cx
+        else if k = "up"
+          put most(1, cy - 1) in cy
+        else if k = "down"
+          put least(8, cy + 1) in cy
+        else if k = "q"
+          put "you gave up" in news
+          put "gone" in mv
+        else if k = "space" or k = "enter"
+          if held_ <> "" and find(held_ & name(cx, cy), can) > 0
+            put held_ & name(cx, cy) in mv
+            put "" in held_
+          else if white(man(game, cx, cy))
+            put name(cx, cy) in held_
+          else
+            put "" in held_
+          end
+        end
+        if mv = ""
+          run board
+        end
+      end
+      wait 0.02
+    end
+    if mv = "gone"
+      leave
+    end
+    put chessafter(game, mv) in game
+    add 1 to n
+    couple n & " " & mv to told
+    beep 620, 0.04
+    # the computer
+    put chesssays(game) in says
+    if says = "mate" or says = "stalemate"
+      put says in news
+      if says = "mate"
+        put "You win!" in news
+      end
+      leave
+    end
+    put "thinking" in news
+    run board
+    wait 0.4
+    put nothing in mv
+    while mv is nothing
+      put chessthink(game, strong) in mv
+      wait 0.1
+    end
+    put chessafter(game, mv) in game
+    put told[length(told)] & " " & mv in told[length(told)]
+    beep 420, 0.04
+  end
+  run board
+  wait 0.5
+  pause
+end
+
+line book
+  own all, from_, n, k, r
+  put standings("chess") in all
+  put 1 in from_
+  forever
+    clear
+    ink 3
+    say " THE MEMBERS' BOOK. Not to be left lying about."
+    ink 1
+    say ""
+    for n from 0 to 17
+      put from_ + n in r
+      if r <= length(all)
+        ink 2
+        if all[r][1] = "you"
+          ink 3
+        end
+        cursor 2, 3 + n
+        write part("  " & r, length("  " & r) - 1, 2) & "  " & part(all[r][1], 1, 9)
+        cursor 16, 3 + n
+        write all[r][2]
+        ink 1
+        cursor 22, 3 + n
+        write part(all[r][3], 1, 31)
+      end
+    end
+    cursor 2, 23
+    ink 1
+    write "down and up turn the page. q shuts it"
+    put nothing in k
+    while k is nothing
+      wait 0.05
+      put key in k
+    end
+    if k = "down" and from_ + 18 <= length(all)
+      add 18 to from_
+    else if k = "up"
+      put most(1, from_ - 18) in from_
+    else if k = "q" or k = "enter" or k = "space"
+      leave
+    end
+  end
+end
+
+line club
+  own k
+  clear
+  ink 3
+  say " ABOUT THE CLUB"
+  ink 2
+  say ""
+  say " The Long Line Chess Club meets in the games car,"
+  say " mornings, at the board by the window. Anybody"
+  say " aboard may be asked for a game, and nobody has"
+  say " ever been known to refuse one."
+  say ""
+  say " A good win counts for more than an easy one, and"
+  say " losing to somebody better than you costs very"
+  say " little. The secretary writes it all down."
+  say ""
+  say " Members are asked not to look in the book."
+  say ""
+  ink 1
+  say " It is under B."
+  forever
+    put key in k
+    if k = "b"
+      run book
+      leave
+    else if k is not nothing
+      leave
+    end
+    wait 0.05
+  end
+end
+
+put kept("chess strength", 1000) in strong
+put "" in news
+forever
+  clear
+  ink 3
+  letters "CHESS" at 100, 28, 4
+  shape solid[6] at 40, 24, 4
+  shape empty[6] at 240, 24, 4
+  ink 2
+  letters "1   play" at 100, 100
+  letters "2   about the club" at 100, 118
+  letters "q   leave" at 100, 136
+  ink 3
+  letters "how strong:  < " & strong & " >" at 100, 166
+  ink 1
+  letters "left and right change it. 400 is easy" at 46, 196
+  wait 0.05
+  put key in k
+  if k = "left"
+    put most(400, strong - 100) in strong
+    keep "chess strength", strong
+  else if k = "right"
+    put least(2200, strong + 100) in strong
+    keep "chess strength", strong
+  else if k = "1" or k = "enter" or k = "space"
+    run play_it
+  else if k = "2"
+    run club
+  else if k = "q"
+    clear
+    ink 3
+    stop
+  end
+end` },
+{ name: 'endgame', note: 'how long the journey is', text: `# endgame: how long the journey is. It has one setting
+line days_ with n
+  if n = 0
+    send back "TODAY"
+  else if n = 1
+    send back "TOMORROW"
+  end
+  send back n & " DAYS"
+end
+
+put enddays in n
+put "" in typed
+put no in changed
+forever
+  clear
+  ink 1
+  box 20, 20, 280, 200
+  ink 3
+  letters "ENDGAME" at 107, 34, 3 - 1
+  ink 2
+  letters "this journey ends in" at 100, 76
+  ink 3
+  if typed <> ""
+    put typed & "_" in t
+  else
+    put days_(n) in t
+  end
+  letters t at 160 - length(t) * 9, 98, 3
+  ink 1
+  letters "at some hour of that day, and no telling when" at 28, 140
+  letters "left and right, or type it. Enter sets it" at 40, 178
+  letters "q leaves it as it was" at 98, 192
+  if changed
+    ink 2
+    letters "not set yet" at 128, 156
+  end
+  wait 0.05
+  put key in k
+  if k is not nothing
+    if k = "left"
+      put most(0, n - 1) in n
+      put "" in typed
+      put yes in changed
+    else if k = "right"
+      put least(9999, n + 1) in n
+      put "" in typed
+      put yes in changed
+    else if k = "backspace"
+      put part(typed, 1, most(0, length(typed) - 1)) in typed
+    else if find(k, "0123456789") > 0 and length(k) = 1 and length(typed) < 4
+      put typed & k in typed
+      put yes in changed
+    else if k = "enter"
+      if typed <> ""
+        put number(typed) in n
+      end
+      endin n
+      beep 220, 0.4
+      clear
+      ink 3
+      letters "SET." at 124, 90, 3
+      ink 2
+      put "The journey ends " & lower(days_(n)) & "." in t
+      if n > 1
+        put "The journey ends in " & n & " days." in t
+      end
+      letters t at 160 - length(t) * 3, 130
+      wait 2
+      clear
+      ink 3
+      stop
+    else if k = "q"
+      clear
+      ink 3
+      stop
+    end
+  end
+end` },
 { name: 'pete', note: 'he knows everything. Ask him', text: PETE },
 { name: 'barbell', note: 'rings when somebody goes in the bar', text: `# barbell: leave this running, and go for a walk
 clear
@@ -596,7 +979,7 @@ line listen with name_, n, d, hz
   end
 end
 
-line hear
+line hearing
   put [] in later
   for each e in coming
     if timer >= e[1]
@@ -692,7 +1075,7 @@ line call
       block f[2], f[3], s, s
     end
     put new_ in front
-    run hear
+    run hearing
   end
   # rays that got out of the mouth find the stars
   for each q in rays
@@ -827,7 +1210,7 @@ forever
   if length(cloud) > 0
     put least(3, floor((timer - heard) / 7)) in faded
   end
-  run hear
+  run hearing
   if moved or faded <> was
     run paint
   end

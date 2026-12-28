@@ -53,6 +53,13 @@ export const CABINET = [
     ['Sherry', 'a fino, chilled', 'port', { col: 0xd8b060, abv: 0.6 }]]],
 ];
 
+// what it costs, in pounds (what isn't here is free: your own cabinet and decanter, the tea in the crew mess)
+const PRICE = { 'Consommé': 9, 'Cream of watercress': 8, Mulligatawny: 9, 'Dover sole': 38, 'Saddle of lamb': 32, 'Beef Wellington': 36, 'Wild mushroom pie': 24, 
+  'Treacle tart': 9, 'Crème brûlée': 10, Stilton: 11, 'A glass of claret': 14, 'A glass of Chablis': 12, 'A glass of port': 9, 
+  Coffee: 3, 'A pot of tea': 4, 'Iced water': 0, Martini: 13, Negroni: 12, 'Old Fashioned': 13, Manhattan: 13, Sidecar: 14, 
+  'French 75': 15, Gimlet: 12, 'Whisky Sour': 12, 'Gin and tonic': 9, 'A pint of bitter': 6, 'A single malt': 11, 'Lime and soda': 2, 
+  'Hot chocolate': 4 };
+
 // ctx: { scene, cam, ui, fx, A, seen(z): whether the car there is one you can see }
 export function makeFood(ctx) {
   const { scene, cam, ui, fx, A, seen } = ctx;
@@ -254,18 +261,21 @@ export function makeFood(ctx) {
   }
   // the menu: a card of sections and lines; taking a line orders it
   function menu(title, sub, sections, onPick, note) {
+    const cost = (it) => PRICE[it[0]] ?? (it[3] && it[3].price), cash = A.purse.cash;
     let html = `<h2>${esc(title)}</h2><div class="sub">${esc(sub)}</div>`;
     sections.forEach(([h, items], si) => {
       html += `<h3>${esc(h)}</h3>`;
       items.forEach((it, ii) => {
-        html += `<div class="it" data-act="${si}.${ii}"><span>${esc(it[0])}${it[1] ? `<small>${esc(it[1])}</small>` : ''}</span></div>`;
+        const c = cost(it); html += `<div class="it${c > cash ? ' dear' : ''}" data-act="${si}.${ii}"><span>${esc(it[0])}${it[1] ? `<small>${esc(it[1])}</small>` : ''}</span>${c === undefined ? '' : `<span class="r">${c ? A.purse.pounds(c) : 'free'}</span>`}</div>`;
       });
     });
+    if (sections.some(([, items]) => items.some((it) => cost(it) !== undefined))) html += `<div class="note">You have ${A.purse.pounds(cash)}.</div>`;
     html += `<div class="btns"><span class="btn" data-act="close">Put the card down</span></div>`;
     if (note) html += `<div class="note">${esc(note)}</div>`;
     html += `<div class="keys">mouse or arrows to choose · click or Enter to order · Tab to put it down</div>`;
     ui.show({ html, onAct: (a) => {
-      if (a === 'close') { ui.close(); return; } const [si, ii] = a.split('.').map(Number); ui.close(); onPick(sections[si][1][ii]);
+      if (a === 'close') { ui.close(); return; } const [si, ii] = a.split('.').map(Number), it = sections[si][1][ii], c = cost(it) || 0;
+      if (!A.purse.can(c)) { A.toast(`That’s ${A.purse.pounds(c)}, and you have ${A.purse.pounds(cash)}.`, 'Mina, the purser, cashes cheques'); return; } ui.close(); A.purse.pay(c); if (c) fx.play('till'); onPick(it);
     } });
   }
 

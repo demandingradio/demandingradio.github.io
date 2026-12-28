@@ -7,6 +7,7 @@ import { WHO } from './cast-day.js';
 import { CARS, carAt } from './train-measure.js';
 import { esc } from './use-ui.js';
 import { clamp } from './util.js';
+import { chessWords } from './computer-chess.js';
 
 const SEMI = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };          // the notes, in semitones up from c
 
@@ -83,6 +84,9 @@ export function addWords(NAMES, host, { A, S, speaker, ears, taps, down, now, si
       full: plain(WHO[q.id].name), id: q.id, k: carAt(q.me.z) });
     return L;
   }
+  // chess, and how good everybody is (computer-chess.js); how long the journey is (journey.js)
+  chessWords({ A, fn, cmd, show, names: (id) => (id === 'june' ? ['June', 'your wife'] : [plain(WHO[id].name), plain(WHO[id].role)]) });
+  fn('enddays', 0, 0, () => A.journey.days); cmd('endin', 1, 1, ([n], m) => A.journey.set(whole(m, n, 'endin')));
   const you = (s) => ['you', 'me', 'i'].includes(s);
   fn('time', 0, 0, () => Math.round(A.getHours() * 1000) / 1000);
   fn('clock', 0, 0, () => { const h = A.getHours(); return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`; });

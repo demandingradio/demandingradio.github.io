@@ -19,9 +19,10 @@ export function makeSpots(them, C) {
   const { id, W, me, mem, size, man, girth } = them, { ctx, cast, june } = C, { train } = ctx;
   // the row of their day the clock says
   const outcomeOf = (w) => (C.store.p[w] || {}).outcome;
-  const dueRow = (h, day, wx) => rowAt(id, h, day, wx, C.flagOn, mem.outcome, outcomeOf);
+  const dueRow = (h, day, wx) => (ctx.outings && ctx.outings.row(id)) || rowAt(id, h, day, wx, C.flagOn, mem.outcome, outcomeOf);
   // has somebody else got that seat, or are they about to?
   function taken(s) {
+    if (ctx.outings && ctx.outings.kept(s, id)) return true;
     if (cast.some((q) => { const o = q.me; return o !== me && (o.seat && o.seat.src === s || o.mode !== 'idle' && o.T && o.T.src === s) && !q.leaving(); })) return true;
     const j = june(); return !!(j && Math.hypot(j.me.x - s.near.x, j.me.z - s.near.z) < 0.45);
   }

@@ -6,7 +6,8 @@
 //   use-tables.js     putting things down; ordering dinner or a drink      use-food.js   the menus, eating and drinking
 //   use-wash.js       showers, taps, sauna, steam room, washers, the fire  use-gym.js    the machines
 //   use-bed.js        sleeping      use-postcards.js   writing home        use-fx.js     the little sounds
-//   use-games.js      chess, cards, shuffleboard, the piano                use-ui.js     papers to read and choose from
+//   board-hand.js     the games tables you sit down to (and board-*.js)
+//   use-games.js      patience, the piano                use-ui.js     papers to read and choose from
 // main.js calls buildUse once, then its update each frame; A is what main.js lends it (you, the clock, the gadgets).
 import * as THREE from '../vendor/three.module.js';
 import { carAt } from './train.js';
@@ -22,6 +23,7 @@ import { makeBeds } from './use-bed.js';
 import { makeGym } from './use-gym.js';
 import { makePostcards } from './use-postcards.js';
 import { makeItems } from './use-items.js';
+import { makeBoards } from './board-hand.js';
 
 export function buildUse(scene, train, room, A) {
   const RM = room.M;
@@ -78,37 +80,39 @@ export function buildUse(scene, train, room, A) {
 
   const surfaces = makeTables(kit), wash = makeWash(kit), beds = makeBeds(kit), gym = makeGym(kit), postcard = makePostcards(kit);
   const earth = makeEarth({ train, P: A.P, fx, say, met: (id) => A.met(id) });
+  const boards = kit.boards = makeBoards(kit);
   makeItems(kit, earth, postcard, { ...wash.items, ...beds.items });
 
   // ---------- keys, mouse ----------
-  let help = '', lastSeat = null;
+  let help = '', lastSeat = null; const cards = () => A.cards() || { on: false, owns: () => false }, talkingNow = () => !!(A.talking && A.talking());
   const seatKind = () => (sitting() && A.P.seat ? A.P.seat.kind : null);
   function key(e) {
     if (beds.sleeping) { e.preventDefault(); return true; }
-    if (earth.on) return earth.key(e); if (A.toy.on) return A.toy.key(e); if (A.scope.on) return A.scope.key(e); if (A.computer.busy) return A.computer.key(e);
+    if (cards().on) return cards().key(e); if (earth.on) return earth.key(e); if (A.toy.on) return A.toy.key(e); if (A.scope.on) return A.scope.key(e); if (A.computer.busy) return A.computer.key(e);
     if (A.typewriter.on) return A.typewriter.key(e);
     if (ui.open) { ui.key(e); A.help(); return true; }
-    if (games.shuffling) { const r = games.shuffleKey(e, true); if (r) { e.preventDefault(); if (!games.shuffling) A.help(); } return r; }
+    if (boards.on && boards.key(e)) return true;
     if (seatKind() === 'piano' && A.P.sit >= 1 && games.pianoKey(e, true)) { e.preventDefault(); return true; }
     if (e.code === 'KeyF' && food.held && !e.repeat) { food.sip(); return true; }
+    if (e.code === 'KeyB' && !e.repeat && !boards.on && !talkingNow()) { if (cards().owns()) cards().album(); else A.toast('You’ve no cards yet.', 'ask anybody aboard about the card game'); return true; }
     if (A.books.key(e)) return true;
     return gym.key(e);
   }
   function keyUp(e) {
     gym.keyUp(e);
-    if (games.shuffling) games.shuffleKey(e, false);
     if (seatKind() === 'piano') games.pianoKey(e, false);
   }
   function mouse(e) {
     if (beds.sleeping) return true;
+    if (cards().on) return cards().mouse(e);
     if (earth.on) return earth.mouse(e);
     if (A.toy.on) return A.toy.mouse(e);
     if (A.scope.on) return A.scope.mouse(e);
     if (A.computer.busy) return A.computer.mouse(e);
     if (A.typewriter.on || A.books.on) return true;
-    return ui.mouse(e) || games.shuffleMouse(e);
+    return ui.mouse(e) || boards.mouse(e);
   }
-  const busy = () => !!(ui.open || earth.on || A.toy.on || A.scope.on || A.computer.busy || A.typewriter.on || A.books.on || games.shuffling || beds.sleeping);
+  const busy = () => !!(ui.open || cards().on || earth.on || A.toy.on || A.scope.on || A.computer.busy || A.typewriter.on || A.books.on || boards.busy || beds.sleeping);
 
   // (the window's lost: whatever you're holding down, nobody will hear you let go)
   addEventListener('blur', () => { gym.letGo(); games.pianoStop(); });
@@ -131,8 +135,7 @@ export function buildUse(scene, train, room, A) {
     }
     gym.update(dt, t, s);
     if (gym.on && !hud) hud = gym.hud();
-    if (games.shuffling) { games.shuffleStep(dt); hud = games.shuffleHud(); }
-    beds.update(dt);
+    beds.update(dt); boards.step(dt);
     ui.step(dt); earth.update(dt);
     food.update(dt, t);
     ui.hud(hud);
@@ -140,8 +143,8 @@ export function buildUse(scene, train, room, A) {
   }
   function helpNow() {
     if (beds.sleeping) return '';
-    if (ui.open || earth.on || A.toy.on || A.scope.on) return ''; { const h = A.computer.help() ?? A.typewriter.help() ?? A.books.help(); if (h !== null) return h; }
-    if (games.shuffling) return '<b>mouse</b> or <b>A</b> <b>D</b> aim &nbsp; <b>hold Space</b> for weight, let go to slide &nbsp; <b>Q</b> stop playing';
+    if (ui.open || cards().on || earth.on || A.toy.on || A.scope.on) return ''; { const h = A.computer.help() ?? A.typewriter.help() ?? A.books.help(); if (h !== null) return h; }
+    if (boards.on) return boards.help();
     const k = seatKind();
     let h = null;
     if (k && A.P.sit >= 1) {
@@ -169,7 +172,7 @@ export function buildUse(scene, train, room, A) {
 
   console.info(`[use] ${acts.length} things to use: ${doorways.doors.length} doors (${doorways.pocketless} without a pocket), ${windows.blinds.length} blinds, ${allSeats.length} seats, ${surfaces.length} tables, ${wash.showers.length} showers`);
   return { acts, targets, update, key, keyUp, mouse, busy, help: () => help, helpNow, view, freeHands, play: fx.play, fx,
-    holding: () => !!food.held, food, games, earth, ui, seats: allSeats, surfaces,
+    holding: () => !!food.held, food, games, boards, earth, ui, seats: allSeats, surfaces,
     occluded: doorways.occluded, solids: doorways.solids, doors: doorways.doors, blinds: windows.blinds, drafts: windows.drafts,
     wet: wash.wet, dripping: wash.dripping, showerSound: wash.showerSound, showers: wash.showers,
     get sleeping() { return beds.sleeping; }, get gym() { return gym.on; } };

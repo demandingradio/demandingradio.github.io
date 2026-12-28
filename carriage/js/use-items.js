@@ -14,12 +14,12 @@ const lines = {
   wardrobe: () => ['Crew uniforms on hangers.', 'A white jacket, pressed; shoes polished to a mirror.'],
   pots: () => ['Stock, simmering since the morning.', 'Bones, onions, a bay leaf. It smells wonderful.'],
   backBar: () => ['Gin, rye, an Islay malt, three vermouths, Campari, cognac.', 'Sit at the bar, or stand at it, to order.'],
-  gameShelf: () => ['Mah-jong, dominoes, a cribbage board, three packs of cards.', 'And a box of matches for the poker.'],
+  gameShelf: () => ['Mah-jong, dominoes, a cribbage board, three packs of cards.', 'And a row of sealed packs: Sleepers, £5 each.'],
   towels: () => ['A warm towel, folded over your arm.', 'They come off a heated rail.'],
 };
 
 export function makeItems(kit, earth, postcard, others) {
-  const { train, A, fx, food, games, G, cars, hitBox, act, say, sitting } = kit;
+  const { train, A, fx, food, games, boards, G, cars, hitBox, act, say, sitting } = kit;
   const free = () => !food.held;
   // a row: (its car, the thing) => [what the line says (or a function that says it), what E does]
   const itemActs = {
@@ -74,12 +74,13 @@ export function makeItems(kit, earth, postcard, others) {
         fx.play('pour'); food.give(it); say(`A glass of ${food.lower(it[0])}.`, 'F to sip');
       });
     }],
-    poker: () => ['deal a hand of poker', () => games.poker()],
-    chess: () => ['play chess', () => games.chess()],
-    backgammon: () => ['roll the dice', () => games.dice()],
-    jigsaw: () => ['fit a piece of the jigsaw', () => games.jigsaw()],
-    gameShelf: () => ['look through the games', () => say(...lines.gameShelf())],
-    shuffle: (k, it) => { it.zf = it.z + (it.u - it.u0); return ['play shuffleboard', () => games.shuffleStart(it)]; },
+    poker: () => ['sit down to a hand of poker', () => boards.sitAt('poker')],
+    chess: () => ['sit down to the chess', () => boards.sitAt('chess')],
+    backgammon: () => ['sit down to backgammon', () => boards.sitAt('gammon')],
+    jigsaw: () => ['sit down to the jigsaw', () => boards.sitAt('jigsaw')],
+    // (honesty box: it's £5 a pack)
+    gameShelf: () => ['look through the games', () => { fx.play('paper'); food.menu('The games shelf', 'an honesty box, and the same five lines on every wrapper', [['Sealed packs', [['A pack of Sleepers', 'five cards, sealed', 'pack', { price: 5 }], ['Three packs of Sleepers', 'fifteen cards', 'pack', { price: 15, many: 3 }]]]], (it) => { const n = it[3].many || 1; if (A.cards().owns()) A.cards().open(n); else { A.cards().keep(n); say(n > 1 ? 'Three sealed packs, in your pocket.' : 'A sealed pack, in your pocket.', 'ask anybody aboard to teach you'); } }, 'Mah-jong, dominoes, a cribbage board and three packs of ordinary cards are free to borrow.'); }],
+    shuffle: () => ['play shuffleboard', () => boards.sitAt('shuffle')],
     weights: (k, it) => ['lift the dumbbells', () => { const b = cars[k].seats.find((s) => s.kind === 'weightBench'); if (b) A.sitDown(b); }],
     locker: (k, it) => ['open the locker', () => {
       fx.play('locker');

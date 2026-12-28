@@ -388,6 +388,18 @@ This one rings whenever somebody walks into the bar. Run it, get up, and leave i
 |   put after in before
 |   wait 0.5
 | end
+== Chess, and who's good at it
+: chessmen | a new game of chess, as a word: 64 letters for the squares, "." where it's empty and capitals for white, then whose move it is
+: standings("chess") | everybody's true rating, best first. Each is a train: name, rating, what they do. "sleepers" gives the card table's
+| for each p in standings("chess")
+|   say p[1], p[2]
+| end
+The disk called `chess` is made with these and four more: `chessmoves`, `chessafter`, `chesssays` and `chessthink`. Look at it with Space to see how.
+== The end of the line
+: enddays | how many days are left of the journey
+: endin 100 | make it so many days
+The disk called `endgame` does this for you. Be sure you mean it.
+
 == The telescope
 `planets` is a train of what might be up, and `up("mars")` is how many degrees it is above the ground, or below it if that's less than 0. `point` turns the telescope to the two numbers in the big book: hours across, then degrees up. `pointing` is where it's pointing now.
 | for each p in planets

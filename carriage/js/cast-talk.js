@@ -103,17 +103,20 @@ export function makeCastTalk(them, C, LINES, settle) {
     patience.wind(); const w = best(lines.wind, snapshot(), said); if (w) seenIt(w.id);
     talk.say(w ? list(w.say) : ['Well. I\'d better get on.'], () => { end(true); lately.leaveWatch = 0; }, true);
   }
+  // a game of something (dealings.js)
+  const deals = () => (ctx.dealings ? ctx.dealings().offers(id) : []), later = () => talk.offer([...deals(), { ask: 'Another time, then.', leave: true }]);
   const menu = (offers = []) => {
     if (patience.enough(offers.length)) { windUp(); return; }
     const S = snapshot(), t = topics(patience.only ? lines.topic.filter((e) => offers.includes(e.id)) : lines.topic, S, said, offers, 14);
     if (!t.length && patience.only) { windUp(); return; }
-    talk.offer([...t, { ask: pick(['(Leave them to it.)', '(Leave it there.)', 'I\'ll let you get on.']), leave: true }]);
+    talk.offer([...t, ...deals(), { ask: pick(['(Leave them to it.)', '(Leave it there.)', 'I\'ll let you get on.']), leave: true }]);
   };
   // what they take out to show you (showing.js), out of their hands or a pocket: a thing, or several, each { thing, from: the line it comes out at }
   let shown = null;
   const showIt = (what, lines) => { shown = null; const all = list(what || []), at = (i) => { const w = all.filter((x) => (x.from || 0) <= i).pop() || null; if (w !== shown && C.showing) C.showing.show(shown = w, list(lines || []), me); return w; }; if (!at(0) && C.showing) C.showing.show(null); return all.length > 1 || all[0] && all[0].from ? at : undefined; };
   // their reply to what you said, or a piece of their story; then what you can say to that
   function run(node, isTopic) {
+    if (node.deal) { ctx.dealings().run(node, { id, say: (l, then) => talk.say(l, then), offer: talk.offer, end: () => end(true), menu: () => (patience.spent ? later() : menu()) }); return; }
     const again = !!(node.id && mem.seen[node.id]); if (isTopic) patience.asked(); effects(node, again);
     const r = isTopic ? pick(replies(node, snapshot())) || node : node, reply = r.reply; if (node.id) seenIt(node.id); C.save(); const each = showIt(r.show || (isTopic ? null : node.show), reply);
     talk.say(reply && reply.length ? list(reply) : ['Mm.'], () => {
@@ -136,7 +139,7 @@ export function makeCastTalk(them, C, LINES, settle) {
     const hi = patience.hello(), g = (hi || !patience.spent) && bestFresh(lines.greet, S); if (g) { seenIt(g.id); effects(g); showIt(g.show, g.say); }
     if (patience.spent) {                 // (no more questions just now: their hello, and then that)
       const d = best(patience.done ? lines.done : lines.wind, S, said); if (d) seenIt(d.id);
-      talk.say([...(g ? list(g.say) : []), ...list(d ? d.say : 'Another time.')], () => { end(true); lately.leaveWatch = 0; }, true); return;
+      talk.say([...(g ? list(g.say) : []), ...list(d ? d.say : 'Another time.')], ctx.dealings ? later : () => { end(true); lately.leaveWatch = 0; }, !ctx.dealings); return;
     }
     talk.say(g ? list(g.say) : ['Yes?'], () => menu());
   }

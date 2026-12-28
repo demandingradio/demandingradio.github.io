@@ -92,6 +92,8 @@ export function makePerson(id, p, LINES, C) {
     if (T.kind === 'lie') { layDown(T); return; }
     me.pose = T.kind; if (T.kind === 'seat') me.seat = T; setPose(); settle(0);
   }
+  // (come away from their day, and there at once: outings.js)
+  const beAt = (row) => { me.row = row; me.leg = 0; me.waitBed = false; me.asleep = false; showProp(null); beThere(); };
   function layDown(T) {
     me.pose = me.mode = 'lie'; letGo(p); p.mixer.stopAllAction(); p.current = null;
     // (a pose is set upright, full size, at the middle of the world; then laid down)
@@ -292,7 +294,7 @@ export function makePerson(id, p, LINES, C) {
   }
 
   const api = {
-    id, get name() { return nameOf(id); }, person: p, me, mem, lines, update, start, end, run, listen, gesture, bark, snapshot, beThere, setOff, leaving,
+    id, get name() { return nameOf(id); }, person: p, me, mem, lines, update, start, end, run, listen, gesture, bark, snapshot, closer: (n) => effects({ close: n, kind: 'topic' }), beThere, beAt, setOff, leaving,
     place: () => (me.row ? placeNow() : null), get following() { return lately.following; },
     solid, solids: () => (solid() ? [box] : []),
     act: { obj: hit, reach: 2.1,

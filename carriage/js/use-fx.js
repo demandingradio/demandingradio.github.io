@@ -4,9 +4,9 @@
 //   loop(name, vol, freq, q)   a steady noise that's turned up and down: call it each frame with how loud it should be
 export function makeFx(A) {
   const loops = {};
-  function play(kind) {
+  function play(kind, loud = 1) {
     const s = A.snd(); if (!s) return;
-    const a = s.a, t = a.currentTime, out = a.createGain(); out.connect(s.master);
+    const a = s.a, t = a.currentTime, out = a.createGain(); out.gain.value = loud; out.connect(s.master);
     const tone = (f, d, vol, type = 'sine', f2, at = 0) => {
       const o = a.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t + at);
       if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + at + d);
@@ -39,6 +39,17 @@ export function makeFx(A) {
       case 'cloth': hiss(0.12, 1500, 0.12, 0.7, 0, 0.03); break;
       case 'screw': for (let i = 0; i < 9; i++) hiss(0.05, 900 + i * 40, 0.09, 6, i * 0.13, 0.015); tone(210, 0.9, 0.018, 'sawtooth', 260, 0.1); break;
       case 'squeeze': tone(150, 0.5, 0.05, 'sawtooth', 105); tone(70, 0.2, 0.3, 'sine', 50); hiss(0.4, 500, 0.12, 1.4, 0.05, 0.08); break;
+      // on the games tables: a man on another, on the board, picked up; a boxful; a chip, a die, a piece of the puzzle going in
+      case 'wood': tone(1150 + Math.random() * 260, 0.035, 0.16, 'triangle'); tone(520, 0.05, 0.1, 'sine'); hiss(0.018, 2900, 0.16, 2); break;
+      case 'board': tone(330 + Math.random() * 60, 0.07, 0.24, 'sine', 210); hiss(0.025, 1300, 0.18, 1.2); break;
+      case 'pickup': hiss(0.03, 1900, 0.05, 1.5); break;
+      case 'men': for (let i = 0; i < 14; i++) { tone(700 + Math.random() * 700, 0.04, 0.09, 'triangle', null, i * 0.035 + Math.random() * 0.03); hiss(0.02, 2400, 0.08, 2, i * 0.035); } break;
+      case 'till': tone(1900, 0.05, 0.05, 'triangle'); hiss(0.03, 3800, 0.1, 2); setTimeout(() => tone(2700, 0.05, 0.04, 'triangle'), 60); break;
+      case 'chip': tone(2500 + Math.random() * 500, 0.03, 0.07, 'triangle'); tone(3900, 0.02, 0.03); hiss(0.015, 4600, 0.14, 2.5); break;
+      case 'knock': tone(170, 0.09, 0.3, 'sine', 110); hiss(0.03, 700, 0.25, 1); tone(180, 0.09, 0.26, 'sine', 115, 0.13); hiss(0.03, 700, 0.2, 1, 0.13); break;
+      case 'card': hiss(0.05, 2600, 0.12, 1.2); hiss(0.02, 1200, 0.08, 1, 0.03); break;
+      case 'die': tone(1700 + Math.random() * 700, 0.022, 0.1, 'triangle'); hiss(0.014, 3600, 0.16, 2.5); break;
+      case 'fits': tone(420, 0.03, 0.16, 'triangle'); hiss(0.02, 2100, 0.2, 2); hiss(0.02, 900, 0.14, 1.5, 0.03); break;
       case 'tick': hiss(0.02, 4200, 0.25, 3); break;
       case 'dice': for (let i = 0; i < 6; i++) {
         tone(700 + Math.random() * 500, 0.03, 0.12, 'triangle', null, i * 0.06 + Math.random() * 0.02); hiss(0.03, 2400, 0.15, 4, i * 0.06);

@@ -53,7 +53,7 @@ export async function makeCast(ctx) {
   const shared = { ctx, cast, talk, june, pianist, view, path: ways.path, grid: ways.grid, store, save, dayNow, flagOn, woke: 0, barkAt: 0 };
 
   // what they have with them (kit.js), and what they take out to show you
-  shared.kit = makeKit({ scene: ctx.scene, train, cast, getHours: ctx.getHours, day: dayNow, flag: flagOn, june });
+  shared.kit = makeKit({ scene: ctx.scene, train, cast, getHours: ctx.getHours, day: dayNow, flag: flagOn, june, outings: ctx.outings });
   const pocket = new THREE.Vector3(); let shower = null;
   const showing = makeShowing({ scene: ctx.scene, cam: ctx.cam, play: ctx.use.play, from: () => { const me = shower; return () => pocket.set(me.x + Math.sin(me.yaw) * 0.25, me.pose === 'seat' ? 0.8 : 1.0, me.z + Math.cos(me.yaw) * 0.25); } });
   shared.showing = { show(what, lines, me) { if (!what && !showing.up) return; shower = me; showing.show(what, lines); } };

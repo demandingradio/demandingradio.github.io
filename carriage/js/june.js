@@ -196,6 +196,7 @@ export async function makeJune(ctx) {
   { const e = dayAt(ctx.getHours(), chat.mem.day, false), sp = chooseSpot(e); if (sp) beThere(e, sp); }
 
   return {
+    id: 'june', name: 'June', beThere, gesture: chat.gesture, closer: (n) => chat.effects({ close: n }),
     person: p, me, get mem() {
       return chat.mem;
     }, update, box: talk, key: talk.key, click: talk.click, wheel: talk.wheel, busy: () => !!talk.on, where: () => (me.act ? where() : null),

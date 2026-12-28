@@ -89,14 +89,17 @@ export function makeJuneTalk({ ctx, me, p, settle }) {
     patience.wind(); const S = snapshot(), w = best(lines.wind, S, said) || { say: ['[smile] Right. Go and see the train. I\'ll be about. 🙂'] }; if (w.id) seenIt(w.id);
     talk.say(list(w.say), () => end(true), true);
   }
+  // a game of something (dealings.js)
+  const deals = () => (ctx.dealings ? ctx.dealings().offers('june') : []), later = () => talk.offer([...deals(), { ask: 'Later, then.', leave: true }]);
   const menu = (offers = []) => {
     if (patience.enough(offers.length)) { windUp(); return; }
     const t = topics(patience.only ? lines.topic.filter((e) => offers.includes(e.id)) : lines.topic, snapshot(), said, offers, 6); if (!t.length && patience.only) { windUp(); return; }
-    talk.offer([...t, { ask: pick(['Leave her to it.', 'Leave her be.', '(Leave it there.)']), leave: true }]);
+    talk.offer([...t, ...deals(), { ask: pick(['Leave her to it.', 'Leave her be.', '(Leave it there.)']), leave: true }]);
   };
   // her reply to a topic or a choice, or a piece of her story; then what you can say to that
   let great = false;                       // a step of her story: what it brings isn't held back
   function run(node, isTopic) {
+    if (node.deal) { ctx.dealings().run(node, { id: 'june', say: (l, then) => talk.say(l, then), offer: talk.offer, end: () => end(true), menu: () => (patience.spent ? later() : menu()) }); return; }
     if (isTopic) { patience.asked(); great = false; } else if (node.kind === 'beat') great = true;
     effects(great ? { ...node, great } : node);
     const r = pick(isTopic ? replies(node, snapshot()) : [node]) || node, reply = r.reply && filled(r.reply), show = r.show || (isTopic ? null : node.show);
@@ -123,7 +126,7 @@ export function makeJuneTalk({ ctx, me, p, settle }) {
     }
     const beat = best(lines.beat, S, said, (e) => !mem.seen[e.id]); if (beat) { run(beat, false); return; }
     great = false; const hi = patience.hello(), g = (hi || !patience.spent) && best(lines.greet, S, said); if (g) { seenIt(g.id); if (ctx.things && g.show) ctx.things.show(g.show, list(g.say)); if (ctx.things && g.sound) ctx.things.ring(g.sound); } if (patience.spent) {                 // (no more questions just now: her hello, and then that)
-      const d = best(patience.done ? lines.done : lines.wind, S, said); if (d) seenIt(d.id); talk.say([...(g ? filled(g.say) : []), ...list(d ? d.say : 'Later, love.')], () => end(true), true); return;
+      const d = best(patience.done ? lines.done : lines.wind, S, said); if (d) seenIt(d.id); talk.say([...(g ? filled(g.say) : []), ...list(d ? d.say : 'Later, love.')], ctx.dealings ? later : () => end(true), !ctx.dealings); return;
     }
     talk.say(g ? filled(g.say) : ['Mm?'], () => menu());
     lately.justWoke = 0;
@@ -151,6 +154,6 @@ export function makeJuneTalk({ ctx, me, p, settle }) {
   const her = { id: 'june', me, name: 'June', person: p, gesture, listen, run, end };         // (for the talk box)
   return {
     get mem() { return mem; }, reset: () => { mem = { ...S0, flags: {}, seen: {} }; save(); }, save,
-    talk, lately, walking, where, snapshot, effects, start, end, bark, attend, glance, followed, unprompted,
+    talk, lately, walking, where, snapshot, effects, start, end, bark, attend, glance, followed, unprompted, gesture,
   };
 }

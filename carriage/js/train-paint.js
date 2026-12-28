@@ -31,6 +31,7 @@ export function checkerTex(n = 8, a = '#e8dcc0', b = '#3a2414') {
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? b : a; g.fillRect(i * 256 / n, j * 256 / n, 256 / n, 256 / n); }
   return ctex(c);
 }
+// the jigsaw's picture: a harbour, boats, bunting and a lighthouse, and rather more sky than the artist could afford
 export function backgammonTex() {
   const [c, g] = canvas(512, 384); g.fillStyle = '#5a3418'; g.fillRect(0, 0, 512, 384); g.fillStyle = '#d8c8a0'; g.fillRect(20, 20, 472, 344);
   for (let i = 0; i < 12; i++) { const x = 30 + i * 38 + (i >= 6 ? 20 : 0); g.fillStyle = i % 2 ? '#7a2a1a' : '#2a3a2a';
@@ -38,7 +39,6 @@ export function backgammonTex() {
     g.lineTo(x + 34, 362); g.lineTo(x + 17, 214); g.fill(); }
   g.fillStyle = '#5a3418'; g.fillRect(246, 20, 20, 344); return ctex(c);
 }
-// the jigsaw's picture: a harbour, boats, bunting and a lighthouse, and rather more sky than the artist could afford
 function harbour(g, W, H) {
   const sky = g.createLinearGradient(0, 0, 0, H * 0.72); sky.addColorStop(0, '#4f86b8'); sky.addColorStop(1, '#cfe0e4'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(255,255,255,.75)'; for (const [x, y, k] of [[0.18, 0.16, 1], [0.52, 0.27, 0.7], [0.74, 0.1, 0.8]]) for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(W * x + i * 15 * k, H * y + (i % 2) * -7 * k, 20 * k, 10 * k, 0, 0, 7); g.fill(); }
@@ -59,14 +59,6 @@ export function jigsawLidTex() {
   const [c, g] = canvas(512, 384); harbour(g, 512, 384); g.fillStyle = '#f3ead2'; g.fillRect(0, 322, 512, 62); g.fillStyle = '#7a2320'; g.textAlign = 'center'; g.font = 'bold 28px Georgia'; g.fillText('A SUMMER AFTERNOON', 256, 350); g.font = '17px Georgia'; g.fillText('1,000 pieces', 256, 373); return ctex(c);
 }
 // half done, on the table: the edges, the lighthouse, the boats and some of the sky; the rest of it in a heap beside
-export function jigsawTex() {
-  const [c, g] = canvas(512, 384), r = rng(9), [c2, h] = canvas(340, 250); harbour(h, 340, 250);
-  g.fillStyle = '#6a4a2a'; g.fillRect(0, 0, 512, 384); const nx = 20, ny = 15, w = 17, d = 250 / 15;
-  const piece = (x, y, px, py) => { g.save(); g.beginPath(); g.rect(x, y, w, d); g.moveTo(x + w + 3.6, y + d / 2); g.arc(x + w, y + d / 2, 3.6, 0, 7); g.moveTo(x + w / 2 + 3.6, y + d); g.arc(x + w / 2, y + d, 3.6, 0, 7); g.clip(); g.drawImage(c2, px, py, w + 5, d + 5, x, y, w + 5, d + 5); g.restore(); g.strokeStyle = 'rgba(20,14,8,.4)'; g.lineWidth = 0.8; g.strokeRect(x, y, w, d); };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const edge = !i || !j || i === nx - 1 || j === ny - 1, low = j > 7 && r() > 0.12, light = i > 14 && i < 19 && j > 1, sky = r() > 0.8; if ((edge || low || light || sky) && !(i === 7 && j === 10)) piece(40 + i * w, 40 + j * d, i * w, j * d); }
-  for (let i = 0; i < 84; i++) { g.save(); g.translate(398 + r() * 98, 22 + r() * 340); g.rotate(r() * 6); const px = r() * 300, py = r() * 90; g.drawImage(c2, px, py, w, d, -w / 2, -d / 2, w, d); g.strokeStyle = 'rgba(20,14,8,.45)'; g.lineWidth = 0.8; g.strokeRect(-w / 2, -d / 2, w, d); g.restore(); }
-  return ctex(c);
-}
 export function keysTex() {
   const [c, g] = canvas(1024, 64); g.fillStyle = '#f2ecdc'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#7a7468';
   for (let i = 0; i <= 52; i++) g.fillRect(i * 1024 / 52, 0, 1.5, 64);
@@ -89,4 +81,13 @@ export function plates() {
     const r = { u0: cx / 2048, u1: (cx + w) / 2048, v0: 1 - (cy + 64) / 1024, v1: 1 - cy / 1024, wide }; cells.set(key, r); return r;
   }
   return { tex, cell };
+}
+// the same harbour as the box's lid, big enough to cut up: w across, the picture in the top 96% of it and bare card below (for the pieces' sides).
+// cut: draws the cuts on it
+export function jigsawPicture(w, shape, cut) {
+  const h = Math.round(w / shape), [c, g] = canvas(w, Math.round(h / 0.96)), r = rng(31); g.save(); g.scale(w / 340, h / 250); harbour(g, 340, 250); g.restore();
+  // (brushwork, so no two bits of sky are quite alike)
+  for (let i = 0; i < 5200; i++) { const x = r() * w, y = r() * h, l = 14 + r() * 46, a = (r() - 0.5) * 0.7; g.strokeStyle = r() < 0.5 ? `rgba(255,248,226,${0.05 + r() * 0.1})` : `rgba(16,34,60,${0.04 + r() * 0.09})`; g.lineWidth = 3 + r() * 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  g.fillStyle = '#efe9da'; for (let i = 0; i < 9; i++) { const x = w * (0.1 + r() * 0.62), y = h * (0.1 + r() * 0.36), s = 9 + r() * 12; g.beginPath(); g.moveTo(x - s * 2, y - s * 0.7); g.quadraticCurveTo(x - s * 0.7, y - s, x, y); g.quadraticCurveTo(x + s * 0.7, y - s, x + s * 2, y - s * 0.7); g.quadraticCurveTo(x + s * 0.6, y - s * 0.3, x, y + s * 0.35); g.quadraticCurveTo(x - s * 0.6, y - s * 0.3, x - s * 2, y - s * 0.7); g.fill(); }
+  cut(g, w); g.fillStyle = '#8a7a64'; g.fillRect(0, h, w, c.height - h); g.fillStyle = '#5d503f'; g.fillRect(0, h + (c.height - h) * 0.55, w, c.height); return c;
 }

@@ -3,7 +3,7 @@
 // built; the telescope and car 19 add a few of their own later (scope-build.js, train-cars-observatory.js).
 import * as THREE from '../vendor/three.module.js';
 import * as T from './tex.js';
-import { clockTex, checkerTex, backgammonTex, jigsawTex, jigsawLidTex, keysTex, plates } from './train-paint.js';
+import { clockTex, checkerTex, backgammonTex, jigsawLidTex, keysTex, plates } from './train-paint.js';
 // the Earth: a globe's paper and the wall map, painted from real map data (carriage-dev/earth/bake.html). They're unpacked away from
 // the game's own thread, the right way up for the graphics card (flipY can't be asked for later), or walking up to one stops the picture
 const picture = (n) => {
@@ -49,8 +49,7 @@ export function makeMaterials(R, status) {
   M.paper = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.9 });
   M.map = new THREE.MeshStandardMaterial({ map: picture('map'), roughness: 0.85 });
   M.chess = new THREE.MeshPhysicalMaterial({ map: checkerTex(), roughness: 0.3, clearcoat: 0.6 });
-  M.backgammon = new THREE.MeshStandardMaterial({ map: backgammonTex(), roughness: 0.5 });
-  M.jigsaw = new THREE.MeshStandardMaterial({ map: jigsawTex(), roughness: 0.8 });
+  M.backgammon = new THREE.MeshStandardMaterial({ map: backgammonTex(), roughness: 0.5 });      // (the folded one in the lounge)
   M.jigsawLid = new THREE.MeshStandardMaterial({ map: jigsawLidTex(), roughness: 0.7 });
   M.keys = new THREE.MeshStandardMaterial({ map: keysTex(), roughness: 0.35 });
   M.amber = new THREE.MeshPhysicalMaterial({ color: 0x6a2c08, roughness: 0.08, clearcoat: 1 });

@@ -181,10 +181,9 @@ export function gamesCar(status) {
   plateX('Shuffleboard', CX, 2.03, P2 + WT / 2 + 0.01, 1);
   // the poker table
   {
-    const p = new THREE.Group(); const t = pc(p, 0.62, 0.62, 0.05, M.felt, 0, 0.76, 0, 40); t.scale.x = 1.8;
-    const rim = pc(p, 0.68, 0.68, 0.07, M.mWalnutDark, 0, 0.735, 0, 40); rim.scale.x = 1.8;
+    const p = new THREE.Group(); const t = pc(p, 0.56, 0.56, 0.05, M.felt, 0, 0.76, 0, 48); t.scale.z = 0.93 / 0.56;
+    const rim = pc(p, 0.61, 0.61, 0.07, M.mWalnutDark, 0, 0.7395, 0, 48); rim.scale.z = 1.015 / 0.61;
     pc(p, 0.1, 0.25, 0.7, M.mWalnutDark, 0, 0.35, 0, 16);
-    for (let i = 0; i < 6; i++) pc(p, 0.02, 0.02, 0.04 + (i % 3) * 0.02, [M.flower, M.white, M.blanket][i % 3], -0.6 + i * 0.24, 0.8, 0.28, 12);
     place(p, -0.47, 4.7, F_FWD); solid(-1.0, 3.6, 0.06, 5.8); item('poker', -0.47, 4.7, { y: 0.78, box: [1.15, 0.08, 2.2] });
     // (and two by the wall, to watch from)
     for (const [x, u, f] of [[-0.47, 3.45, F_BACK], [-0.47, 5.95, F_FWD], [-1.3, 4.0, F_WIN], [-1.3, 5.4, F_WIN],
@@ -195,10 +194,10 @@ export function gamesCar(status) {
   {
     table(-1.95, 9.1, 0.62, 0.62, 0.74, M.mWalnut); mesh(BOX(0.42, 0.012, 0.42), M.chess, -1.95, 0.746, 9.1);
     item('chess', -1.95, 9.1, { y: 0.77, box: [0.5, 0.06, 0.5] }); chair(-1.95, 8.45, F_BACK); chair(-1.95, 9.75, F_FWD);
-    table(-1.95, 11.05, 0.7, 0.75, 0.74, M.mWalnut); const bg = mesh(BOX(0.55, 0.02, 0.42), M.backgammon, -1.95, 0.75, 11.05);
-    bg.rotation.y = Math.PI / 2; item('backgammon', -1.95, 11.05, { y: 0.77, box: [0.45, 0.06, 0.6] });
+    table(-1.95, 11.05, 0.7, 0.75, 0.74, M.mWalnut);
+    item('backgammon', -1.95, 11.05, { y: 0.77, box: [0.6, 0.06, 0.45] });
     chair(-1.95, 10.4, F_BACK); chair(-1.95, 11.7, F_FWD);
-    table(-1.9, 13.15, 1.15, 0.95, 0.74, M.mWalnut); mesh(BOX(0.9, 0.005, 0.68), M.jigsaw, -1.9, 0.743, 13.15);
+    table(-1.9, 13.15, 1.15, 0.95, 0.74, M.mWalnut);
     item('jigsaw', -1.9, 13.15, { y: 0.76, box: [0.95, 0.06, 0.72] }); chair(-1.07, 13.15, F_COR); chair(-1.9, 12.38, F_BACK);
     chair(-1.9, 13.92, F_FWD);
     const r = rng(4); box(0.34, 0.8, 5.6, M.mWalnut, XW - 0.17, 0.4, (P1 + P2) / 2);
@@ -220,8 +219,7 @@ export function gamesCar(status) {
   { const u0 = P2 + 0.55, u1 = u0 + 6.0, uc = (u0 + u1) / 2;
     box(0.62, 0.78, 6.0, M.mWalnut, -2.05, 0.39, uc); box(0.5, 0.03, 5.9, M.oak, -2.05, 0.795, uc);
     for (const s of [-1, 1]) box(0.05, 0.05, 6.0, M.mWalnutDark, -2.05 + s * 0.28, 0.83, uc);
-    for (let i = 0; i < 4; i++) cyl(0.03, 0.03, 0.025, i % 2 ? M.flower : M.blanket, -2.05 + (i - 1.5) * 0.08, 0.823, u1 - 0.4, 16);
-    box(0.4, 0.002, 0.012, M.white, -2.05, 0.812, u1 - 0.9).scale.z = 1; solid(-2.36, u0, -1.74, u1);
+    solid(-2.36, u0, -1.74, u1);
     item('shuffle', -2.05, uc, { u0, u1, y: 0.82, box: [0.62, 0.08, 6.0] });
     box(0.42, 0.45, 3.0, M.mWalnutDark, 0.95, 0.225, 18.0); rbox(0.42, 0.08, 2.9, 0.03, M.velvet, 0.95, 0.49, 18.0); solid(0.74, 16.5, XW, 19.5);
     for (const u of [17.0, 18.0, 19.0]) seatAt('bench', 0.95, u, F_COR, { eyeY: 1.12, back: 0, box: [0.45, 1.0, 0.85] });
