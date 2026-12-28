@@ -23,7 +23,7 @@ const NOTICE = { place: placeAt, together: (a, b) => a === b, enter: 0.6, quiet:
 // Gives back the talking, and `mem` and `lately`, which june.js writes to as well. Always read mem through what's given back, never from a copy:
 // reset() puts a new one in its place
 export function makeJuneTalk({ ctx, me, p, settle }) {
-  const talk = makeTalkBox('june', '20vh', ctx.sfx);
+  const talk = makeTalkBox('june', ctx.sfx);
 
   // ---------- what has passed between you, kept ----------
   const S0 = { close: 35, stage: 0, outcome: undefined, flags: {}, seen: {}, day: 1, lastH: 16.7, passive: 0, passiveDay: 1, met: false };
@@ -133,20 +133,17 @@ export function makeJuneTalk({ ctx, me, p, settle }) {
     if (ctx.things) ctx.things.show(null); goodbye();
     lately.leaveWatch = chose ? 0 : 6; lately.sinceTalk = 0; save();
   }
-  // a line said in passing, if there's one for it and she hasn't just spoken. trigger: near, enter, leave, sit, follow, invite, idle
+  // a line said in passing, if one that's recorded suits and she hasn't just spoken. You hear it; it isn't written up. trigger: near, enter, leave, sit, follow, invite, idle
   const lastBark = {}; let barkAt = 0;
   function bark(trigger, more = {}, chance = 1) {
     if (talk.on || me.pose === 'lie' && trigger !== 'wake' || ctx.quiet && ctx.quiet()) return false;
     const now = performance.now() / 1000; if (now - (lastBark[trigger] || -999) < (WAIT_BARK[trigger] || 20) || now - barkAt < 6 || voices.busy) return false;
     if (Math.random() > chance) return false;
-    const b = best(lines.bark, snapshot(more), said, (e) => e.trigger === trigger); if (!b) return false;
+    const b = best(voices.recorded('june', lines.bark), snapshot(more), said, (e) => e.trigger === trigger); if (!b) return false;
     lastBark[trigger] = barkAt = now; seenIt(b.id);
     if (b.sound && ctx.things) ctx.things.ring(b.sound);
-    const parts = list(b.say).map(parseLine);
-    const aloud = voices.say('june', parts.map((l) => l.text), me);
-    talk.bark('JUNE', parts.map((l) => l.text).join(' '), Math.max(2600 + parts.reduce((t, l) => t + l.text.length, 0) * 45, aloud * 1000 + 900));
-    gesture(parts[0].tag, false); p.face.talking = true;
-    setTimeout(() => { if (!talk.on) p.face.talking = false; }, aloud * 1000 || Math.min(4500, 600 + parts[0].text.length * 45));
+    const parts = list(b.say).map(parseLine), long = voices.say('june', parts.map((l) => l.text), me);
+    gesture(parts[0].tag, false); p.face.talking = true; setTimeout(() => { if (!talk.on) p.face.talking = false; }, long * 1000);
     p.lookAt.target = ctx.cam.position; p.lookAt.weight = 0.9; lookAwayIn(3500); return true;
   }
   const { followed, unprompted } = makeNotice({ me, talk, lately, bark, youNow, rules: NOTICE });

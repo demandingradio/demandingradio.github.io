@@ -56,7 +56,7 @@ export function letGo(C, { scene, t, speed, hours, collide }) {
   go(() => { if (use.games.shuffling) { const pucks = []; scene.traverse((o) => { const q = o.isMesh && o.geometry.parameters; if (q && q.radiusTop === 0.03 && q.height === 0.022) pucks.push(o); }); pucks.forEach(take); } });
 
   dispatchEvent(new Event('blur'));                                    // lets go of every key there is
-  for (const T of [cast && cast.box, wife && wife.box]) if (T) go(() => { const el = T.on && T.on.cut && document.getElementById(cast && T === cast.box ? 'cast' : 'june'); if (T.on) T.with.end(false); T.hush(); if (el) el.classList.add('on'); });
+  for (const T of [cast && cast.box, wife && wife.box]) if (T) go(() => { const el = T.on && T.on.cut && document.getElementById(cast && T === cast.box ? 'cast' : 'june'); if (T.on) T.with.end(false); if (el) el.classList.add('on'); });
   go(() => { if (cast) { cast.showing.show(null); cast.showing.update(1); } });
   go(() => { if (wife) { wife.things.show(null); wife.things.place3d(1); } });
   go(() => use.ui.close(true)); go(() => use.earth.close());

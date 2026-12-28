@@ -15,7 +15,7 @@ export function castFurniture(train) {
   };
   postCounter(car(13), add, M);
   noticeBoard(train, car(11), M);
-  add(car(9), 0.38, 0.08, 0.38, M.velvet, -1.48, 0.56, 3.07);                    // the cushion the dining car keeps for Nico
+  add(car(9), 0.38, 0.08, 0.38, M.velvet, -1.98, 0.56, 3.07);                    // the cushion the dining car keeps for Nico
   upperBerth(car(4), add, M, 12.0); upperBerth(car(6), add, M, 4.5);          // Nico's, and Maud's over Edith
   potSink(car(9), add, M);
   squadBoard(car(14), M); barre(car(14), M);
@@ -102,7 +102,7 @@ function squadBoard(c, M) {
 }
 
 function postCounter(c, add, M) {
-  const x = -1.02, u = 20.0;
+  const x = -1.52, u = 20.0;
   add(c, 0.32, 0.96, 1.3, M.mWalnut, x, 0.48, u); add(c, 0.42, 0.04, 1.4, M.mWalnutDark, x, 0.98, u); add(c, 0.012, 0.6, 1.1, M.mWalnutDark, x + 0.163, 0.5, u);
   c.solids.push([x - 0.18, c.Z(u + 0.68), x + 0.19, c.Z(u - 0.68)]);
   // the post box

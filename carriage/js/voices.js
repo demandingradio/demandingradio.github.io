@@ -1,12 +1,16 @@
-// Carriage: spoken lines. The words are always on the screen too, and a line with no recording is simply silent.
+// Carriage: spoken lines. In a conversation the words are on the screen too, and a line with no recording is simply silent. What people say in passing
+// is never on the screen: it's only said if it can be heard (recorded).
 // The recordings are ../voices/<id>/<key>.webm, one for each line, and ../voices/<id>.json says which there are and how long each lasts (tenths
 // of a second). <key> is worked out from the line's own words (keyOf), so a line that's reworded falls silent until it's made again.
 // They're made by gen10.py in the voice dev folder, which has the same sum in select10.mjs: change both. Whose voices: credits.txt in ../voices/.
 //   voices.start(snd)              the game's sound (audio.js)
 //   voices.ahead(id, texts)        fetch these, they're coming
 //   voices.say(id, texts, me)      say them one after another, from where they are (me: { x, z, pose }). Gives back how long it takes, in seconds: 0 if silent
+//   voices.recorded(id, entries)   those of the entries (say: a line, or several) that are recorded all through; none while voices are off
 //   voices.stop(), voices.busy     leave off, softly; is somebody speaking?
 import { settings } from './settings.js';
+import { parseLine } from './spoken-line.js';
+import { list } from './util.js';
 
 export const VOICED = ('june callum tamsin thea yasmin priya desmond finch imogen lavinia'
   + ' achille amara ana anselm aubrey aurelio benedict bert bridie chidi conrad cordelia daniel eamon edith emil enid estelle felix ferenc gaspard gordon greta halina hartwell ignace jocelyn'
@@ -23,7 +27,7 @@ export function keyOf(s) {
 // (a shout and a mutter brought nearer to each other, so that neither jumps out nor is lost under the train)
 const even = (c) => { c.threshold.value = -26; c.knee.value = 12; c.ratio.value = 3; c.attack.value = 0.002; c.release.value = 0.18; };
 let snd = null, now = null, until = 0;
-const known = {}, bufs = new Map();                    // known: id -> { key: tenths of a second }; bufs: the recordings fetched lately, newest last
+const known = {}, spoken = {}, bufs = new Map();                    // known: id -> { key: tenths of a second }; bufs: the recordings fetched lately, newest last
 function fetched(id, key) {
   const name = id + '/' + key; let p = bufs.get(name); if (p) bufs.delete(name);
   else p = fetch(new URL(name + '.webm', FOLDER)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => snd.a.decodeAudioData(b)).catch(() => { bufs.delete(name); return null; });
@@ -35,6 +39,10 @@ export const voices = {
   start(s) {
     if (snd) return; snd = s;
     for (const id of VOICED) fetch(new URL(id + '.json', FOLDER)).then((r) => (r.ok ? r.json() : null)).then((k) => { if (k) known[id] = k; }, () => { /* they stay silent */ });
+  },
+  recorded(id, entries) {
+    if (!able() || !known[id]) return []; const at = id + ':' + entries.length;
+    return spoken[at] || (spoken[at] = entries.filter((e) => list(e.say).every((s) => known[id][keyOf(parseLine(s).text)])));
   },
   get busy() { return performance.now() < until; },
   ahead(id, texts) { if (able()) for (const k of which(id, texts)) fetched(id, k); },

@@ -9,6 +9,7 @@
 import { settings } from './settings.js';
 
 const LOUD = 1.15;
+// (and any other recording that's to be played straight through: the crash's)
 export async function fetchScore(name = 'opening-music') {
   try {
     const r = await fetch(new URL('../sounds/' + name + '.m4a', import.meta.url)); if (!r.ok) throw new Error(r.status);

@@ -36,6 +36,16 @@ export function stepAlong(me, dist, dt) {
   me.x = x; me.z = z;
   if (Math.hypot(lx - x, lz - z) > 0.05) me.yaw += wrap(Math.atan2(lx - x, lz - z) - me.yaw) * Math.min(1, dt * 6);
 }
+// go on by another way, from where they are; the doors they'd opened and not yet shut are still theirs to shut
+export function goRound(me, pts, use, room) {
+  const old = me.doors.filter((D) => D.done && !D.shut); layPath(me, pts);
+  me.doors = doorsAlong(me, use, room).map((D) => { const o = old.find((q) => q.d === D.d); return o ? { ...D, done: true } : D; });
+  for (const o of old) if (o.d.owed && !me.doors.some((D) => D.d === o.d)) o.d.open = o.d.owed = false;
+}
+// shut a door they've come through, if one of them opened it and nobody else is in the doorway
+export function shutBehind(D, body, crowd) {
+  const b = D.box; if (D.d.owed && !crowd.taken((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, body, 0.7)) D.d.open = D.d.owed = false;
+}
 // turn toward a heading by at most `most`; says how far off it they were
 export function turnTo(me, yaw, most) {
   const a = wrap(yaw - me.yaw); me.yaw += Math.sign(a) * Math.min(Math.abs(a), most); return Math.abs(a);

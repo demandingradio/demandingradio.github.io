@@ -5,7 +5,7 @@
 //   hits      by car: the unseen block in front of IN that you point at
 //   slats(dt), dust(k, bd, clock)   each frame, from near() in mice.js
 import * as THREE from '../vendor/three.module.js';
-import { carFront, CX, XC } from './train-measure.js';
+import { carFront, CX, XC, GATE } from './train-measure.js';
 import { damp } from './util.js';
 import { mergeShapes, still } from './pieces.js';
 
@@ -21,9 +21,9 @@ export const WAYS = { on: V3(0, 0, 1), down: V3(0, -1, 0), out: V3(1, 0, 0), in:
 export const LEAPS = {
   19: [[0.65, 1.775, 11.08, 'on'], [0.65, 1.4, 7.56, 'on']], 17: [[0.85, 1.775, 16.14, 'on'], [0.175, 1.15, 11.54, 'on']],
     15: [[0.15, 1.825, 8.46, 'on'], [-0.025, 1.05, 4.54, 'on']],
-  13: [[-1.425, 1.775, 16.91, 'on'], [-1.425, 1.05, 1.5, 'on']], 11: [[-0.275, 2.385, 9.32, 'down'], [0.475, 0.95, 1.55, 'on']],
-    9: [[0.3, 1.85, 14.84, 'on'], [0.3, 1.02, 1.57, 'on']],
-  7: [[-1.8, 2.25, 6.98, 'down'], [-1.8, 0.004, 2.3, 'down']], 5: [[1.385, 1.175, 8.7, 'out'], [1.385, 1.0, 3.7, 'in']],
+  13: [[-1.9, 1.775, 16.91, 'on'], [-1.9, 1.05, 1.5, 'on']], 11: [[-0.275, 2.45, 9.32, 'down'], [0.475, 0.95, 1.55, 'on']],
+    9: [[0.3, 1.85, 15.24, 'on'], [0.3, 1.02, 1.57, 'on']],
+  7: [[-2.06, 2.33, 6.98, 'down'], [-2.06, 0.004, 2.3, 'down']], 5: [[1.385, 1.175, 8.7, 'out'], [1.385, 1.0, 3.7, 'in']],
     3: [[0.25, 1.6, 19.96, 'on'], [0.25, 1.1, 17.54, 'on']],
 };
 
@@ -89,9 +89,9 @@ export function makeVents({ scene, train }) {
     unseen = new THREE.MeshBasicMaterial({ visible: false });
   for (let k = FIRST; k >= LAST; k--) {
     IN[k] = k === FIRST ? fixture([19], V3(XC + 0.004, 0.175, zOf(19, 22.4)), V3(-1, 0, 0), 0.4, 0.26, 7)
-      : fixture([k, k + 1], V3(CX - 0.452, 0.175, zOf(k, 23.5)), V3(-1, 0, 0), 0.3, 0.24);
-    OUT[k] = k === LAST ? fixture([2], V3(-1.795, 0.2, zOf(2, 0.05)), V3(0, 0, 1), 0.36, 0.26)
-      : fixture([k, k - 1], V3(CX + 0.452, 0.175, zOf(k, -0.5)), V3(1, 0, 0), 0.3, 0.24);
+      : fixture([k, k + 1], V3(CX - GATE / 2 - 0.022, 0.175, zOf(k, 23.5)), V3(-1, 0, 0), 0.3, 0.24);
+    OUT[k] = k === LAST ? fixture([2], V3(-2.045, 0.2, zOf(2, 0.05)), V3(0, 0, 1), 0.36, 0.26)
+      : fixture([k, k - 1], V3(CX + GATE / 2 + 0.022, 0.175, zOf(k, -0.5)), V3(1, 0, 0), 0.3, 0.24);
     const hit = hits[k] = new THREE.Mesh(box, unseen); hit.position.copy(IN[k].p).setY(0.475); scene.add(still(hit)); hit.updateMatrixWorld();
   }
   for (const [k, l] of Object.entries(LEAPS)) l.forEach(([x, y, u, way], i) => {

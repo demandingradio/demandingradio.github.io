@@ -8,7 +8,7 @@ import { THINGS } from './kit-things.js';
 
 const T = new THREE.Vector3(), F = new THREE.Vector3(), O = new THREE.Vector3(), SIDES = [['L', 1], ['R', -1]], KEYS = { z: carFront(10) - 15.46 + 0.155, y: 0.885 };
 const TO_KEYS = new THREE.Vector3(0, -0.22, -1).normalize(), OUTWARD = { L: new THREE.Vector3(-1, 0, 0), R: new THREE.Vector3(1, 0, 0) };
-const keyX = (n) => -1.25 + (n - 64) / 88 * 1.36;                        // where note n is, across the keyboard
+const keyX = (n) => -1.75 + (n - 64) / 88 * 1.36;                        // where note n is, across the keyboard
 
 // me, p: the person (cast-person.js) and their body; height: how tall they are, beside the usual; big: a very big man
 export function makeHands({ me, p, big, height, pianist }) {

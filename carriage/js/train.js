@@ -14,7 +14,7 @@
 // together, and each frame opens the gangway doors and moves the lamps' light to wherever you are.
 import * as THREE from '../vendor/three.module.js';
 import { cars } from './train-blocks.js';
-import { carAt, carFront } from './train-measure.js';
+import { carAt, carFront, GATE } from './train-measure.js';
 import { M, makeMaterials } from './train-materials.js';
 import { luggageCar, crewCar, sleeperCars } from './train-cars-sleeping.js';
 import { diningCar, barCar, loungeCar, gamesCar, libraryCar } from './train-cars-social.js';
@@ -65,11 +65,11 @@ export function buildTrain(scene, R, status, furnish) {
     for (const car of cars) {
       if (!car.g.visible) continue;
       for (const d of car.doors) {
-        const near = (q) => Math.abs(q.x - d.x) < 0.9 && Math.abs(q.z - d.z) < 1.6;          // (you, or anyone else walking the train)
+        const near = (q) => Math.abs(q.x - d.x) < 1.1 && Math.abs(q.z - d.z) < 1.6;          // (you, or anyone else walking the train)
         const want = near(P) || api.movers.some(near) ? 1 : 0;
         d.k += (want - d.k) * Math.min(1, dt * (want ? 5 : 3));
         const e = soft(d.k);
-        d.leaf.position.x = d.x + e * 0.88;
+        d.leaf.position.x = d.x + e * (GATE + 0.03);
       }
     }
     light(cam, close);

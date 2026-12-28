@@ -15,6 +15,7 @@ import { loadPerson } from './people.js';
 import { waysOf } from './walkmap.js';
 import { makeTalkBox, keeper } from './talk.js';
 import { makeView } from './people-view.js';
+import { crowdOf } from './passing.js';
 import { WHO } from './cast-day.js';
 import { makePianist } from './cast-piano.js';
 import { makePerson } from './cast-person.js';
@@ -31,7 +32,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // compares one version of the game with another step by step: then everybody does everything on every frame, seen or not, and saves at once
 export async function makeCast(ctx) {
   const { train, room } = ctx, june = () => ctx.june && ctx.june();
-  const ways = waysOf(train, room), view = makeView(ctx), pianist = makePianist(), talk = makeTalkBox('cast', '25vh', ctx.sfx), cast = [];
+  const ways = waysOf(train, room), view = makeView(ctx), pianist = makePianist(), talk = makeTalkBox('cast', ctx.sfx), cast = [];
 
   // ---------- what has passed between you and each of them ----------
   const blank = (id) => ({ close: WHO[id].start, stage: 0, outcome: undefined, outDay: 0, flags: {}, seen: {}, met: false, gainDay: 0, gain: 0 });
@@ -49,7 +50,7 @@ export async function makeCast(ctx) {
   };
 
   // what they share. woke: how long you count as just woken (after sleeping, or letting the hours pass); barkAt: when any of them last spoke in passing
-  const shared = { ctx, cast, talk, june, pianist, view, path: ways.path, store, save, dayNow, flagOn, woke: 0, barkAt: 0 };
+  const shared = { ctx, cast, talk, june, pianist, view, path: ways.path, grid: ways.grid, store, save, dayNow, flagOn, woke: 0, barkAt: 0 };
 
   // what they have with them (kit.js), and what they take out to show you
   shared.kit = makeKit({ scene: ctx.scene, train, cast, getHours: ctx.getHours, day: dayNow, flag: flagOn, june });
@@ -86,6 +87,7 @@ export async function makeCast(ctx) {
     const h = ctx.getHours(); let dh = h - prevH; if (dh < -12) dh += 24; prevH = h;
     if (dh > 1) shared.woke = 600; shared.woke = Math.max(0, shared.woke - dt);
     dayNow(); if (!ctx.everyFrame) view.look();
+    if (!june()) crowdOf(train, ways.grid, ctx.P).look(dt);
     for (const c of cast) c.update(dt, dh);
     shared.kit.update(dt); showing.update(dt);
     story(dt);

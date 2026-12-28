@@ -89,7 +89,7 @@ export function makeJuneThings({ ctx, me, p, bed }) {
     if (doing === 'drink') return s && ['bar', 0.57, 0.505, U(10, 20.3), 0];
     if (doing === 'nightcap') return ['nightcap', T.x1 - 0.17, T.y + 0.002, T.z, 0];
     if (doing === 'writing') return s && ['writing', 0.86, 0.757, s.src.near.z, 0];
-    if (doing === 'tuning') return ['tuning', -0.62, 0.985, me.z + 0.05, 0];
+    if (doing === 'tuning') return ['tuning', -1.12, 0.985, me.z + 0.05, 0];
     if (doing === 'jigsaw') return ['jigsaw', -1.62, 0.742, U(12, 13.15), Math.PI / 2];
     if (doing === 'dressing') return ['dressing', bed.x - 0.7, 0.66, bed.z + 0.1, 0.4];
     return null;

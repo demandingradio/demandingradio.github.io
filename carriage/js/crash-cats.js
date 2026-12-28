@@ -1,5 +1,5 @@
 // Carriage: the end of the crash. The night's over, nobody has come, and something in your car calls. The two cats climb out through a
-// broken window, one waiting for the other, come past you through the grass and walk away together into the sunrise. You kneel and watch.
+// broken window, one waiting for the other, come past you through the grass and walk away together into the sunrise. The view (nobody's) sinks to the grass and watches.
 // The bodies are the ones aboard (cat-body.js, cat-moves.js); here is only what they do. crash.js runs it, once the hours have stopped racing.
 // Also here: choosing where the train lies so that nothing stands between you and the sun (sunView), and the shadows the low sun throws.
 import * as THREE from '../vendor/three.module.js';
@@ -21,7 +21,7 @@ const smooth = (a, b, x) => soft(clamp((x - a) / (b - a), 0, 1)), round = (z) =>
 // the sun's bearing is the hour's, turned by the line's curves (as in world-light.js, which must agree) and by a slow swing that goes with
 // the clock, whose part (swing, -0.4 to 0.4) can be chosen by setting the clock: see clockFor
 const bearing = (w, swing) => { const az = ((DAWN + RISE * 0.93) / 24) * Math.PI * 2 + 2.1 + Math.sin((round(w) % LEG) * (4 * Math.PI) / LEG) * 0.9 + swing; return [Math.cos(az), Math.sin(az)]; };
-const AWAY = 10.6, land = {};                        // how far from the line you'll kneel: just past the other track
+const AWAY = 10.6, land = {};                        // how far from the line it watches from: just past the other track
 export const clockFor = (swing) => ((Math.asin(clamp(swing / 0.4, -1, 1)) + Math.PI * 2) % (Math.PI * 2)) / 0.004;
 const TALL = { tree0: 9.5, tree1: 9.5, tree2: 8, fir: 14, bush: 2.2, house: 9, cottage: 7, brick: 9, barn: 8, church: 20, mill: 14, ricks: 4, bale: 1.6, castle: 25, works: 30, mast: 30, light: 25, stones: 5 }, WIDE = { works: 30, castle: 22, church: 13, barn: 9, house: 7, brick: 7 }, grown = new Map();
 const piece = (c) => { c = ((c % CHUNKS) + CHUNKS) % CHUNKS; if (!grown.has(c)) grown.set(c, plant(c)); return grown.get(c); };
@@ -31,7 +31,7 @@ export function sunView(w, K) {
   for (const c of [mid - 1, mid, mid + 1]) { const p = piece(c); for (const k in TALL) for (let a = p[k], i = 0; i < a.length; i += 5) { const x = a[i] - x0, z = a[i + 1] + c * CHUNK - z0; if (x * x + z * z < 260 * 260) near.push([x, z, TALL[k] * a[i + 2], WIDE[k] || (k === 'bush' ? 1 : 4)]); } }
   // it should be grass, in gentle country (which crop a field has is worked out as in world-line.js's crop())
   country(z0, land); const wild = land.mount * 0.5 + land.moor * 2 + land.high * 2 + land.marsh * 2, grass = (z) => { const iy = Math.floor(z / 128), r = field(0, iy, 0), a = Math.min(1, country((iy + 0.5) * 128, land).arable), q = a > 0.5 ? r + (0.54 * r - r + 0.46) * (a - 0.5) * 2 : 0.46 * r + 0.54 * r * a * 2; return q < 0.46 || (q > 0.64 && q < 0.79); };
-  // (a telegraph pole stands every 51.2 metres, just about where you'd kneel: not there, nor between you and the window)
+  // (a telegraph pole stands every 51.2 metres, just about there: not there, nor between it and the window)
   const pole = Math.abs(((z0 + 25.6) % 51.2 + 51.2) % 51.2 - 25.6), post = pole < 6 ? 2.5 : 0;
   let best = { bad: 1e9, swing: 0 };
   for (let swing = -0.4; swing < 0.41; swing += 0.1) {
@@ -61,7 +61,7 @@ export async function makeCatsOut({ C, wreck, renderer, world, K, noise, swing }
   // the window: about the middle of the car, on the side you're on
   const wins = C.train.cars.find((c) => c.k === K).wins.filter((w) => w.side < 0), w = wins.sort((a, b) => Math.abs((a.u0 + a.u1) / 2 - WINDOW) - Math.abs((b.u0 + b.u1) / 2 - WINDOW))[0];
   wreck.root.updateMatrixWorld(true); const sill = wreck.own.g.localToWorld(new THREE.Vector3(-SIDE - 0.02, w.s + 0.015, LEN / 2 - (w.u0 + w.u1) / 2));
-  // where you'll kneel, which way the sun is from there, and the way they'll go
+  // where it watches from, which way the sun is from there, and the way they'll go
   const [sx, sz] = bearing(world.where(), swing), you = { x: CX - AWAY, z: sill.z - 1.5 }; you.y = ground(you.x, you.z);
   const side = Math.sign((sill.x - you.x) * sz - (sill.z - you.z) * sx) || 1, nx = sz * side, nz = -sx * side;            // (across the way they go, on the side they come from)
   // the one line they both walk along, from under the window, past you, to the sun

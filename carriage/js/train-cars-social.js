@@ -1,6 +1,6 @@
 // Carriage: the middle of the train: dining (car 9), the bar (10), the lounge (11), games (12), the library (13).
 import * as THREE from '../vendor/three.module.js';
-import { XW, XC, WT, LEN, XK, F_FWD, F_BACK, F_WIN, F_COR } from './train-measure.js';
+import { XW, XC, CX, SALOON, WT, LEN, XK, WAY, F_FWD, F_BACK, F_WIN, F_COR } from './train-measure.js';
 import { rng } from './train-paint.js';
 import { M } from './train-materials.js';
 import { c, startCar, BOX, SPH, put, mesh, box, rbox, cyl, pb, pc, place, solid, fix, item, seatAt } from './train-blocks.js';
@@ -15,24 +15,24 @@ import {
 export function diningCar(status) {
   status('laying the tables');
   startCar(9, 'social');
-  const saloon1 = 14.9;
-  const { uA, uB } = shell({ vdF: [-0.85, 0.05], vdR: [XC + 0.06, XK - 0.06] });
+  const saloon1 = SALOON;
+  const { uA, uB } = shell({ vdF: WAY, vdR: [XC + 0.06, XK - 0.06] });
   floor(c.st.floor, uA, saloon1); floor(c.st.floor, saloon1, uB, XC, XK); floor(M.lino, saloon1, uB, XK, XW);
-  const T7 = Array.from({ length: 7 }, (_, i) => uA + 0.95 + i * (saloon1 - uA - 2.4) / 6);
+  const T7 = Array.from({ length: 7 }, (_, i) => uA + 0.95 + i * 11 / 6);
   sideWall(1, 0, LEN, [...vestWins(), ...T7.map((u) => ({ u0: u - 0.55, u1: u + 0.55, curtains: true })), { u0: 17.0, u1: 18.2 }, { u0: 19.4, u1: 20.6 }]);
   sideWall(-1, 0, LEN, [...vestWins(), ...T7.map((u) => ({ u0: u - 0.55, u1: u + 0.55, curtains: true })), { u0: 16.0, u1: 17.0 }, { u0: 18.6, u1: 19.6 }]);
   crossWall(saloon1, XC, XW, [XC + 0.06, XK - 0.06]);
-  longWall(XK, saloon1, uB, [{ u0: 15.3, u1: 16.1 }]);
-  plateZ('Galley · staff only', XK - WT / 2 - 0.005, 1.6, 16.35, -1, true);
+  longWall(XK, saloon1, uB, [{ u0: 15.5, u1: 16.3 }]);
+  plateZ('Galley · staff only', XK - WT / 2 - 0.005, 1.6, 16.55, -1, true);
   for (const u of T7) {
     // a table for four by the corridor-side wall, a table for two by the window. The last, by the galley, has three broad
     // chairs instead (Aubrey, Jocelyn and Reggie's), and a place laid at the window where nobody sits
-    table(-1.72, u, 0.95, 0.8, 0.74, M.mWalnut, true);
-    if (u === T7[6]) { broadChair(-1.72, u - 0.72, F_BACK); broadChair(-1.72, u + 0.74, F_FWD); broadChair(-0.92, u, F_COR); }
-    else for (const s of [-1, 1]) for (const x of [-1.95, -1.48]) chair(x, u + s * 0.62, s < 0 ? F_BACK : F_FWD);
+    table(-2.22, u, 0.95, 0.8, 0.74, M.mWalnut, true);
+    if (u === T7[6]) { broadChair(-2.22, u - 0.72, F_BACK); broadChair(-2.32, u + 0.74, F_FWD); broadChair(-1.42, u, F_COR); }
+    else for (const s of [-1, 1]) for (const x of [-2.45, -1.98]) chair(x, u + s * 0.62, s < 0 ? F_BACK : F_FWD);
     table(0.92, u, 0.6, 0.72, 0.74, M.mWalnut, true);
     for (const s of [-1, 1]) chair(0.92, u + s * 0.58, s < 0 ? F_BACK : F_FWD);
-    for (const [x, n] of [[-1.72, 4], [0.92, 2]]) {
+    for (const [x, n] of [[-2.22, 4], [0.92, 2]]) {
       lampSmall(x + (x < 0 ? -0.33 : 0.17), 0.75, u, 0.35);
       for (let i = 0; i < n; i++) {
         const px = x + (n === 4 ? (i % 2 ? 0.2 : -0.2) : 0) - (n === 2 ? 0.05 : 0), pu = u + (i < n / 2 ? -0.24 : 0.24);
@@ -41,24 +41,24 @@ export function diningCar(status) {
       }
       cyl(0.02, 0.025, 0.14, M.mChrome, x + 0.05, 0.82, u, 10); mesh(SPH(0.035, 10), M.flower, x + 0.05, 0.92, u);
     }
-    dome(-1.72, u, 0.7); dome(0.92, u, 0.7);
+    dome(-2.22, u, 0.7); dome(0.92, u, 0.7);
   }
   picture(0.7, 1.45, uA + WT / 2 + 0.01, F_BACK, 0.7, 0.5);
   // the galley: a prep counter along the corridor wall, stoves and the cold store by the window
-  box(0.6, 0.9, 5.4, M.steel, XK + 0.36, 0.45, 18.6); box(0.62, 0.04, 5.4, M.steel, XK + 0.37, 0.92, 18.6); solid(XK, 15.9, XK + 0.68, 21.4);
-  for (let i = 0; i < 6; i++) cyl(0.12, 0.11, 0.16, M.steel, XK + 0.35, 1.02, 16.4 + i * 0.85, 20);
-  box(0.6, 0.9, 2.2, M.rubber, 1.0, 0.45, 16.3); item('range', 1.0, 16.3, { y: 0.6, box: [0.62, 1.0, 2.2] });
-  item('pots', XK + 0.36, 18.6, { y: 1.0, box: [0.62, 0.3, 5.3] });
+  box(0.6, 0.9, 5.05, M.steel, XK + 0.36, 0.45, 18.775); box(0.62, 0.04, 5.05, M.steel, XK + 0.37, 0.92, 18.775); solid(XK, 16.25, XK + 0.68, 21.4);
+  for (let i = 0; i < 6; i++) cyl(0.12, 0.11, 0.16, M.steel, XK + 0.35, 1.02, 16.6 + i * 0.81, 20);
+  box(0.6, 0.9, 2.05, M.rubber, 1.0, 0.45, 16.42); item('range', 1.0, 16.42, { y: 0.6, box: [0.62, 1.0, 2.05] });
+  item('pots', XK + 0.36, 18.775, { y: 1.0, box: [0.62, 0.3, 4.95] });
   for (let i = 0; i < 4; i++) {
-    const b = mesh(new THREE.TorusGeometry(0.09, 0.012, 6, 20), M.steel, 0.86 + (i % 2) * 0.28, 0.91, 15.7 + Math.floor(i / 2) * 0.5 + 0.35);
+    const b = mesh(new THREE.TorusGeometry(0.09, 0.012, 6, 20), M.steel, 0.86 + (i % 2) * 0.28, 0.91, 15.82 + Math.floor(i / 2) * 0.5 + 0.35);
     b.rotation.x = Math.PI / 2;
   }
-  box(0.7, 0.5, 2.3, M.steel, 1.0, 1.85, 16.3);
+  box(0.7, 0.5, 2.05, M.steel, 1.0, 1.85, 16.42);
   box(0.62, 1.95, 1.9, M.steel, 1.0, 0.98, 19.6); for (const u of [19.0, 20.2]) box(0.04, 0.5, 0.04, M.mChrome, 0.67, 1.1, u);
-  solid(0.68, 15.15, XW, 17.45); solid(0.68, 18.6, XW, 20.6);
+  solid(0.68, 15.35, XW, 17.45); solid(0.68, 18.6, XW, 20.6);
   plateZ('Cold store', 0.68, 1.7, 19.6, -1); item('coldStore', 0.68, 19.6, { y: 1.0, box: [0.1, 1.9, 1.9] });
-  for (let u = 15.6; u < 21; u += 1.6) dome(0.0, u, 0.8);
-  for (let u = 15.6; u < 21; u += 2.2) dome((XC + XK) / 2, u, 0.6);
+  for (let u = 16.0; u < 21; u += 1.5) dome(0.0, u, 0.8);
+  for (let u = 16.0; u < 21; u += 2.1) dome((XC + XK) / 2, u, 0.6);
 }
 
 // ---- 10: the bar car: a long bar, then a piano lounge ----
@@ -66,7 +66,7 @@ export function barCar(status) {
   status('polishing the bar');
   startCar(10, 'social');
   const P1 = 14.4;
-  const { uA } = openCar({ vdF: [-0.95, 0.0], vdR: [-0.95, 0.0] },
+  const { uA } = openCar({ vdF: WAY, vdR: WAY },
     [...evenWins(1.7, P1 - 0.2, 5, 1.3), ...evenWins(P1 + 0.3, 21.3, 3, 1.4)],
     [...evenWins(1.7, P1 - 0.2, 5, 1.3), ...evenWins(P1 + 0.3, 21.3, 3, 1.4)]);
   crossWall(P1, XC, XW, [XC + 0.5, 0.3]);
@@ -90,12 +90,12 @@ export function barCar(status) {
     cyl(0.18, 0.2, 0.02, M.mBrass, -0.12, 0.01, u, 20); solid(-0.32, u - 0.2, 0.08, u + 0.2);
   }
   for (const u of [uA + 2.2, (uA + P1) / 2, P1 - 2.2]) {
-    cyl(0.03, 0.03, 1.02, M.mBrass, -1.65, 0.51, u, 12); cyl(0.22, 0.25, 0.02, M.mBrass, -1.65, 0.01, u, 24);
-    cyl(0.32, 0.32, 0.04, M.mMarble, -1.65, 1.04, u, 32); solid(-1.97, u - 0.32, -1.33, u + 0.32);
-    item('table', -1.65, u, { w: 0.6, d: 0.6, h: 1.06, face: 0 });
+    cyl(0.03, 0.03, 1.02, M.mBrass, -2.15, 0.51, u, 12); cyl(0.22, 0.25, 0.02, M.mBrass, -2.15, 0.01, u, 24);
+    cyl(0.32, 0.32, 0.04, M.mMarble, -2.15, 1.04, u, 32); solid(-2.47, u - 0.32, -1.83, u + 0.32);
+    item('table', -2.15, u, { w: 0.6, d: 0.6, h: 1.06, face: 0 });
   }
   for (let u = cu0 + 0.8; u < cu1; u += 2.2) pendant(0.4, u, 1.78, 0.8);
-  for (let u = uA + 1.6; u < P1; u += 3) dome(-1.6, u, 0.6);
+  for (let u = uA + 1.6; u < P1; u += 3) dome(-2.1, u, 0.6);
   // the piano lounge
   {
     const p = new THREE.Group();
@@ -108,16 +108,16 @@ export function barCar(status) {
     pb(p, 1.5, 0.1, 0.32, M.piano, 0, 0.72, -0.12); pb(p, 1.36, 0.02, 0.16, M.keys, 0, 0.78, -0.14);
     for (const [x, z] of [[-0.6, -0.15], [0.6, -0.15], [-0.1, 1.5]]) pc(p, 0.04, 0.05, 0.68, M.piano, x, 0.34, z, 12);
     pb(p, 0.8, 0.06, 0.35, M.mTuft, 0, 0.5, -0.65); for (const x of [-0.35, 0.35]) pb(p, 0.05, 0.47, 0.3, M.piano, x, 0.24, -0.65);
-    place(p, -1.25, P1 + 1.2, F_BACK); solid(-2.05, P1 + 0.3, -0.45, P1 + 2.4);
-    seatAt('piano', -1.25, P1 + 0.52, F_BACK, { eyeY: 1.2, back: 0.08, pitch: -0.5, box: [0.8, 0.9, 0.35], stand: [-0.2, P1 + 0.5], keep: true });
-    lampSmall(-1.9, 0.98, P1 + 2.0, 0.4);
+    place(p, -1.75, P1 + 1.2, F_BACK); solid(-2.55, P1 + 0.3, -0.95, P1 + 2.4);
+    seatAt('piano', -1.75, P1 + 0.52, F_BACK, { eyeY: 1.2, back: 0.08, pitch: -0.5, box: [0.8, 0.9, 0.35], stand: [-0.7, P1 + 0.5], keep: true });
+    lampSmall(-2.4, 0.98, P1 + 2.0, 0.4);
   }
   for (const [x, u, f] of [[0.15, 17.9, F_WIN], [1.0, 17.9, F_COR], [0.15, 20.3, F_WIN], [1.0, 20.3, F_COR]]) armchair(x, u, f);
   table(0.57, 17.9, 0.5, 0.5, 0.5, M.mWalnut); table(0.57, 20.3, 0.5, 0.5, 0.5, M.mWalnut);
   // along the corridor side: three facing the piano's end, and two pairs across from the counter, between the standing tables
-  for (const u of [17.6, 19.35, 20.15, 5.25, 6.45, 9.5, 10.7]) armchair(-1.72, u, F_WIN);
-  for (const u of [5.85, 10.1]) table(-1.78, u, 0.34, 0.34, 0.5, M.mWalnut);
-  floorLamp(-1.9, 18.6); floorLamp(-1.9, 20.9); for (const u of [16.0, 18.6, 21.0]) dome(-0.5, u, 0.6);
+  for (const u of [17.6, 19.35, 20.15, 5.25, 6.45, 9.5, 10.7]) armchair(-2.22, u, F_WIN);
+  for (const u of [5.85, 10.1]) table(-2.28, u, 0.34, 0.34, 0.5, M.mWalnut);
+  floorLamp(-2.4, 18.6); floorLamp(-2.4, 20.9); for (const u of [16.0, 18.6, 21.0]) dome(-0.8, u, 0.6);
   picture(0.8, 1.45, P1 + WT / 2 + 0.01, F_BACK, 0.7, 0.5);
 }
 
@@ -127,13 +127,14 @@ export function loungeCar(status) {
   startCar(11, 'social');
   const big = (u0, u1, n) => evenWins(u0, u1, n, 1.55).map(([a, b]) => [a, b, 0.72, 1.94]);
   const G3 = [4.3, 10.9, 17.4];
-  const { uB } = openCar({ vdF: [-0.95, 0.0], vdR: [XC + 0.1, -1.0] }, big(1.8, 21.3, 7), [...big(1.8, 6.6, 2), ...big(9.0, 21.3, 5)]);
+  const { uB } = openCar({ vdF: WAY, vdR: [XC + 0.1, -1.4] }, big(1.8, 21.3, 7), [...big(1.8, 6.6, 2), ...big(9.0, 21.3, 5)]);
   for (const u of G3) {
     sofa(0.85, u, 2.3, F_COR, M.velvet, M.mHide);
-    armchair(-1.6, u - 0.6, F_WIN, M.velvet); armchair(-1.6, u + 0.6, F_WIN, M.velvet);
+    armchair(-2.1, u - 0.6, F_WIN, M.velvet); armchair(-2.1, u + 0.6, F_WIN, M.velvet);
+    table(-2.14, u, 0.34, 0.34, 0.5, M.mWalnut);           // (the big table's across the way through from them)
     table(-0.35, u, 0.6, 1.1, 0.42, M.mWalnut); lampSmall(-0.35, 0.42, u + 0.35, 0);
     for (let i = 0; i < 3; i++) rbox(0.18, 0.025 + i * 0.002, 0.24, 0.005, [M.mHide, M.blanket, M.mTuft][i], -0.35, 0.435 + i * 0.026, u - 0.25);
-    floorLamp(1.05, u + 1.45); floorLamp(-1.95, u - 1.35, 0.4);
+    floorLamp(1.05, u + 1.45); floorLamp(-2.45, u - 1.35, 0.4);
     dome(-0.35, u, 0.8);
   }
   // the fireplace, on the corridor side between the first and second groups
@@ -172,12 +173,12 @@ export function gamesCar(status) {
   startCar(12, 'social');
   let tv = null;               // where the TV goes, and the seat in front of it
   const P1 = 7.85, P2 = 14.55;
-  openCar({ vdF: [-0.95, 0.0], vdR: [-0.6, 0.35] },
+  openCar({ vdF: WAY, vdR: [-1.05, 0.12] },
     [...evenWins(1.8, P1 - 0.2, 2, 1.4), ...evenWins(P1 + 0.2, P2 - 0.2, 2, 1.4), ...evenWins(P2 + 0.2, 21.3, 3, 1.2)],
     [...evenWins(1.8, P1 - 0.2, 2, 1.4), ...evenWins(P1 + 0.2, P2 - 0.2, 2, 1.4), ...evenWins(P2 + 0.2, 21.3, 3, 1.2)]);
-  crossWall(P1, XC, XW, [-0.95, 0.0]); crossWall(P2, XC, XW, [-0.6, 0.35]);
-  plateX('Card room', -0.47, 2.03, P1 - WT / 2 - 0.01, -1); plateX('Board games', -0.47, 2.03, P1 + WT / 2 + 0.01, 1);
-  plateX('Shuffleboard', -0.12, 2.03, P2 + WT / 2 + 0.01, 1);
+  crossWall(P1, XC, XW, WAY); crossWall(P2, XC, XW, WAY);
+  plateX('Card room', CX, 2.03, P1 - WT / 2 - 0.01, -1); plateX('Board games', CX, 2.03, P1 + WT / 2 + 0.01, 1);
+  plateX('Shuffleboard', CX, 2.03, P2 + WT / 2 + 0.01, 1);
   // the poker table
   {
     const p = new THREE.Group(); const t = pc(p, 0.62, 0.62, 0.05, M.felt, 0, 0.76, 0, 40); t.scale.x = 1.8;
@@ -188,18 +189,18 @@ export function gamesCar(status) {
     // (and two by the wall, to watch from)
     for (const [x, u, f] of [[-0.47, 3.45, F_BACK], [-0.47, 5.95, F_FWD], [-1.3, 4.0, F_WIN], [-1.3, 5.4, F_WIN],
       [0.36, 4.0, F_COR], [0.36, 5.4, F_COR]]) chair(x, u, f, M.velvet);
-    for (const u of [6.5, 7.15]) chair(-1.86, u, F_WIN, M.velvet);
+    for (const u of [6.65, 7.28]) chair(-2.5, u, F_WIN, M.velvet);
     pendant(-0.47, 4.2, 1.7, 0.7); pendant(-0.47, 5.2, 1.7, 0.7); }
   // board games along the corridor side, shelves of games under the windows
   {
-    table(-1.45, 9.1, 0.62, 0.62, 0.74, M.mWalnut); mesh(BOX(0.42, 0.012, 0.42), M.chess, -1.45, 0.746, 9.1);
-    item('chess', -1.45, 9.1, { y: 0.77, box: [0.5, 0.06, 0.5] }); chair(-1.45, 8.45, F_BACK); chair(-1.45, 9.75, F_FWD);
-    table(-1.45, 11.05, 0.7, 0.75, 0.74, M.mWalnut); const bg = mesh(BOX(0.55, 0.02, 0.42), M.backgammon, -1.45, 0.75, 11.05);
-    bg.rotation.y = Math.PI / 2; item('backgammon', -1.45, 11.05, { y: 0.77, box: [0.45, 0.06, 0.6] });
-    chair(-1.45, 10.4, F_BACK); chair(-1.45, 11.7, F_FWD);
-    table(-1.25, 13.15, 1.15, 0.95, 0.74, M.mWalnut); mesh(BOX(0.9, 0.005, 0.68), M.jigsaw, -1.25, 0.743, 13.15);
-    item('jigsaw', -1.25, 13.15, { y: 0.76, box: [0.95, 0.06, 0.72] }); chair(-0.42, 13.15, F_COR); chair(-1.25, 12.38, F_BACK);
-    chair(-1.25, 13.92, F_FWD);
+    table(-1.95, 9.1, 0.62, 0.62, 0.74, M.mWalnut); mesh(BOX(0.42, 0.012, 0.42), M.chess, -1.95, 0.746, 9.1);
+    item('chess', -1.95, 9.1, { y: 0.77, box: [0.5, 0.06, 0.5] }); chair(-1.95, 8.45, F_BACK); chair(-1.95, 9.75, F_FWD);
+    table(-1.95, 11.05, 0.7, 0.75, 0.74, M.mWalnut); const bg = mesh(BOX(0.55, 0.02, 0.42), M.backgammon, -1.95, 0.75, 11.05);
+    bg.rotation.y = Math.PI / 2; item('backgammon', -1.95, 11.05, { y: 0.77, box: [0.45, 0.06, 0.6] });
+    chair(-1.95, 10.4, F_BACK); chair(-1.95, 11.7, F_FWD);
+    table(-1.9, 13.15, 1.15, 0.95, 0.74, M.mWalnut); mesh(BOX(0.9, 0.005, 0.68), M.jigsaw, -1.9, 0.743, 13.15);
+    item('jigsaw', -1.9, 13.15, { y: 0.76, box: [0.95, 0.06, 0.72] }); chair(-1.07, 13.15, F_COR); chair(-1.9, 12.38, F_BACK);
+    chair(-1.9, 13.92, F_FWD);
     const r = rng(4); box(0.34, 0.8, 5.6, M.mWalnut, XW - 0.17, 0.4, (P1 + P2) / 2);
     for (const y of [0.3, 0.6]) box(0.3, 0.02, 5.5, M.mWalnutDark, XW - 0.17, y, (P1 + P2) / 2);
     for (let u = P1 + 0.7; u < P2 - 0.6; u += 0.26) for (const y of [0.04, 0.32, 0.62]) if (r() > 0.25) rbox(0.26,
@@ -209,22 +210,22 @@ export function gamesCar(status) {
     solid(XW - 0.36, P1 + 0.3, XW, P2 - 0.3);
     item('gameShelf', XW - 0.18, (P1 + P2) / 2 - 1.6, { y: 0.42, box: [0.36, 0.74, 2.0] });
     item('gameShelf', XW - 0.18, (P1 + P2) / 2 + 1.8, { y: 0.42, box: [0.36, 0.74, 1.8] });
-    for (const u of [9.1, 11.05, 13.15]) dome(-1.45, u, 0.7);
+    for (const u of [9.1, 11.05, 13.15]) dome(-1.95, u, 0.7);
     dome(0.5, 11.2, 0.6);
     // between the windows, on the shelves: a TV and the console (main.js puts them there, from js/ps1.js), and an armchair facing it
-    armchair(0.2, 11.2, F_WIN, M.mTuft, M.mHide, { noSeat: true }); chair(0.08, 12.6, 0.65);          // (and a chair pulled up beside it: Teo's)
+    armchair(0.2, 11.2, F_WIN, M.mTuft, M.mHide, { noSeat: true }); chair(0.42, 12.6, 0.45);          // (and a chair pulled up beside it: Teo's)
     tv = { top: 0.8, x: XW - 0.2, z: c.Z(11.2), face: F_COR,      // further back along the car (u) is lower z
       seat: { name: 'tv', eye: new THREE.Vector3(0.15, 1.13, c.Z(11.2)), yaw: -Math.PI / 2, pitch: -0.16, near: new THREE.Vector3(0.2, 0.5, c.Z(11.2)) } }; }
   // the shuffleboard
   { const u0 = P2 + 0.55, u1 = u0 + 6.0, uc = (u0 + u1) / 2;
-    box(0.62, 0.78, 6.0, M.mWalnut, -1.55, 0.39, uc); box(0.5, 0.03, 5.9, M.oak, -1.55, 0.795, uc);
-    for (const s of [-1, 1]) box(0.05, 0.05, 6.0, M.mWalnutDark, -1.55 + s * 0.28, 0.83, uc);
-    for (let i = 0; i < 4; i++) cyl(0.03, 0.03, 0.025, i % 2 ? M.flower : M.blanket, -1.55 + (i - 1.5) * 0.08, 0.823, u1 - 0.4, 16);
-    box(0.4, 0.002, 0.012, M.white, -1.55, 0.812, u1 - 0.9).scale.z = 1; solid(-1.86, u0, -1.24, u1);
-    item('shuffle', -1.55, uc, { u0, u1, y: 0.82, box: [0.62, 0.08, 6.0] });
+    box(0.62, 0.78, 6.0, M.mWalnut, -2.05, 0.39, uc); box(0.5, 0.03, 5.9, M.oak, -2.05, 0.795, uc);
+    for (const s of [-1, 1]) box(0.05, 0.05, 6.0, M.mWalnutDark, -2.05 + s * 0.28, 0.83, uc);
+    for (let i = 0; i < 4; i++) cyl(0.03, 0.03, 0.025, i % 2 ? M.flower : M.blanket, -2.05 + (i - 1.5) * 0.08, 0.823, u1 - 0.4, 16);
+    box(0.4, 0.002, 0.012, M.white, -2.05, 0.812, u1 - 0.9).scale.z = 1; solid(-2.36, u0, -1.74, u1);
+    item('shuffle', -2.05, uc, { u0, u1, y: 0.82, box: [0.62, 0.08, 6.0] });
     box(0.42, 0.45, 3.0, M.mWalnutDark, 0.95, 0.225, 18.0); rbox(0.42, 0.08, 2.9, 0.03, M.velvet, 0.95, 0.49, 18.0); solid(0.74, 16.5, XW, 19.5);
     for (const u of [17.0, 18.0, 19.0]) seatAt('bench', 0.95, u, F_COR, { eyeY: 1.12, back: 0, box: [0.45, 1.0, 0.85] });
-    for (const u of [16.0, 18.5, 21.0]) pendant(-1.55, u, 1.75, 0.7); }
+    for (const u of [16.0, 18.5, 21.0]) pendant(-2.05, u, 1.75, 0.7); }
   // the toy train's table, by the last window (toy.js puts the train on it)
   {
     const { x, u } = TOY; box(0.96, 0.04, 1.81, M.mWalnut, x, 0.735, u); box(0.86, 0.09, 1.7, M.mWalnutDark, x, 0.67, u);
@@ -238,9 +239,9 @@ export function libraryCar(status) {
   status('shelving the books');
   startCar(13, 'social');
   const P1 = 16.95;
-  openCar({ vdF: [-0.95, 0.0], vdR: [-1.0, -0.1] }, evenWins(2.0, P1 - 0.4, 5, 1.5).concat(evenWins(P1 + 0.3, 21.3, 2, 1.2)),
+  openCar({ vdF: WAY, vdR: WAY }, evenWins(2.0, P1 - 0.4, 5, 1.5).concat(evenWins(P1 + 0.3, 21.3, 2, 1.2)),
     [[1.75, 2.85], [P1 + 0.5, P1 + 1.6]]);
-  crossWall(P1, XC, XW, [-1.0, -0.1]); plateX('Writing room', -0.55, 2.03, P1 - WT / 2 - 0.01, -1);
+  crossWall(P1, XC, XW, WAY); plateX('Writing room', CX, 2.03, P1 - WT / 2 - 0.01, -1);
   // the library: three cases of real books (library.js stands them on c.shelves), and between and round
   // them the things a library gathers: a clock, a globe, busts, a cabinet of curiosities, a chest of charts
   const XT = XC + 0.17;                                      // where things stand on the cases' top shelves
@@ -279,14 +280,14 @@ export function libraryCar(status) {
     armchair(0.15, u - 0.45, F_COR, M.mTuft); armchair(0.15, u + 0.45, F_COR, M.mTuft);
     table(0.32, u, 0.38, 0.3, 0.55, M.mWalnut); lampSmall(0.32, 0.55, u, 0.35); dome(-0.6, u, 0.7);
   }
-  for (const u of [5.18, 8.72, 12.0]) armchair(0.15, u, F_COR, M.mTuft);          // and one by itself between
+  for (const u of [5.18, 8.72, 11.72]) armchair(0.15, u, F_COR, M.mTuft);          // and one by itself between
   {
-    const u = 14.2; table(-0.5, u, 0.9, 2.2, 0.78, M.mWalnut);
-    box(1.25, 0.004, 0.78, M.map, -0.5, 0.782, u).rotation.y = Math.PI / 2 + 0.03;
-    item('map', -0.5, u, { y: 0.79, box: [0.8, 0.06, 1.3] });
-    for (const [x, uu, f] of [[-0.5, u - 1.35, F_BACK], [-0.5, u + 1.35, F_FWD], [-1.2, u - 0.5, F_WIN], [-1.2, u + 0.5, F_WIN], [0.2, u - 0.5, F_COR],
-      [0.2, u + 0.5, F_COR]]) chair(x, uu, f);
-    pendant(-0.45, u - 0.6, 1.7, 0.8); pendant(-0.45, u + 0.6, 1.7, 0.8); }
+    const u = 14.3; table(-1.15, u, 0.9, 2.2, 0.78, M.mWalnut);
+    box(1.25, 0.004, 0.78, M.map, -1.15, 0.782, u).rotation.y = Math.PI / 2 + 0.03;
+    item('map', -1.15, u, { y: 0.79, box: [0.8, 0.06, 1.3] });
+    for (const [x, uu, f] of [[-1.15, u - 1.35, F_BACK], [-1.15, u + 1.35, F_FWD], [-1.85, u - 0.5, F_WIN], [-1.85, u + 0.5, F_WIN], [-0.45, u - 0.5, F_COR],
+      [-0.45, u + 0.5, F_COR]]) chair(x, uu, f);
+    pendant(-1.1, u - 0.6, 1.7, 0.8); pendant(-1.1, u + 0.6, 1.7, 0.8); }
   for (const u of [17.75, 19.15, 20.55]) {
     table(0.95, u, 0.6, 1.1, 0.75, M.mWalnut); lampSmall(1.1, 0.75, u - 0.35, 0.45); chair(0.3, u, F_WIN);
     box(0.18, 0.005, 0.25, M.mLinen, 0.9, 0.753, u + 0.1);

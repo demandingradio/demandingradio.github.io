@@ -12,7 +12,7 @@
 // Things new to the scene are found by themselves. Layers must be set before a thing's first frame (it's looked at once).
 import * as THREE from '../vendor/three.module.js';
 import { L_OUT } from './layers.js';
-import { carFront, carAt, CX, DH, LEN } from './train-measure.js';
+import { carFront, carAt, CX, DH, GATE, LEN } from './train-measure.js';
 
 const OUT = 1 << L_OUT, plain = THREE.Object3D.prototype.updateMatrixWorld;
 let moved = 0, casts = 0;                  // as settle goes: how many things that throw a shadow have moved, and how many show
@@ -61,7 +61,7 @@ export class Passes {
     this.gates = null;                     // (k) => are the sliding doors between car k and the one behind it both shut? (train.js)
     this.sides = [new THREE.Box3(), new THREE.Box3()];
     // a dark board in a shut doorway, in case of a chink beside the door with nothing drawn behind it
-    const dark = new THREE.MeshBasicMaterial({ color: 0x020202, side: THREE.DoubleSide }), board = new THREE.PlaneGeometry(0.85, DH);
+    const dark = new THREE.MeshBasicMaterial({ color: 0x020202, side: THREE.DoubleSide }), board = new THREE.PlaneGeometry(GATE, DH);
     this.boards = [0, 1].map(() => { const m = new THREE.Mesh(board, dark); m.visible = false; scene.add(m); return m; });
     this.fr = new THREE.Frustum(); this.m4 = new THREE.Matrix4();
     // each lamp's shadow is drawn from its own list
@@ -99,7 +99,7 @@ export class Passes {
     return [z0, z1].map((at, i) => {
       const board = this.boards[i]; board.visible = false;
       if (this.through || (i ? z < at + 0.5 : z > at - 0.5)) return true;             // (you're in the doorway, or between cars)
-      const b = sides[i]; b.min.set(x - 0.55, -0.1, at - 0.2); b.max.set(x + 0.55, DH + 0.15, at + 0.2); if (!fr.intersectsBox(b)) return false;
+      const b = sides[i]; b.min.set(x - GATE / 2 - 0.1, -0.1, at - 0.2); b.max.set(x + GATE / 2 + 0.1, DH + 0.15, at + 0.2); if (!fr.intersectsBox(b)) return false;
       if (this.gates && this.gates(i ? k : k - 1)) { board.visible = true; board.position.set(x, DH / 2, at + (i ? -0.04 : 0.04)); return false; }
       return true;
     });

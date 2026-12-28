@@ -1,6 +1,6 @@
 // Carriage: the back of the train: fitness (car 14), the spa (15) and the luxury suites (16–18).
 import * as THREE from '../vendor/three.module.js';
-import { XW, XC, WT, H, LEN, XK, vaultY, F_FWD, F_BACK, F_WIN, F_COR } from './train-measure.js';
+import { XW, XC, WT, H, LEN, XK, WAY, vaultY, F_FWD, F_BACK, F_WIN, F_COR } from './train-measure.js';
 import { M } from './train-materials.js';
 import { c, startCar, SPH, put, mesh, box, rbox, cyl, pb, prb, pc, place, solid, uvScale, item, seatAt } from './train-blocks.js';
 import { floor, runZ, sideWall, longWall, crossWall, dome, plateZ, picture, vestWins, shell, corridorCar, evenWins } from './train-shell.js';
@@ -11,7 +11,7 @@ export function fitnessCar(status) {
   status('oiling the rowing machines');
   startCar(14, 'well');
   const P1 = 15.3;
-  const { uA, uB } = shell({ vdF: [-0.95, 0.0], vdR: [XC + 0.06, XK - 0.06] });
+  const { uA, uB } = shell({ vdF: WAY, vdR: [XC + 0.06, XK - 0.06] });
   floor(M.rubber, uA, P1); floor(c.st.corr, P1, uB, XC, XK); floor(M.lino, P1, uB, XK, XW);
   sideWall(1, 0, LEN, [...vestWins(), ...evenWins(1.8, P1 - 0.2, 5, 1.6).map(([a, b]) => ({ u0: a, u1: b })), { u0: 16.2, u1: 17.4 }]);
   sideWall(-1, 0, LEN,
@@ -25,29 +25,29 @@ export function fitnessCar(status) {
     const p = new THREE.Group(); pb(p, 0.12, 0.08, 2.1, M.steel, 0, 0.2, 0); pc(p, 0.2, 0.2, 0.12, M.rubber, 0, 0.4, 0.9, 24).rotation.z = Math.PI / 2;
     prb(p, 0.3, 0.06, 0.3, 0.02, M.rubber, 0, 0.3, -0.2); for (const s of [-1, 1]) pb(p, 0.16, 0.02, 0.26, M.rubber, s * 0.14, 0.3, 0.55).rotation.x = -0.6;
     pb(p, 0.06, 0.24, 0.06, M.steel, 0, 0.12, -0.95); pb(p, 0.06, 0.32, 0.06, M.steel, 0, 0.16, 0.95);
-    place(p, -1.6, u, F_FWD); solid(-1.8, u - 1.1, -1.4, u + 1.1);
-    seatAt('rower', -1.6, u + 0.2, F_FWD,
-      { eyeY: 0.98, back: 0, pitch: -0.12, box: [0.45, 0.8, 2.2], near: [-1.6, 0.4, u], stand: [-0.95, u + 0.2], keep: true });
+    place(p, -2.1, u, F_FWD); solid(-2.3, u - 1.1, -1.9, u + 1.1);
+    seatAt('rower', -2.1, u + 0.2, F_FWD,
+      { eyeY: 0.98, back: 0, pitch: -0.12, box: [0.45, 0.8, 2.2], near: [-2.1, 0.4, u], stand: [-1.45, u + 0.2], keep: true });
   }
   for (const u of [7.2, 8.1, 9.0]) {      // bikes
     const p = new THREE.Group(); pb(p, 0.5, 0.06, 0.9, M.steel, 0, 0.03, 0); pc(p, 0.24, 0.24, 0.06, M.steel, 0, 0.35, 0.28, 24).rotation.z = Math.PI / 2;
     pb(p, 0.06, 0.75, 0.06, M.rubber, 0, 0.42, -0.15).rotation.x = -0.25; prb(p, 0.2, 0.06, 0.28, 0.02, M.rubber, 0, 0.83, -0.25);
     pb(p, 0.05, 0.9, 0.05, M.steel, 0, 0.5, 0.25).rotation.x = 0.25; pb(p, 0.5, 0.04, 0.05, M.rubber, 0, 1.0, 0.36);
     pb(p, 0.2, 0.12, 0.03, M.screen, 0, 1.05, 0.4).rotation.x = -0.6;
-    place(p, -1.55, u, F_WIN); solid(-2.05, u - 0.28, -1.05, u + 0.28);
-    seatAt('bike', -1.8, u, F_WIN, { eyeY: 1.55, back: 0, pitch: -0.25, box: [1.0, 1.1, 0.5], near: [-1.55, 0.55, u], stand: [-0.85, u], keep: true });
+    place(p, -2.05, u, F_WIN); solid(-2.55, u - 0.28, -1.55, u + 0.28);
+    seatAt('bike', -2.3, u, F_WIN, { eyeY: 1.55, back: 0, pitch: -0.25, box: [1.0, 1.1, 0.5], near: [-2.05, 0.55, u], stand: [-1.35, u], keep: true });
   }
   { const u0 = 10.2, u1 = 14.6;            // the weights rack
-    for (const uu of [u0, u1]) box(0.5, 1.2, 0.05, M.steel, -1.95, 0.6, uu);
-    for (const y of [0.35, 0.8]) box(0.5, 0.04, u1 - u0, M.steel, -1.95, y, (u0 + u1) / 2);
+    for (const uu of [u0, u1]) box(0.5, 1.2, 0.05, M.steel, -2.45, 0.6, uu);
+    for (const y of [0.35, 0.8]) box(0.5, 0.04, u1 - u0, M.steel, -2.45, y, (u0 + u1) / 2);
     for (let i = 0; i < 9; i++) for (const y of [0.42, 0.87]) {
-      const u = u0 + 0.3 + i * 0.47, r = 0.05 + (i % 3) * 0.015; const b = cyl(0.015, 0.015, 0.36, M.steel, -1.95, y + r, u, 8);
+      const u = u0 + 0.3 + i * 0.47, r = 0.05 + (i % 3) * 0.015; const b = cyl(0.015, 0.015, 0.36, M.steel, -2.45, y + r, u, 8);
       b.rotation.z = Math.PI / 2;
-      for (const s of [-1, 1]) { const w = cyl(r, r, 0.07, M.rubber, -1.95 + s * 0.15, y + r, u, 14); w.rotation.z = Math.PI / 2; }
+      for (const s of [-1, 1]) { const w = cyl(r, r, 0.07, M.rubber, -2.45 + s * 0.15, y + r, u, 14); w.rotation.z = Math.PI / 2; }
     }
-    solid(-2.25, u0, -1.68, u1); rbox(0.5, 0.45, 1.3, 0.04, M.rubber, -1.0, 0.25, 12.4); solid(-1.25, 11.75, -0.75, 13.05);
-    item('weights', -1.95, (u0 + u1) / 2, { y: 0.6, box: [0.55, 1.2, u1 - u0] });
-    seatAt('weightBench', -1.0, 12.4, F_COR, { eyeY: 1.12, back: 0, box: [0.5, 0.6, 1.3], stand: [-0.35, 12.4], keep: true }); }
+    solid(-2.75, u0, -2.18, u1); rbox(0.5, 0.45, 1.3, 0.04, M.rubber, -1.5, 0.25, 12.4); solid(-1.75, 11.75, -1.25, 13.05);
+    item('weights', -2.45, (u0 + u1) / 2, { y: 0.6, box: [0.55, 1.2, u1 - u0] });
+    seatAt('weightBench', -1.5, 12.4, F_COR, { eyeY: 1.12, back: 0, box: [0.5, 0.6, 1.3], stand: [-0.85, 12.4], keep: true }); }
   {
     const mats = [M.matA, M.matB];
     for (let i = 0; i < 5; i++) { const m = box(0.62, 0.008, 1.75, mats[i % 2], 0.25 + (i % 2) * 0.0, 0.004, 2.6 + i * 1.6); m.castShadow = false;

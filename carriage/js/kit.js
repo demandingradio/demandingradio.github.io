@@ -3,7 +3,7 @@
 // (kit-food.js), sets out what always stands in a room (kit-rooms.js), and says what's in their hands (cast-things.js shows it, cast-hold.js holds
 // it). And it's how a line knows what's so: has(person, thing) is whether it's in sight with them, by any name a line might call it (`has` in talk.js).
 import * as THREE from '../vendor/three.module.js';
-import { carAt, carFront } from './train.js';
+import { carAt, carFront, aisleX, CX } from './train.js';
 import { THINGS, shapeOf, kitStuff, kitGlass } from './kit-things.js';
 import { serving } from './kit-food.js';
 import './kit-more.js';
@@ -62,7 +62,7 @@ export function makeKit({ scene, train, cast, getHours, day, flag, june }) {
   // room on the floor by them for a little table: where, clear of the furniture and the walls
   function floorBy(me, fx, fz, rx, rz, taken) {
     const here = carAt(me.z), solid = train.cars.filter((c) => Math.abs(c.k - here) <= 1).flatMap((c) => c.solids), out = me.pose === 'seat' ? [[0.42, 0.5], [0.42, -0.5], [0.05, 0.62], [0.05, -0.62], [0.72, 0.3], [0.72, -0.3]] : [[0.1, 0.5], [0.1, -0.5], [0.45, 0.42], [0.45, -0.42], [-0.3, 0.45], [-0.3, -0.45], [0.36, 0], [0.62, 0]];
-    for (const [f, r] of out) { const x = me.x + fx * f + rx * r, z = me.z + fz * f + rz * r, w = Math.abs(fx) > 0.7 ? 0.17 : 0.23, d = Math.abs(fx) > 0.7 ? 0.23 : 0.17; if (Math.abs(x) + w < 1.36 && taken.every(([a, b]) => Math.hypot(a - x, b - z) > 0.42) && solid.every(([a, b, c, e]) => x + w < a || x - w > c || z + d < b || z - d > e)) return [x, z]; } return null;
+    for (const [f, r] of out) { const x = me.x + fx * f + rx * r, z = me.z + fz * f + rz * r, w = Math.abs(fx) > 0.7 ? 0.17 : 0.23, d = Math.abs(fx) > 0.7 ? 0.23 : 0.17; if (x + w < 1.36 && x - w > (aisleX(here, me.z) === CX ? -1.86 : -1.36) && taken.every(([a, b]) => Math.hypot(a - x, b - z) > 0.42) && solid.every(([a, b, c, e]) => x + w < a || x - w > c || z + d < b || z - d > e)) return [x, z]; } return null;
   }
 
   // ---------- what one of them has, now they're there ----------

@@ -3,7 +3,7 @@
 // roof and the big window at the very back of the train.
 // The telescope is made in scope-build.js and used by scope.js.
 import * as THREE from '../vendor/three.module.js';
-import { XW, XC, CX, HW, WT, H, VR, LEN, vaultY, F_BACK, F_WIN, F_COR } from './train-measure.js';
+import { XW, XC, CX, HW, WT, H, VR, LEN, WAY, vaultY, F_BACK, F_WIN, F_COR } from './train-measure.js';
 import { M } from './train-materials.js';
 import { c, startCar, mesh, box, rbox, cyl, pb, prb, pc, place, solid, item, seatAt, fix, SPH } from './train-blocks.js';
 import { floor, ceiling, sideWall, crossWall, endWall, dome, plateX, vestWins } from './train-shell.js';
@@ -12,7 +12,6 @@ import { buildScope, scopeMaterials, DOME } from './scope-build.js';
 
 export const SCOPE_U = 9.3;                       // the middle of the dome, from the car's front wall
 const R0 = SCOPE_U - 1.86, R1 = SCOPE_U + 1.86, G0 = 12.1, G1 = 21.5;         // the round room; the glass roof
-const WAY = [-1.02, 0.07];                        // the way through, down the middle
 
 // a red lamp: enough to see your feet by, and it doesn't spoil your eyes for the dark
 function redLamp(x, y, u, k = 0.5, drop = 0.12) {
@@ -218,7 +217,7 @@ export function observatoryCar(status) {
   }
   for (const u of [13.0, 16.4, 19.8]) redLamp(XC + 0.06, 0.38, u, 1.3);
   // the three chairs at the rear window, and a small table for the tea
-  for (const x of [0.98, 0.28, -1.12]) chair(x, 22.2, F_BACK, M.velvet);
+  for (const x of [0.98, 0.28, -1.62]) chair(x, 22.2, F_BACK, M.velvet);
   table(0.63, 22.3, 0.24, 0.34, 0.6, M.mWalnut); cyl(0.05, 0.035, 0.09, M.mPorcelain, 0.63, 0.65, 22.25, 20);
   cyl(0.03, 0.022, 0.05, M.mPorcelain, 0.6, 0.63, 22.4, 16); redLamp(CX, vaultY(CX) - 0.02, 22.3, 2, 0.45);
   return c.scope;

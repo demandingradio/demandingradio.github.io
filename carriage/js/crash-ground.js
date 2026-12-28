@@ -1,6 +1,6 @@
 // Carriage: the ground beside the wreck, close to: grass, stones, the two lines of track, torn earth.
 // The game's own land is one sheet with photographs on it, made to be seen from a moving train. After the crash you stand in it, and then
-// kneel, so here it's laid over with something that can be looked at: a finer sheet of earth and thatch lying a few millimetres above the old
+// watch the cats from low down, so here it's laid over with something that can be looked at: a finer sheet of earth and thatch lying a few millimetres above the old
 // one, blades of grass standing in it (thinner on the ground the further off they are, till the sheet's enough by itself), weeds, a proper
 // bed of crushed stone with sleepers and rails for both lines, and the soil the cars have ploughed up.
 // Everything here is placed in the world's own metres, so a point's place in its geometry is its place in the world.
@@ -153,7 +153,7 @@ function tuft(n, steps, wide, spread, r) {
 const GREEN = `vec3 blade(float t, float dry, float seed){ vec3 g = mix(mix(vec3(0.026, 0.052, 0.011), vec3(0.040, 0.060, 0.012), seed), mix(vec3(0.062, 0.112, 0.024), vec3(0.098, 0.128, 0.032), seed), t), s = mix(vec3(0.13, 0.095, 0.045), vec3(0.30, 0.235, 0.115), t); return mix(g, s, dry); }`;
 function sow(A, S, more) {
   const { root, you, stand, sun, shade } = A, r = dice(4177), kinds = [tuft(18, 3, 0.0021, 0.085, r), tuft(14, 2, 0.0028, 0.12, r), tuft(12, 1, 0.0046, 0.22, r)], beds = new Map();
-  // how many tufts to a square metre: thickest where you kneel; out to 55 m towards the sun; and a good way round about where you first stand
+  // how many tufts to a square metre: thickest where the cats are watched from; out to 55 m towards the sun; and a good way round about where you first stand
   const dx = stand.x - you.x, dz = stand.z - you.z, l2 = dx * dx + dz * dz || 1, from = (x, z) => { const k = clamp(((x - you.x) * dx + (z - you.z) * dz) / l2, 0, 1); return Math.hypot(you.x + dx * k - x, you.z + dz * k - z) + 9 * k; };        // (standing, you see it from higher up: it needn't be so thick)
   const thick = (x, z, d, D) => { const c = ((x - you.x) * sun[0] + (z - you.z) * sun[1]) / Math.max(D, 0.01), strip = smooth(0.66, 0.84, c); let n = d < 5 ? 106 : d < 14 ? lerp(106, 26, (d - 5) / 9) : d < 30 ? lerp(27, 10, (d - 14) / 16) : lerp(10, 7, (d - 30) / 25); n *= Math.max(strip * (1 - smooth(50, 64, d)), (1 - smooth(8, 27, d)) * lerp(1, 0.55, smooth(0, 13, Math.hypot(x - you.x, z - you.z)))); return n; };
   const put = (x, z, y, high, flat, dry, lod) => { const q = lod === 2 ? 22 : lod ? 9 : 6, key = lod + '|' + Math.floor(x / q) + '|' + Math.floor(z / q); let b = beds.get(key); if (!b) beds.set(key, b = { lod, a: [], b: [] }); b.a.push(x, y, z, high); b.b.push(r() * TAU, flat, dry, r()); };
@@ -341,7 +341,7 @@ function shapeUp(S) {
 }
 
 // root: put things in it; world: world.js's; ground(x, z): the land's height as it's drawn; bed(x): how much higher it is on the track's stones; mid: the middle of your car (z);
-// stand: where you stand at first; you: where you kneel, { x, y, z }; sun: [x, z], the way to the sunrise from there; cars: the wreck's; shade: the cats' shadow (crash-cats.js's U), or null;
+// stand: where you stand at first; you: where the cats are watched from, { x, y, z }; sun: [x, z], the way to the sunrise from there; cars: the wreck's; shade: the cats' shadow (crash-cats.js's U), or null;
 // Gives { update(t) }: every frame
 export function makeNearGround(A) {
   const { root, world } = A; root.updateMatrixWorld(true); const S = survey(A), tex = photos(); shapeUp(S);

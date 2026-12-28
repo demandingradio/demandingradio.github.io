@@ -19,7 +19,7 @@ const DAY = [
   [11, 12, 'writing', 'writing', 'writing', [{ seat: [13, 'chair', 0.3, 19.15] }, { seat: [13, 'chair', 0.3, 17.75] }]],
   [12.5, 13.5, 'lunch', 'dining', 'lunch', [{ seat: [9, 'chair', 0.92, 7.37] }, { seat: [9, 'chair', 0.92, 9.2] }]],
   [13.75, 14.75, 'tuning', 'piano', 'tuning', [{ stand: 'piano' }]],
-  [14.75, 16, 'fire', 'lounge', 'fire', [{ seat: [11, 'armchair', -1.6, 4.9] }, { seat: [11, 'armchair', -1.6, 3.7] }]],
+  [14.75, 16, 'fire', 'lounge', 'fire', [{ seat: [11, 'armchair', -2.1, 4.9] }, { seat: [11, 'armchair', -2.1, 3.7] }]],
   [16, 16.75, 'window', 'compartment', 'window', [{ stand: 'roomWin' }]],
   [16.75, 17.5, 'armchair', 'compartment', 'reading', [{ seat: 'roomA' }, { seat: 'roomB' }]],
   [17.5, 18.33, 'dress', 'bedroom', 'dressing', [{ stand: 'bedWin' }]],
@@ -28,7 +28,7 @@ const DAY = [
   [22.5, 23.25, 'nightcap', 'compartment', 'nightcap', [{ seat: 'roomA' }, { seat: 'roomB' }]],
 ];
 // day 2's afternoon: the jigsaw instead of the fire; in heavy rain she keeps to the fire longer
-const JIGSAW = [14.75, 16, 'jigsaw', 'games', 'jigsaw', [{ seat: [12, 'chair', -0.42, 13.15] }]];
+const JIGSAW = [14.75, 16, 'jigsaw', 'games', 'jigsaw', [{ seat: [12, 'chair', -1.07, 13.15] }]];
 export function dayAt(h, day, rainy) {
   // whatever began most recently (so between two things she's still at the first, or on her way)
   const hh = h < 4 ? h + 24 : h; let best = null, bestA = -1;
@@ -73,7 +73,7 @@ export function makeJuneDay({ ctx, me }) {
     if (sp === 'bed') return { kind: 'bed' };
     if (sp.stand === 'bedWin') return { kind: 'stand', x: 0.98, z: U(16, 9.6), yaw: Math.PI / 2 };
     if (sp.stand === 'roomWin') return { kind: 'stand', x: 0.06, z: -0.4, yaw: Math.PI / 2 - 0.25 };
-    if (sp.stand === 'piano') return { kind: 'stand', x: -0.22, z: U(10, 14.4 + 1.25), yaw: -Math.PI / 2, clip: 'work_table' };
+    if (sp.stand === 'piano') return { kind: 'stand', x: -0.72, z: U(10, 14.4 + 1.25), yaw: -Math.PI / 2, clip: 'work_table' };
     if (sp.seat === 'roomA') return roomSeat(0); if (sp.seat === 'roomB') return roomSeat(1);
     const seat = nearestSeat(train, sp.seat, 1e9); return seat && { x: seat.near.x, z: seat.near.z, face: seat.face, kind: sp.seat[1], src: seat };
   }

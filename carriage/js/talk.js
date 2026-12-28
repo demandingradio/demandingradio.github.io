@@ -3,6 +3,7 @@
 // what's being said now in the middle, under their face; what was said before down the right. And how what has passed between you is kept (keeper).
 import { list, pick } from './util.js';
 import { voices } from './voices.js';
+import { parseLine } from './spoken-line.js';
 
 // ---------- which lines fit ----------
 export const HOURS = { early: [5, 7], morning: [7, 12], noon: [12, 14], afternoon: [14, 18], evening: [18, 22], night: [22, 5] };
@@ -95,13 +96,13 @@ export const TAG = {
   yawn: { face: {}, stand: 'idle_yawn_01', sit: 'sit_chair_idle_yawn', once: 5 }, wave: { face: { smile: 0.7 }, stand: 'wave_01', once: 3 },
   drink: { face: {}, stand: 'drink_drinking', once: 5 },
 };
-export const parseLine = (s) => { const m = /^\[(\w+)\]\s*/.exec(s); return m ? { tag: m[1], text: s.slice(m[0].length) } : { tag: null, text: s }; };
+export { parseLine };
 // *word* leans on a word. An emoji stays with the word before it, and never slants
 const EMOJI = /[ \u00a0]?((?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}\uFE0F?)*)+)/gu;
 const html = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(EMOJI, '\u00a0<i class="emoji">$1</i>');
 
 // ---------- how it looks ----------
-const css = (id, barkAt) => `
+const css = (id) => `
 #${id} { position: fixed; inset: 0; z-index: 14; pointer-events: none; padding: 0 0 8.5vh; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; opacity: 0; transition: opacity .3s;
   font: min(25px, 3.5vh)/1.4 Georgia, 'Times New Roman', serif; color: #f3e9d2; text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 14px rgba(0,0,0,.7);
   background: linear-gradient(to left, rgba(8,6,4,.78) 0, rgba(8,6,4,.67) 19vw, rgba(8,6,4,.25) 27vw, rgba(8,6,4,0) 36vw), linear-gradient(to top, rgba(8,6,4,.82) 0, rgba(8,6,4,.69) 32%, rgba(8,6,4,0) 60%), radial-gradient(ellipse 62% 78% at 50% 36%, transparent 55%, rgba(8,6,4,.55)); }
@@ -138,10 +139,6 @@ const css = (id, barkAt) => `
 .emoji { position: relative; font: normal 1.08em/1 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; text-shadow: none; }
 #${id} .now .here .emoji { animation: ${id}Hop .3s cubic-bezier(.3,1.6,.5,1); }
 @keyframes ${id}Hop { from { top: .5em; } to { top: 0; } }
-#${id}Bark { position: fixed; left: 50%; bottom: ${barkAt}; transform: translateX(-50%); max-width: 70vw; z-index: 13; pointer-events: none; text-align: center;
-  font: italic 18px/1.4 Georgia, serif; color: #f3e9d2; text-shadow: 0 1px 4px rgba(0,0,0,.95), 0 0 12px rgba(0,0,0,.6); opacity: 0; transition: opacity .6s; }
-#${id}Bark.on { opacity: 1; }
-#${id}Bark small { display: block; font: 11px ui-monospace, Consolas, monospace; font-style: normal; letter-spacing: .2em; color: #c9a86a; margin-bottom: 2px; }
 `;
 
 // ---------- how a line arrives ----------
@@ -185,12 +182,12 @@ export function keeper(name, what, atOnce) {
 // { id, me, name, person, gesture(tag, speaking), listen(), run(node, isTopic), end(chose) }
 // talk.state: 'say' (words arriving), 'read' (they've arrived: E goes on), 'menu' (you choose), 'pause' (you've spoken; they take it in)
 // sound(k): 'move' or 'choose', as you go over what you could say
-export function makeTalkBox(id, barkAt, sound = () => {}) {
+export function makeTalkBox(id, sound = () => {}) {
   const el = (tag, name) => { const e = document.createElement(tag); if (name) e.className = name; return e; };
-  const st = document.head.appendChild(el('style')); st.textContent = css(id, barkAt);
-  const box = document.body.appendChild(el('div')), barkEl = document.body.appendChild(el('div')); box.id = id; barkEl.id = id + 'Bark';
+  const st = document.head.appendChild(el('style')); st.textContent = css(id);
+  const box = document.body.appendChild(el('div')); box.id = id;
   const now = box.appendChild(el('div', 'now')), before = box.appendChild(el('div', 'before')); let ol = null;
-  let talk = null, who = null, barkTimer = 0, wheelSum = 0, wheelAt = 0;
+  let talk = null, who = null, wheelSum = 0, wheelAt = 0;
 
   const down = () => { box.classList.remove('back'); before.scrollTop = before.scrollHeight; };
   function add(name, you, text) {
@@ -287,11 +284,6 @@ export function makeTalkBox(id, barkAt, sound = () => {}) {
       else if (talk.state === 'read' && talk.goOn && talk.t > 0.3) { talk.goOn = false; next(); }
       else if (talk.state === 'pause') { if (talk.up && talk.t > 0.2) youSay(); if (talk.t > 0.85) answer(); }
     },
-    // something said in passing, over the bottom of the screen for a while
-    bark(head, text, ms) {
-      barkEl.innerHTML = `<small>${head}</small>${html(text)}`; barkEl.classList.add('on'); clearTimeout(barkTimer); barkTimer = setTimeout(T.hush, ms);
-    },
-    hush() { barkEl.classList.remove('on'); },
     // look back over what's been said (up or down a page's part)
     back(part) {
       box.classList.add('back');

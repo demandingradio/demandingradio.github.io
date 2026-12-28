@@ -12,8 +12,8 @@ import { clamp, damp, lerp, soft, wrap } from './util.js';
 
 const FWD = 0, BACK = Math.PI, WIN = Math.PI / 2, COR = -Math.PI / 2;
 // a place: car, x, u, height, which way it settles, and where it jumps up from [x, u]. does: what it does there. seat: somebody may want it
-const hearth = (u, does) => ({ k: 11, x: -1.42, u, y: 0, face: COR, does }),
-  runner = (k, u, face) => ({ k, x: -2.02, u, y: 0, face, does: ['loaf', 'side', 'sit', 'curl'] });
+const hearth = (u, does) => ({ k: 11, x: -1.92, u, y: 0, face: COR, does }),
+  runner = (k, u, face) => ({ k, x: -2.5, u, y: 0, face, does: ['loaf', 'side', 'sit', 'curl'] });
 const sill = (u, face) => ({ k: 13, x: 1.08, u, y: 0.772, face, up: [0.62, u], does: ['loaf', 'sit', 'loaf', 'curl'], watch: WIN });
 const seat = (k, x, u, y, face, up, does = ['curl', 'loaf', 'curl', 'side']) => ({ k, x, u, y, face, up, does, seat: true });
 const WHO = {

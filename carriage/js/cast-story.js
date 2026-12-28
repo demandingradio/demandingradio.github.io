@@ -13,12 +13,12 @@ export const pin = (g, x, y, r) => { g.fillStyle = '#a02818'; g.beginPath(); g.a
 export function shoesOut(c, add, M) {
   const g = new THREE.Group(), L = [M.mHide, M.rubber, M.velvet, M.mHide, M.rubber],
     put = (geo, mat, x, y, u) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, c.Z(u)); m.castShadow = m.receiveShadow = true; g.add(m); };
-  put(new THREE.BoxGeometry(0.34, 0.004, 1.15), M.paper, -2.04, 0.004, 18.15);
+  put(new THREE.BoxGeometry(0.34, 0.004, 1.15), M.paper, -2.54, 0.004, 18.15);
   L.forEach((mat, i) => {
     for (const s of [-1, 1]) {
-      const u = 17.72 + i * 0.215 + s * 0.045; put(new THREE.BoxGeometry(0.25, 0.022, 0.072), M.rubber, -2.04, 0.018, u);
-      put(new THREE.CapsuleGeometry(0.034, 0.13, 4, 10).rotateZ(Math.PI / 2), mat, -2.02, 0.047, u);
-      put(new THREE.CylinderGeometry(0.032, 0.036, 0.055, 12), mat, -2.12, 0.068, u);
+      const u = 17.72 + i * 0.215 + s * 0.045; put(new THREE.BoxGeometry(0.25, 0.022, 0.072), M.rubber, -2.54, 0.018, u);
+      put(new THREE.CapsuleGeometry(0.034, 0.13, 4, 10).rotateZ(Math.PI / 2), mat, -2.52, 0.047, u);
+      put(new THREE.CylinderGeometry(0.032, 0.036, 0.055, 12), mat, -2.62, 0.068, u);
     }
   });
   c.g.add(g); g.visible = false; return g;
@@ -38,9 +38,9 @@ export function wednesdayTable(c, M) {
   put(glass, new THREE.CircleGeometry(0.037, 20), wine, 0, 0.131, 0).rotation.x = -Math.PI / 2;
   put(glass, new THREE.CylinderGeometry(0.0035, 0.0035, 0.085, 8), clear, 0, 0.045, 0);
   put(glass, new THREE.CylinderGeometry(0.033, 0.035, 0.004, 24), clear, 0, 0.003, 0);
-  glass.position.set(-1.9, 0.752, c.Z(13.45)); glass.userData.keep = true; glass.visible = false; c.g.add(glass);
+  glass.position.set(-2.4, 0.752, c.Z(13.45)); glass.userData.keep = true; glass.visible = false; c.g.add(glass);
   // a kitchen chair, painted green a long time ago
-  const chair = new THREE.Group(), green = new THREE.MeshStandardMaterial({ color: 0x5c7a62, roughness: 0.75 }), x = -0.96,
+  const chair = new THREE.Group(), green = new THREE.MeshStandardMaterial({ color: 0x5c7a62, roughness: 0.75 }), x = -1.46,
     z = c.Z(12.6), face = Math.atan2(-0.72, -0.8), box = (...a) => new THREE.BoxGeometry(...a),
     legs = (r) => new THREE.CylinderGeometry(r, r * 0.8, 0.45, 10);
   for (const [a, b] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) put(chair, legs(0.018), green, a, 0.225, b);
@@ -50,7 +50,7 @@ export function wednesdayTable(c, M) {
   chair.traverse((o) => { o.castShadow = o.receiveShadow = true; }); chair.position.set(x, 0, z); chair.rotation.y = face;
   chair.userData.keep = true; chair.visible = false; c.g.add(chair);
   const seat = { kind: 'chair', name: 'chair', car: c.k, eye: new THREE.Vector3(x, 1.15, z), yaw: face + Math.PI, pitch: -0.12,
-    near: new THREE.Vector3(x, 0.5, z), box: [0.46, 1, 0.46], face, stand: { x: -0.52, z }, off: true };
+    near: new THREE.Vector3(x, 0.5, z), box: [0.46, 1, 0.46], face, stand: { x: -1.02, z }, off: true };
   c.seats.push(seat);
   const solid = [[x - 0.24, z - 0.24, x + 0.24, z + 0.24]], none = [];
   return { seat, solids: () => (chair.visible ? solid : none), set(o) { glass.visible = o.glass; chair.visible = o.chair; seat.off = !o.chair; } };

@@ -368,7 +368,7 @@ async function boot() {
   });
   world.sun.layers.enableAll();
   // (nothing outside your compartment can stand between its lamp and anything the lamp lights)
-  passes.shade(room.lampLight, (z, k, x) => (k ? k === 16 : z === null || (Math.abs(z) < 3.6 && x > -1.9)), () => room.lights.lamp && room.group.visible);
+  passes.shade(room.lampLight, (z, k, x) => (k ? k === 16 : z === null || (Math.abs(z) < 3.6 && x > -2.4)), () => room.lights.lamp && room.group.visible);
   passes.shade(world.sun, within(() => P.z, 11), () => world.sun.intensity > 0.001); passes.peep = train.peep; passes.gates = train.shut;
   status('finding the Game Boy'); await nextFrame();
   hand = await makeGameBoy({ scene, cam, room, keys, toast, sfx, help: updateHelp, freeHands: () => use && use.freeHands() });

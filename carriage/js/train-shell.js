@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { makeDrops } from './weather.js';
 import { SILL, WTOP } from './room.js';
-import { XW, XC, CX, HW, WT, H, VR, LEN, PITCH, XK, DH, vaultY, F_FWD, F_BACK, CARS } from './train-measure.js';
+import { XW, XC, CX, HW, WT, H, VR, LEN, PITCH, XK, DH, GATE, vaultY, F_FWD, F_BACK, CARS } from './train-measure.js';
 import { M, PL, paintings } from './train-materials.js';
 import { c, BOX, put, mesh, box, rbox, cyl, pb, prb, pc, place, solid, uvScale, fix, item } from './train-blocks.js';
 
@@ -163,14 +163,14 @@ export function endWall(u, kind) {
     p.position.set(CX, (w[2] + w[3]) / 2, c.Z(u - f * 0.03)); p.renderOrder = 2; p.userData.keep = true; c.g.add(p);
     return;
   }
-  const dw = 0.85, d0 = CX - dw / 2, d1 = CX + dw / 2;
+  const dw = GATE, d0 = CX - dw / 2, d1 = CX + dw / 2;
   crossWall(uw, XC - WT, XW + WT, [d0, d1], c.st.wall);
   // the sliding leaf, on the car's side of the wall
   const leaf = new THREE.Group(); leaf.userData.keep = true;
   prb(leaf, dw + 0.04, DH + 0.02, 0.04, 0.008, M.mWalnut, 0, (DH + 0.02) / 2, 0);
-  const fz = new THREE.Mesh(BOX(0.5, 0.9, 0.012), M.frost); fz.position.set(0, 1.35, 0); leaf.add(fz);
-  for (const [w, h, x, y] of [[0.54, 0.025, 0, 1.81], [0.54, 0.025, 0, 0.89], [0.025, 0.94, -0.26, 1.35],
-    [0.025, 0.94, 0.26, 1.35]]) { pb(leaf, w, h, 0.05, M.mBrass, x, y, 0); }
+  const fz = new THREE.Mesh(BOX(0.8, 0.9, 0.012), M.frost); fz.position.set(0, 1.35, 0); leaf.add(fz);
+  for (const [w, h, x, y] of [[0.84, 0.025, 0, 1.81], [0.84, 0.025, 0, 0.89], [0.025, 0.94, -0.41, 1.35],
+    [0.025, 0.94, 0.41, 1.35]]) { pb(leaf, w, h, 0.05, M.mBrass, x, y, 0); }
   pb(leaf, dw - 0.06, 0.18, 0.046, M.mBrass, 0, 0.12, 0);             // kick plate
   pb(leaf, 0.04, 0.3, 0.06, M.mBrass, -dw / 2 + 0.08, 1.05, 0);       // pull
   const zLeaf = c.Z(u + f * 0.03);
@@ -179,14 +179,15 @@ export function endWall(u, kind) {
 }
 export function gangway() {             // the covered way from this car's back to the next car's front
   const u0 = LEN + WT, u1 = PITCH - WT, uc = (u0 + u1) / 2, L = u1 - u0;
-  box(1.02, 0.04, L + 0.02, M.steel, CX, -0.02, uc);
-  box(1.04, 0.04, L + 0.02, M.bellows, CX, 2.1, uc);
+  const g = GATE / 2 + 0.03;                                                 // half its inside width
+  box(g * 2 + 0.1, 0.04, L + 0.02, M.steel, CX, -0.02, uc);
+  box(g * 2 + 0.12, 0.04, L + 0.02, M.bellows, CX, 2.1, uc);
   for (const s of [-1, 1]) {
-    box(0.04, 2.12, L + 0.02, M.bellows, CX + s * 0.5, 1.06, uc);
-    for (let i = 0; i < 5; i++) box(0.03, 2.08, 0.04, M.rubber, CX + s * 0.47, 1.05, u0 + 0.08 + i * (L - 0.16) / 4);
-    solid(CX + s * 0.46, u0 - 0.1, CX + s * 0.6, u1 + 0.1);
+    box(0.04, 2.12, L + 0.02, M.bellows, CX + s * (g + 0.04), 1.06, uc);
+    for (let i = 0; i < 5; i++) box(0.03, 2.08, 0.04, M.rubber, CX + s * (g + 0.01), 1.05, u0 + 0.08 + i * (L - 0.16) / 4);
+    solid(CX + s * g, u0 - 0.1, CX + s * (g + 0.14), u1 + 0.1);
   }
-  for (let i = 0; i < 5; i++) box(0.94, 0.03, 0.04, M.rubber, CX, 2.07, u0 + 0.08 + i * (L - 0.16) / 4);
+  for (let i = 0; i < 5; i++) box(g * 2 + 0.02, 0.03, 0.04, M.rubber, CX, 2.07, u0 + 0.08 + i * (L - 0.16) / 4);
   const lamp = box(0.3, 0.02, 0.12, M.dome, CX, 2.075, uc); lamp.castShadow = false;
   fix(CX, 1.95, uc, 0.5);
 }
@@ -234,8 +235,8 @@ export function shell(o) {
   crossWall(uB + WT / 2, XC, XW, o.vdR || [XC + 0.06, XK - 0.06]);
   // the car's name, facing each vestibule
   const name = `CAR ${c.k} · ${CARS[c.k].toUpperCase()}`;
-  if (vf) plateX(name, (o.vdF || [XC + 0.06, XK - 0.06])[1] < XW - 0.8 ? 0.6 : -1.7, 1.62, uA - WT / 2 - 0.045, -1, true);
-  plateX(name, (o.vdR || [XC + 0.06, XK - 0.06])[1] < XW - 0.8 ? 0.6 : -1.7, 1.62, uB + WT / 2 + 0.045, 1, true);
+  if (vf) plateX(name, (o.vdF || [XC + 0.06, XK - 0.06])[1] < XW - 0.8 ? 0.6 : -1.9, 1.62, uA - WT / 2 - 0.045, -1, true);
+  plateX(name, (o.vdR || [XC + 0.06, XK - 0.06])[1] < XW - 0.8 ? 0.6 : -1.9, 1.62, uB + WT / 2 + 0.045, 1, true);
   if (vf) { dome(CX, 0.75, 0.6); }
   dome(CX, LEN - 0.75, 0.6);
   return { uA, uB };

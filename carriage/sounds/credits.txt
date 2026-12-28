@@ -36,3 +36,11 @@ opening-music.m4a, ending-music.m4a and mice-*.m4a (the tunnels)
               Changes made: single notes retuned, shortened and mixed.
               VS Chamber Orchestra: Community Edition, by Versilian Studios. CC0
               https://vis.versilstudios.net/vsco-community.html
+
+THE CRASH
+
+crash-car.m4a, crash-hit.m4a, crash-over.m4a and crash-end.m4a
+              made for Carriage from recordings of real drums, a gong, metal and glass:
+              VS Chamber Orchestra: Community Edition, by Versilian Studios. CC0
+              https://vis.versilstudios.net/vsco-community.html
+              Changes made: slowed down, layered, and a low note added underneath.

@@ -8,9 +8,10 @@ import * as THREE from '../vendor/three.module.js';
 import { loadPerson } from './people.js';
 import { carAt } from './train.js';
 import { waysOf, findPath } from './walkmap.js';
-import { layPath, doorsAlong, stepAlong, standBefore, standAfter, turnBody, SEAT_CLIPS, LYING } from './moving.js';
+import { layPath, doorsAlong, stepAlong, standBefore, standAfter, turnBody, SEAT_CLIPS, LYING, goRound, shutBehind } from './moving.js';
 import { HOURS, inHour } from './talk.js';
 import { makeView } from './people-view.js';
+import { crowdOf } from './passing.js';
 import { boundBody, makeAimBox, makeRest, restingClips, ON_FEET } from './people-habits.js';
 import { dayAt, placeAt, seatPlace, BED, makeJuneDay } from './june-day.js';
 import { makeJuneTalk } from './june-talk.js';
@@ -78,6 +79,9 @@ export async function makeJune(ctx) {
   function takeSeat(seat) { me.pose = 'seat'; me.seat = seat; me.x = seat.x; me.y = seat.y; me.z = seat.z; me.yaw = seat.yaw; }
 
   // ---------- going somewhere ----------
+  // one of the crowd (passing.js), who all walk round each other
+  const crowd = crowdOf(train, ways.grid, ctx.P), body = crowd.enrol({ me, r: 0.2, on: () => p.group.visible && me.pose === 'stand',
+    again(others) { const way = ways.path(me, me.goal, others); if (way) goRound(me, way, use, room); } });
   function goTo(e) {
     const spot = chooseSpot(e); if (!spot) return;
     me.act = e; me.spot = spot; me.after = null; duvet.visible = false; p.face.sleep = 0;
@@ -97,9 +101,7 @@ export async function makeJune(ctx) {
     // (the recorder's June searches the whole train at once, as she used to. That finds the same ways, but slowly, and none at all out from a
     // dining table: there she'd simply be gone, where now she squeezes out past the chairs as the others do)
     const pts = ctx.everyFrame ? findPath(ways.grid, me, goal) : ways.path(me, goal); if (!pts) { beThere(me.act, spot); return; }           // no way there: be there
-    layPath(me, pts);
-    me.doors = doorsAlong(me, use, room).map((D) => ({ ...D, wasOpen: !!D.d.open, opened: false, closed: false })).sort((a, b) => a.at - b.at);
-    me.mode = 'walk'; me.pose = 'stand'; me.wait = 0; me.walkClip = null;
+    me.goal = goal; layPath(me, pts); me.doors = doorsAlong(me, use, room); me.mode = 'walk'; me.pose = 'stand'; me.wait = 0; me.walkClip = null;
   }
   // at the end of the path: turn the right way, and then stand, sit or wait to go to bed (me.after)
   function arrive() {
@@ -118,7 +120,7 @@ export async function makeJune(ctx) {
     const P = ctx.P, dh = passTime(dt), d = Math.hypot(P.x - me.x, P.z - me.z), same = carAt(P.z) === carAt(me.z);
     const F = { dt, dh, P, h: ctx.getHours(), d, same, seen: train.visible(carAt(me.z)) || placeAt(me.x, me.z) === 'compartment' && room.group.visible };
     if (d < 6 && same) lately.awayH = 0;
-    keepTheDay(F);
+    crowd.look(dt); keepTheDay(F);
     // into bed when you're not watching
     if (me.waitBed && me.mode === 'idle' && (!F.seen || placeAt(P.x, P.z) !== 'bedroom' || ctx.busy())) { me.waitBed = false; beThere(me.act, me.spot); }
     if (walking() && me.path && !me.paused) walk(F);
@@ -149,21 +151,26 @@ export async function makeJune(ctx) {
     }
     if (dh > 1) lately.justWoke = 600; lately.justWoke = Math.max(0, lately.justWoke - dt); chat.mem.lastH = h; return dh;
   }
-  function keepTheDay({ dh, h, d, same, seen }) {
+  let waitUp = 0;
+  function keepTheDay({ dt, dh, h, d, same, seen }) {
     const want = wanted(h, chat.mem.day), big = Math.abs(dh) > 0.25;
     if (!me.act || me.act[2] !== want[2] && !talk.on) {
       if (!me.act || big || !seen && d > 30) { const sp = chooseSpot(want); if (sp) beThere(want, sp); return; }
       if (d < 4 && same) { bark('invite', { to: want[3] }, 0.85); lately.following = 0; }
-      goTo(want);
+      // (somebody's standing where she'd get up to: when they've gone)
+      if (seen && me.pose === 'seat') { const a = standAfter(p, me.seat); if (crowd.taken(a.x, a.z, body) && (waitUp += dt) < 60) return; }
+      waitUp = 0; goTo(want);
     } else if (big && walking() && !seen) beThere(me.act, me.spot);
   }
+  let slow = 0;
   function walk({ dt, dh, P, d, same, seen }) {
     let v = throughDoors(d, seen) ? 1.21 : 0; const ahead = (P.x - me.x) * Math.sin(me.yaw) + (P.z - me.z) * Math.cos(me.yaw);
-    // you, in the way
-    if (d < 0.75 && ahead > 0.1 && seen) { v = 0; me.wait += dt; if (me.wait > 3) { bark('near', {}, 1); me.wait = -6; } } else if (me.wait > 0) me.wait = 0;
-    if (!seen) v *= Math.max(1, dh / dt * 180);
-    stepAlong(me, v * dt, dt);
-    const clip = v > 0 ? 'walk_neutral_01' : 'idle_neutral_02'; if (me.walkClip !== clip) { p.play(clip, { fade: 0.3 }); me.walkClip = clip; }
+    // round anybody in the way; and if that's you, and there's no way round you, she says so
+    const pacing = v; me.ghost = Math.max(0, (me.ghost || 0) - dt); if (me.ghost === 0 && me.squeezing && !crowd.clearOf(body)) me.ghost = 0.5; me.squeezing = me.ghost > 0;
+    if (seen) v = crowd.step(body, v, dt, me.spot.kind === 'stand'); else stepAlong(me, v * Math.max(1, dh / dt * 180) * dt, dt);
+    if (seen && body.by && body.by.you && d < 0.9) { me.wait += dt; if (me.wait > 3) { bark('near', {}, 1); me.wait = -6; } } else if (me.wait > 0) me.wait = 0;
+    slow = v < 0.2 && pacing > 0 ? slow + dt : v < 0.2 ? 1 : 0; if (slow > 0 && slow < 0.25) v = pacing;             // (not for a moment's pause)
+    const clip = v > 0.2 ? 'walk_neutral_01' : 'idle_neutral_02'; if (me.walkClip !== clip) { p.play(clip, { fade: 0.3 }); me.walkClip = clip; }
     if (me.s >= me.len - 0.01) { me.walkClip = null; arrive(); }
     if (chat.followed(dt, d, ahead, same)) effects({ close: 1 });
   }
@@ -171,11 +178,11 @@ export async function makeJune(ctx) {
   function throughDoors(d, seen) {
     let clear = true;
     for (const D of me.doors) {
-      if (!D.opened && me.s > D.at - 0.9) {
-        if (!D.d.open) { D.d.open = true; D.openedByMe = !D.wasOpen; if (ctx.sfx && seen && d < 8) ctx.sfx('door'); } D.opened = true;
+      if (!D.done && me.s > D.at - 0.9) {
+        if (!D.d.open) { D.d.open = D.d.owed = true; if (ctx.sfx && seen && d < 8) ctx.sfx('door'); } D.done = true;
       }
-      if (D.opened && !D.closed && me.s < D.at + 0.3 && D.d.k < 0.8) clear = false;
-      if (D.opened && !D.closed && me.s > D.at + 1.1) { D.closed = true; if (D.openedByMe && (!D.isRoom || d > 2.5)) D.d.open = false; }
+      if (D.done && !D.shut && me.s < D.at + 0.3 && D.d.k < 0.8) { clear = false; if (!D.d.open) D.d.open = D.d.owed = true; }
+      if (D.done && !D.shut && me.s > D.at + 1.1) { D.shut = true; if (!D.isRoom || d > 2.5) shutBehind(D, body, crowd); }
     }
     return clear;
   }
@@ -193,7 +200,7 @@ export async function makeJune(ctx) {
       return chat.mem;
     }, update, box: talk, key: talk.key, click: talk.click, wheel: talk.wheel, busy: () => !!talk.on, where: () => (me.act ? where() : null),
     // you can't walk through her
-    solids: () => (p.group.visible && me.pose !== 'lie' ? [[me.x - 0.17, me.z - 0.17, me.x + 0.17, me.z + 0.17]] : []),
+    solids: () => (p.group.visible && me.pose !== 'lie' && !(me.ghost > 0) ? [[me.x - 0.17, me.z - 0.17, me.x + 0.17, me.z + 0.17]] : []),
     act: { obj: hit, reach: 2.0, label: () => (talk.on ? null : me.pose === 'lie' ? 'wake June' : 'talk to June'), use: chat.start },
     things, debug: { mem: () => chat.mem, snapshot: chat.snapshot, start: chat.start, end: chat.end, bark, goTo, beThere, box: talk, reset: chat.reset },
   };

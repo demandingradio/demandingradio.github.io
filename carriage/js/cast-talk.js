@@ -123,7 +123,7 @@ export function makeCastTalk(them, C, LINES, settle) {
   }
   function start() {
     if (talk.on || june() && june().busy()) return;
-    talk.open(self()); talk.hush(); hello();
+    talk.open(self()); hello();
     const S = snapshot(), woken = () => { const b = bestFresh(lines.bark, S, (e) => e.trigger === 'wake'); if (b) seenIt(b.id); return b && list(b.say); };
     lately.sinceTalk = 0; lately.awayH = 0; lately.backT = 0; patience.begin(me.row[2] + ' ' + me.row[3]);
     if (me.pose === 'lie') { talk.say(woken() || ['Mm. Tomorrow.'], () => end(false), true); return; }
@@ -146,20 +146,16 @@ export function makeCastTalk(them, C, LINES, settle) {
     if (standing() && me.settled && !spot().still) me.faceBack = me.T ? me.T.yaw : undefined;
     me.pause = Math.max(me.pause, 6); lately.leaveWatch = chose ? 6.01 : 6; lately.sinceTalk = 0; C.save();
   }
-  // a line said in passing, if there's one for it and they haven't just spoken. trigger: near, enter, leave, sit, follow, invite, arrive, idle, aside, wake
+  // a line said in passing, if one that's recorded suits, they haven't said it today, and nobody's just spoken. You hear it; it isn't written up. trigger: near, enter, leave, sit, follow, invite, arrive, idle, aside, wake
   const lastBark = {};
   function bark(trigger, more = {}, chance = 1) {
     if (talk.on || june() && june().busy() || me.pose === 'lie' && trigger !== 'wake') return false;
     const now = performance.now() / 1000;
     if (now - (lastBark[trigger] || -999) < (WAIT_BARK[trigger] || 25) || now - C.barkAt < 9 || voices.busy || Math.random() > chance) return false;
-    const S = snapshot(more), b = bestFresh(lines.bark, S, (e) => e.trigger === trigger); if (!b) return false;
+    const S = snapshot(more), b = best(voices.recorded(id, lines.bark), S, said, (e) => e.trigger === trigger && !said.today(e.id)); if (!b) return false;
     lastBark[trigger] = C.barkAt = now; seenIt(b.id);
-    const parts = list(b.say).map(parseLine), length = parts.reduce((t, l) => t + l.text.length, 0);
-    const to = trigger === 'aside' ? list(b.when && b.when.with).find((w) => S.with.has(w)) : null,
-      toName = to && (to === 'june' ? 'JUNE' : nameOf(to).toUpperCase());
-    const aloud = voices.say(id, parts.map((l) => l.text), me);
-    talk.bark(nameOf(id).toUpperCase() + (to ? ', TO ' + toName : ''), parts.map((l) => l.text).join(' '), Math.max(2800 + length * 48, aloud * 1000 + 900));
-    gesture(parts[0].tag, false); p.face.talking = true; setTimeout(() => { if (!mySide()) p.face.talking = false; }, aloud * 1000 || Math.min(5000, 700 + length * 45));
+    const parts = list(b.say).map(parseLine), to = trigger === 'aside' ? list(b.when && b.when.with).find((w) => S.with.has(w)) : null, long = voices.say(id, parts.map((l) => l.text), me);
+    gesture(parts[0].tag, false); p.face.talking = true; setTimeout(() => { if (!mySide()) p.face.talking = false; }, long * 1000);
     const o = to && to !== 'june' && cast.find((q) => q.id === to);        // they look at whoever it's to
     p.lookAt.target = o ? new THREE.Vector3(o.me.x, o.me.pose === 'seat' ? 1.15 : WHO[o.id].size ? 1.2 : 1.55, o.me.z) : ctx.cam.position;
     p.lookAt.weight = 0.9; lookAwayIn(3800);

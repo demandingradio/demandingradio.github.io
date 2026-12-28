@@ -5,8 +5,8 @@
 // Two of a person's words: `spot` is where a row has them, `settled` is that they've got there.
 // Somebody out of sight thinks a few times a second, not every frame (`resting`), and a body that can't be in the picture hardly moves (`moveBody`).
 import * as THREE from '../vendor/three.module.js';
-import { carFront, carAt } from './train.js';
-import { layPath, doorsAlong, stepAlong, turnTo, standBefore, standAfter, turnBody, SEAT_CLIPS, LYING } from './moving.js';
+import { carFront, carAt, aisleX } from './train.js';
+import { layPath, doorsAlong, stepAlong, goRound, shutBehind, turnTo, standBefore, standAfter, turnBody, SEAT_CLIPS, LYING } from './moving.js';
 import { WHO, weekdayOf, castPlace } from './cast-day.js';
 import { afterBaby } from './people-look.js';
 import { letGo } from './cast-arms.js';
@@ -14,15 +14,14 @@ import { boundBody, makeRest, restingClips, yourSeat, ON_FEET } from './people-h
 import { makeSpots, bedside } from './cast-spots.js';
 import { makeThings } from './cast-things.js';
 import { makeCastTalk } from './cast-talk.js';
+import { crowdOf } from './passing.js';
 import { soft, pick } from './util.js';
 
 const U = (k, u) => carFront(k) - u;
 const IN_BED = [...LYING, ['Neck', [1, 0, 0], 14]];
-// the middle of the aisle in car k
-const aisleX = (k) => (k >= 9 && k <= 14 ? -0.4 : -1.8);
-// how much room they take: half their width to walk round, how wide the box you aim at is (beside the usual one), how far
+// how much room they take: half their width for you to walk round, and for each other (r), how wide the box you aim at is (beside the usual one), how far
 // back from the bar they sit, and how wide a blanket they need. VERY_BIG is half as wide again as anybody
-const USUAL = { wide: 0.16, hit: 1, stool: 0, blanket: 1.05 }, VERY_BIG = { wide: 0.24, hit: 1.5, stool: 0.12, blanket: 1.12 };
+const USUAL = { wide: 0.16, r: 0.2, hit: 1, stool: 0, blanket: 1.05 }, VERY_BIG = { wide: 0.24, r: 0.3, hit: 1.5, stool: 0.12, blanket: 1.12 };
 // seconds: how often somebody out of sight thinks; how often a body moves that nobody can see.
 // QUICK: hours a frame; when the time goes by faster than this, everybody keeps up
 const REST = 0.2, UNSEEN = 0.25, QUICK = 0.002;
@@ -34,7 +33,7 @@ export function makePerson(id, p, LINES, C) {
 
   // mode: idle | walk | turn | sit | stand (going into or out of a seat) | lie. pose: what they're in: stand | seat | lie
   const me = {
-    id, x: 0, z: 0, y: 0, yaw: 0, side: 0, mode: 'idle', pose: 'stand', row: null, seat: null, settled: false,
+    id, x: 0, z: 0, y: 0, yaw: 0, mode: 'idle', pose: 'stand', row: null, seat: null, settled: false,
     path: null, s: 0, len: 0, doors: [], wait: 0, ghost: 0, leg: 0, pause: 0, t: 0, idleNext: 5, once: 0, after: null,
   };
 
@@ -62,7 +61,7 @@ export function makePerson(id, p, LINES, C) {
       || me.doors.some((D) => D.d === kept && D.done && !D.shut);
   }
   function setPose() {
-    p.group.position.set(me.x + me.side * Math.cos(me.yaw), me.y, me.z - me.side * Math.sin(me.yaw));
+    p.group.position.set(me.x, me.y, me.z);
     turnBody(p, me);
   }
   // the clips they rest in where they are, and the little things they do now and then
@@ -81,6 +80,10 @@ export function makePerson(id, p, LINES, C) {
   function settle(fade = 0.5) { me.mode = 'idle'; me.once = 0; p.play(pick(idles()), { fade, speed: spot().speed || 1 }); me.idleNext = 9 + Math.random() * 14; }
 
   // ---------- getting there ----------
+  // one of the crowd (passing.js), who all walk round each other
+  const crowd = crowdOf(train, C.grid, ctx.P), body = crowd.enrol({ me, r: girth.r, on: () => p.group.visible && me.pose === 'stand',
+    moveOn() { if (me.mode === 'idle' && me.settled && spot().walk && !mySide()) me.pause = Math.min(me.pause, 0); },
+    again(others) { const way = !me.via && !spot().via && C.path(me, me.goal, others); if (way) goRound(me, way, use, room); } });
   // at once (when you can't see, or at the start)
   function beThere() {
     const T = resolve(spot());
@@ -207,8 +210,11 @@ export function makePerson(id, p, LINES, C) {
     letGo(p); p.update(dt); useHands(dt + handsT); handsT = 0;
   }
   // the next thing in their day (they set off a little early, so as to be there on time)
-  function keepTheDay({ jump, P, h, day, wx, seen, d, same, mine }) {
+  let waitUp = 0;
+  function keepTheDay({ dt, jump, P, h, day, wx, seen, d, same, mine }) {
     const want = dueRow(h, day, wx); if (want === me.row || mine || me.mode === 'sit' || me.mode === 'stand') return;
+    // (somebody's standing where they'd get up to: when they've gone)
+    if (seen && !jump && me.pose !== 'stand') { const a = me.pose === 'lie' ? bedside(me.x, me.z) : standAfter(p, me.seat, size); if (crowd.taken(a.x, a.z, body) && (waitUp += dt) < 60) return; } waitUp = 0;
     const was = me.row; me.row = want; me.leg = want[4].walk ? nearestLeg(want[4].walk) : 0; me.waitBed = false; showProp(null);
     const T = resolve(want[4]), there = train.visible(carAt(T.z));
     if (!was || jump || !seen && !there) { beThere(); return; }
@@ -220,48 +226,44 @@ export function makePerson(id, p, LINES, C) {
     }
     setOff();
   }
-  const close = (o) => o !== me && Math.hypot(o.x - me.x, o.z - me.z) < 1.3;
-  function passing() { for (const q of cast) if (close(q.me)) return true; const j = june(); return !!j && close(j.me); }
+  let slow = 0;
   function walk({ dt, dh, P, seen, d, same }) {
     const s = spot(), ahead = (P.x - me.x) * Math.sin(me.yaw) + (P.z - me.z) * Math.cos(me.yaw), pace = W.pace || 1;
     let v = s.line ? 0.8 : (man ? 1.12 : 1.16) * (s.walk ? 0.86 : 1); v *= pace; if (!seen) v *= Math.max(9, dh / dt * 180);
     if (seen && !throughDoors(d)) v = 0;
-    // you, in the way: they wait, then squeeze by
-    if (d < 0.8 && ahead > 0.1 && seen && me.ghost <= 0) {
-      v = 0; me.wait += dt; if (me.wait > 1.2 && me.wait - dt <= 1.2) bark('near', {}, 1); if (me.wait > 4) { me.ghost = 3; me.wait = 0; }
-    }
-    else me.wait = 0;
-    stepAlong(me, v * dt, dt);
-    // passing somebody: a half-step to the right each
-    me.side += ((passing() ? -0.17 : 0) - me.side) * Math.min(1, dt * 3);
-    const clip = v > 0 ? (v < 0.95 ? 'walk_slow_01' : 'walk_neutral_01') : 'idle_neutral_02';
-    if (me.walkClip !== clip) { p.play(clip, { fade: 0.3, speed: v > 0 ? pace / (W.size || 1) : 1 }); me.walkClip = clip; }
+    // round anybody in the way
+    const pacing = v; if (seen) v = crowd.step(body, v, dt, me.T.kind === 'stand' && !s.line); else stepAlong(me, v * dt, dt);
+    if (me.ghost > 0 && me.ghost <= dt && !crowd.clearOf(body)) me.ghost = 0.5;
+    // you, and there's no way round you: they say so
+    if (seen && body.by && body.by.you && d < 0.9) { me.wait += dt; if (me.wait > 1.2 && me.wait - dt <= 1.2) bark('near', {}, 1); } else me.wait = 0;
+    slow = v < 0.2 && pacing > 0 ? slow + dt : v < 0.2 ? 1 : 0; if (slow > 0 && slow < 0.25) v = pacing;             // (not for a moment's pause)
+    const clip = v > 0.2 ? (v < 0.95 ? 'walk_slow_01' : 'walk_neutral_01') : 'idle_neutral_02';
+    if (me.walkClip !== clip) { p.play(clip, { fade: 0.3, speed: v > 0.2 ? pace / (W.size || 1) : 1 }); me.walkClip = clip; }
     if (me.s >= me.len - 0.01) { me.walkClip = null; arrive(); }
     if (followed(dt, d, ahead, same)) effects({ close: 1 });
   }
-  // open the doors they come to, and shut them behind; false while one is still opening
+  // open the doors they come to, and shut them behind; false while one is still opening. (A door somebody opened is owed a shutting: the last of
+  // those going through does it, not the first, in the next one's face)
   function throughDoors(d) {
     let clear = true;
     for (const D of me.doors) {
       if (!D.done && me.s > D.at - 0.9 && me.s < D.at + 0.5) {
-        if (!D.d.open) { D.d.open = true; D.mine = true; if (d < 8 && ctx.sfx) ctx.sfx('door'); } D.done = true;
+        if (!D.d.open) { D.d.open = D.d.owed = true; if (d < 8 && ctx.sfx) ctx.sfx('door'); } D.done = true;
       }
-      if (D.done && !D.shut && me.s < D.at + 0.3 && D.d.k < 0.8) clear = false;
-      if (D.done && !D.shut && me.s > D.at + 1.1) { D.shut = true; if (D.mine) D.d.open = false; }
+      if (D.done && !D.shut && me.s < D.at + 0.3 && D.d.k < 0.8) { clear = false; if (!D.d.open) D.d.open = D.d.owed = true; }
+      if (D.done && !D.shut && me.s > D.at + 1.1) { D.shut = true; shutBehind(D, body, crowd); }
     }
     return clear;
   }
-  const straighten = (dt) => { me.side += (0 - me.side) * Math.min(1, dt * 3); };       // back from that half-step
   function turnRound({ dt, near }) {
-    straighten(dt); if (comeRound(dt) && me.settled && near && !spot().walk) bark('arrive', {}, 0.7);
+    if (comeRound(dt) && me.settled && near && !spot().walk) bark('arrive', {}, 0.7);
   }
   function changeSeat({ dt, near }) {
-    me.side = 0; me.t -= dt;
+    me.t -= dt;
     const k = 1 - Math.max(0, me.t) / me.t0, e = soft(k), sitting = me.mode === 'sit'; me.y = sitting ? me.T.y * e : me.y0 * (1 - e);
     if (me.t <= 0) { thenDo(); if (sitting && near) bark('arrive', {}, 0.8); }
   }
   function idle({ dt, seen, d }) {
-    straighten(dt);
     rest(dt);
     // on a round: on to the next place
     const w = spot().walk;

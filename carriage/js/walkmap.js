@@ -3,7 +3,7 @@
 // Searching the whole train at once is slow, so makeWays does it a car at a time, joined at the gangways, and
 // remembers the way straight through each car. Everybody walks by the same map (waysOf).
 import * as THREE from '../vendor/three.module.js';
-import { carFront, carAt, XC, XW, TRAIN_Z0, TRAIN_Z1 } from './train.js';
+import { carFront, carAt, CX, XC, XW, aisleX, TRAIN_Z0, TRAIN_Z1 } from './train.js';
 
 const CELL = 0.08, RAD = 0.19;
 export function buildGrid(train, room) {
@@ -97,7 +97,7 @@ export function crossT(ax, az, bx, bz, b) {
 
 // the way from one place to another, over any number of cars
 export function makeWays(grid) {
-  const GX = -0.475, across = {};
+  const GX = CX, across = {};
   const gate = (k) => ({ x: GX, z: carFront(k) + 0.5 });                       // the gangway in front of car k
   const V2 = (p) => new THREE.Vector2(p.x, p.z);
   // search just the stretch of the map between two points (and a little either side)
@@ -113,7 +113,7 @@ export function makeWays(grid) {
     }, a, b);
   }
   // within a car; someone hemmed in by a table and chairs squeezes out to the aisle first
-  const aisle = (p) => { const k = carAt(p.z); return { x: k >= 9 && k <= 14 ? -0.4 : -1.8, z: p.z }; };
+  const aisle = (p) => ({ x: aisleX(carAt(p.z), p.z), z: p.z });
   function leg(a, b) {
     let p = part(a, b); if (p) return p;
     const m = aisle(a), n = aisle(b);
@@ -123,7 +123,9 @@ export function makeWays(grid) {
     return null;
   }
   const through = (k) => across[k] || (across[k] = part(gate(k), gate(k + 1)));
-  function path(a, b) {
+  // avoid: [x, z, r] of people to go round, if there's a way that does
+  function path(a, b, avoid) {
+    if (avoid) return without(avoid, () => path(a, b));
     const ka = carAt(a.z), kb = carAt(b.z); if (ka === kb) return leg(a, b);
     const back = kb > ka, out = [];
     const add = (p) => { if (!p) return false; out.push(...(out.length ? p.slice(1) : p)); return true; };
@@ -131,6 +133,17 @@ export function makeWays(grid) {
     if (back) { for (let k = ka + 1; k < kb; k++) if (!add(through(k))) return null; }
     else for (let k = ka - 1; k > kb; k--) { const p = through(k); if (!add(p && [...p].reverse())) return null; }
     return add(leg(gate(back ? kb : kb + 1), b)) ? out : null;
+  }
+  // the map with some people stood in it, for as long as f takes
+  function without(people, f) {
+    const g = grid.g, put = [];
+    for (const [x, z, r] of people) {
+      const [i0, j0] = grid.cell(x - r, z - r), [i1, j1] = grid.cell(x + r, z + r);
+      for (let j = Math.max(0, j0); j <= Math.min(grid.Hn - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(grid.W - 1, i1); i++) {
+        const [cx, cz] = grid.at(i, j), c = j * grid.W + i; if (!g[c] && Math.hypot(cx - x, cz - z) < r) { g[c] = 1; put.push(c); }
+      }
+    }
+    try { return f(); } finally { for (const c of put) g[c] = 0; }
   }
   return { path, through, grid };
 }

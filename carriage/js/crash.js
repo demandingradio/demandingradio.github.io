@@ -136,7 +136,7 @@ export function makeCrash(A) {
   // ---------- going over ----------
   let hi = 1, low = 0, wet = 0, look = null, spot = [0, 0, 0];
   function impact() {
-    noise.whistleStops(); noise.quiet(0.04); noise.impact(); noise.glass(34, 0.12, 1.3); trauma = 1.25; document.body.classList.remove('mid');
+    noise.whistleStops(); noise.quiet(0.02); noise.impact('hit'); trauma = 1.25; document.body.classList.remove('mid');
     snd.master.gain.cancelScheduledValues(0); snd.master.gain.setTargetAtTime(0, snd.a.currentTime, 0.03);
     const wins = car().wins.map((w) => [w.x, (w.s + w.t) / 2, carFront(K) - (w.u0 + w.u1) / 2, w.u1 - w.u0]).filter((w) => Math.abs(w[2] - P.z) < 7); smash();
     bodies.throwAll(); tidy(); debris.burst(P.z, [], inRoom ? [[1.39, 1.3, 0, 1.5], [1.39, 1.3, 1.9, 0.9]] : wins);
@@ -164,8 +164,8 @@ export function makeCrash(A) {
     const to = hi > 0.5 ? -Math.PI / 2 - 0.3 : Math.PI / 2 + 0.4; head.yaw = look0.yaw + wrap(to - look0.yaw) * smooth(0.25, 1.35, a) + 0.25 * Math.sin(a * 3.1); head.pitch = lerp(look0.pitch, -0.08, smooth(0.2, 1.3, a)) - 0.35 * Math.sin(Math.PI * smooth(0, 0.5, a)); head.roll = 0.7 * Math.sin(Math.PI * smooth(0.1, 1.5, a)); righted = 0.3 * smooth(1.0, 2.2, a);
     trauma = Math.max(trauma, a < 1.4 ? 0.75 : 0.62 + 0.18 * Math.sin(a * 13)); lamps(a < 0.25 ? 1 : a < 1.5 ? (Math.random() < 0.55 ? Math.random() * 0.9 : 0) : Math.random() < 0.06 ? 0.4 : 0); dusty = smooth(0.3, 2.5, a); fog = 0.05 * dusty; blur = 0.3 * smooth(0.6, 1.4, a);
     if (a < 1.15) bodies.fly(dt, g); else if (!over.gone) { over.gone = true; bodies.gone(); }
-    if (!over.a && a > 1.38) { over.a = true; noise.impact(); noise.glass(20, 0.09); trauma = 1.2; } noise.slide(a > 1.4 && a < 4.35 ? 1 - 0.45 * clamp((a - 1.4) / 3, 0, 1) : 0); if (!over.b && a > 0.7) { over.b = true; noise.clatter(16, 0.5); }
-    if (!over.c && a > 4.35) { over.c = true; noise.impact(); noise.clatter(18, 0.6); trauma = 1.4; } if (a > 4.62) fade = 1; debris.step(dt, g); debris.spark(dt, a > 1.35 && a < 4.35, eye.z, speed + 6); debris.earth(dt, inTunnel ? 0 : smooth(1.0, 1.42, a) * (1 - smooth(4.3, 4.6, a)), eye.z, speed + 4, day());
+    if (!over.a && a > 1.38) { over.a = true; noise.impact('over'); trauma = 1.2; } noise.slide(a > 1.4 && a < 4.35 ? 1 - 0.45 * clamp((a - 1.4) / 3, 0, 1) : 0); if (!over.b && a > 0.7) { over.b = true; noise.clatter(16, 0.25); }
+    if (!over.c && a > 4.35) { over.c = true; noise.impact('end'); trauma = 1.4; } if (a > 4.62) fade = 1; debris.step(dt, g); debris.spark(dt, a > 1.35 && a < 4.35, eye.z, speed + 6); debris.earth(dt, inTunnel ? 0 : smooth(1.0, 1.42, a) * (1 - smooth(4.3, 4.6, a)), eye.z, speed + 4, day());
   }
 
   // ---------- in the dark: laying it all out ----------
@@ -224,7 +224,7 @@ export function makeCrash(A) {
     return first ? [{ ask: june ? 'June.' : 'June?' }, ...(other ? [{ ask: other.name + '?' }] : []), { ask: 'Can anyone hear me?' }] : [{ ask: june ? 'June, wake up.' : 'June!' }, { ask: 'Anyone?' }];
   }
   function openBox() {
-    box = makeTalkBox('crash', '25vh', () => {}); box.said = 0; box.wait = 0;
+    box = makeTalkBox('crash', () => {}); box.said = 0; box.wait = 0;
     box.open({ name: '', person: { face: {}, lookAt: {} }, gesture() {}, listen() {}, end() { box.said = Math.max(box.said, 2); box.wait = 1.5; const k = box.on; if (k) { k.menu = null; k.state = 'read'; k.goOn = false; k.t = 0; } document.querySelectorAll('#crash ol').forEach((o) => o.remove()); }, run() { const k = box.on; k.state = 'read'; k.goOn = false; k.t = 0; box.said++; box.wait = box.said === 1 ? 5.2 : 5.6; } });
     box.offer(askList(true)); box.shown = 0;
   }
@@ -252,15 +252,17 @@ export function makeCrash(A) {
     const on = wreck.cars.filter((q) => q.on).sort((a, b) => Math.abs(b.k - K) - Math.abs(a.k - K)); const dusk = clamp((21.2 - H0) / (H1 - H0), 0, 0.5); on.forEach((q, i) => { q.off = lerp(0.1, clamp(dusk + 0.2, 0.3, 0.62), (i + 1) / on.length); });
     shade = sunShadows(renderer, world.sun, mid); farCam.near = 0.3; lens(50); exposure = -1; noise.ear(20000, 0.3); noise.ringing(0);
   }
-  // the cats (crash-cats.js): something calls from your car; you go nearer, and kneel; and when they've gone by, you turn and watch them go
-  const me = { x: 0, y: 0, z: 0 }, aim = { yaw: 0, pitch: 0, k: 0 }, calls = [[1.4, 0.15, 1, 0.8, 1], [5.4, 0.18, 1.12, 0.6, 0.9], [14.6, 0.18, 0.86, 0.95, 0.8], [22.6, 0.12, 1.2, 0.3, 0.1]]; let stepAt = 0, called = 0;
+  // the cats (crash-cats.js): something calls from your car. The view drifts nearer, and sinks to the grass; and when they've gone by, it turns and
+  // watches them go. It floats: no steps, nothing at the height of anybody's eyes, never quite still. (Nobody got out. It mustn't seem that somebody did)
+  const me = { x: 0, y: 0, z: 0 }, aim = { yaw: 0, pitch: 0, k: 0 }, calls = [[1.4, 0.15, 1, 0.8, 1], [5.4, 0.18, 1.12, 0.6, 0.9], [14.6, 0.18, 0.86, 0.95, 0.8], [22.6, 0.12, 1.2, 0.3, 0.1]]; let called = 0;
   // (how narrow the view is, and how far it's on the window rather than on them, second by second: from each to the next)
   const track = (keys, T) => { let i = 1; while (i < keys.length - 1 && T > keys[i][0]) i++; const [a, u] = keys[i - 1], [b, v] = keys[i]; return lerp(u, v, smooth(a, b, T)); };
   const VIEW = [[5.5, 50], [10.2, 16], [11.7, 16], [13.2, 27], [15.2, 27], [17, 18], [19.8, 18], [21, 25], [22.6, 14], [25, 14], [30.5, 34], [39, 38], [45, 34], [50.6, 17], [53.4, 17], [67, 10.5]], WINDOW = [[0, 1], [11.6, 1], [12.7, 0], [14.6, 0], [16.4, 1], [20.0, 1], [21, 0]];
+  const glide = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };          // (from still to still, and no jolt at either end)
   function watching(dt) {
     const T = s - CATS_AT; hours = DAWN + RISE * clamp(T / SHOW, 0, 1); while (called < calls.length && T > calls[called][0]) { const [, v, high, long, from] = calls[called++]; noise.miaow({ v, high, long, from }); }
-    const w = smooth(2.8, 10.4, T), kneel = smooth(31, 36, T), low = smooth(36, 42, T), Y = cats.you; me.x = lerp(stand.x, Y.x, w); me.z = lerp(stand.z, Y.z, w); const walking = w > 0.01 && w < 0.985; if (walking && T > stepAt) { stepAt = T + 0.62; noise.grass(0.07); }
-    me.y = lerp(stand.y - 1.62, Y.y, w) + lerp(1.62, lerp(0.82, 0.5, low), kneel) + lerp(0.004 * Math.sin(T * 1.3), 0.018 * Math.sin(T * 10.1), smooth(3.2, 4.2, T) * (1 - smooth(8.8, 9.9, T))); cats.update(T, dt, me);
+    const w = glide(1.6, 13, T), Y = cats.you, loose = smooth(0, 6, T); me.x = lerp(stand.x, Y.x, w) + 0.07 * loose * Math.sin(T * 0.31); me.z = lerp(stand.z, Y.z, w) + 0.09 * loose * Math.sin(T * 0.23 + 1.1);
+    me.y = lerp(stand.y - 1.62, Y.y, w) + 1.62 + 0.95 * glide(1.2, 12, T) - 2.07 * glide(17, 42, T) + 0.045 * loose * (1 - 0.6 * smooth(30, 42, T)) * Math.sin(T * 0.52); cats.update(T, dt, me);
     // where you're looking: towards the call; then at them; and at the last, at them with the sun over them
     const c = cats.centre(), win = track(WINDOW, T), gone = smooth(39, 50, T), S = cats.sill, sunUp = Math.asin(clamp(world.state.sunDir.y, -1, 1));
     v1.set(lerp(c.x, S.x, win), lerp(c.y + 0.16, S.y + 0.12, win), lerp(c.z, S.z, win)); const d = Math.hypot(v1.x - me.x, v1.z - me.z);
@@ -305,7 +307,7 @@ export function makeCrash(A) {
   }
 
   // ---------- one frame ----------
-  function to(next) { state = next; s = 0; if (next === 'black') { darkAt = performance.now(); fade = 1; lamps(0); noise.quiet(0.03); noise.air(0, 0.1); noise.ear(260, 0.05); noise.ringing(0.075, 0.12); layOut().catch((e) => console.warn('crash:', e)).finally(() => { ready = true; }); } if (next === 'climb') picked = 0; if (next === 'wake') { dusty = 1; exposure = -1; breathAt = 0; lens(56); } if (next === 'out') goOut(); if (next === 'end') { noise.fade(1.1); if (score) score.letRing(); } }
+  function to(next) { state = next; s = 0; if (next === 'black') { darkAt = performance.now(); fade = 1; lamps(0); noise.quiet(0.03, 'end'); noise.air(0, 0.1); noise.ear(260, 0.05); noise.ringing(0.04, 0.12); layOut().catch((e) => console.warn('crash:', e)).finally(() => { ready = true; }); } if (next === 'climb') picked = 0; if (next === 'wake') { dusty = 1; exposure = -1; breathAt = 0; lens(56); } if (next === 'out') goOut(); if (next === 'end') { noise.fade(1.1); if (score) score.letRing(); } }
   // the first few seconds: main.js draws; something's wrong
   let base = null, darkAt = 0, stars = null, starWait = 0;
   function first() {
@@ -333,7 +335,7 @@ export function makeCrash(A) {
     if (state === 'first') return first(); t += dt;
     if (state === 'brake') { braking(dt); return true; }
     if (state === 'over') { over(dt); place(dt); drawIn(dt); if (s >= OVER) to('black'); return true; }
-    if (state === 'black') { if ((heartAt -= dt) <= 0) { heartAt = 0.95 + s * 0.05; noise.heart(); } if (s > 3) noise.ringing(0.05, 1.5); place(dt); post.lens({ time: t, exposure: 1, fade: 1 }); if (ready && !warm) { warm = 1; drawIn(0.001); } else if (warm && (s > BLACK || performance.now() - darkAt > BLACK * 1000)) to('wake'); return true; }
+    if (state === 'black') { if ((heartAt -= dt) <= 0) { heartAt = 0.95 + s * 0.05; noise.heart(); } if (s > 3) noise.ringing(0.03, 1.5); place(dt); post.lens({ time: t, exposure: 1, fade: 1 }); if (ready && !warm) { warm = 1; drawIn(0.001); } else if (warm && (s > BLACK || performance.now() - darkAt > BLACK * 1000)) to('wake'); return true; }
     if (state === 'wake' || state === 'call' || state === 'climb') {
       if (state === 'wake') { wake(dt); if (s >= WAKE) to('call'); } else if (state === 'call') call(dt); else climb(dt);
       if (exposure < 0) exposure = lerp(2.9, outExp(), day()); place(dt); if (state === 'climb' && s > 3) post.lens({ time: t, exposure: 1, fade: 1 }); else drawIn(dt); if (state === 'climb' && s > 8.2) to('out'); return true;

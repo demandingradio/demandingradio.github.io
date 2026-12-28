@@ -119,9 +119,9 @@ export function sleeperCars(status) {
     } });
     corridorCar({ corrWin: evenWins(1.5, 1.5 + n * 2.5, n, 1.0) }, rooms);
     if (k === 6 || k === 8) {        // the attendant's fold-down seat, at the end of the corridor
-      rbox(0.36, 0.05, 0.42, 0.02, M.mHide, -2.05, 0.44, 17.2); rbox(0.03, 0.36, 0.42, 0.01, M.mHide, -2.225, 0.68, 17.2);
-      for (const s of [-1, 1]) box(0.3, 0.025, 0.02, M.mBrass, -2.07, 0.405, 17.2 + s * 0.17);
-      seatAt('bench', -2.02, 17.2, F_WIN, { eyeY: 1.12, back: 0, box: [0.4, 0.6, 0.45], stand: [-1.72, 17.2] });
+      rbox(0.36, 0.05, 0.42, 0.02, M.mHide, -2.55, 0.44, 17.2); rbox(0.03, 0.36, 0.42, 0.01, M.mHide, -2.725, 0.68, 17.2);
+      for (const s of [-1, 1]) box(0.3, 0.025, 0.02, M.mBrass, -2.57, 0.405, 17.2 + s * 0.17);
+      seatAt('bench', -2.52, 17.2, F_WIN, { eyeY: 1.12, back: 0, box: [0.4, 0.6, 0.45], stand: [-2.2, 17.2] });
     }
   }
 }
