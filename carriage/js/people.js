@@ -148,7 +148,7 @@ function lookLayer(p, dt) {
   const B = p.bones; p.matrices();
   const head = B.Head, from = p._v.setFromMatrixPosition(head.matrixWorld), want = p._w.copy(L.target).sub(from).normalize();
   const fwd = p._u.set(0, 0, 1).transformDirection(p.group.matrixWorld).normalize();        // her body's forward
-  const hf = p._t.set(0, 1, 0).transformDirection(head.matrixWorld).normalize();           // where her face points now (the biped head's +y)
+  const hf = p._t.copy(p.faceWay).transformDirection(head.matrixWorld).normalize();        // where her face points now
   // how far round and up, limited, split between neck and head
   const yawW = Math.atan2(want.x, want.z), yawF = Math.atan2(fwd.x, fwd.z), yawH = Math.atan2(hf.x, hf.z);
   let dy = wrap(yawW - yawH); const rel = wrap(yawW - yawF);
@@ -178,8 +178,10 @@ export function personFrom(look) {
   mesh.bind(skel, new THREE.Matrix4());
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
   group.add(mesh);
+  // which way the face points, as the head bone has it: near its +y, but 9 degrees off (in the rest pose they face straight along +z)
+  const faceWay = V3().set(0, 0, 1).applyQuaternion(bones.Head.getWorldQuaternion(Q4()).invert());
   const faceBones = arr.filter((b) => /Jaw|Mouth|Caninus|Nose|Eyebrow|Cheek|Lip|lip|Masseter|Blink|Tongue/.test(b.name));
-  const person = { group, mesh, bones, mat, geo, rest, faceBones, facial: facial(bones),
+  const person = { group, mesh, bones, mat, geo, rest, faceBones, faceWay, facial: facial(bones),
     // owed: seconds that have passed since their body last moved, while nobody could see it (whoever runs them adds to it); loosen: what must be
     // undone before the clips move on. away: they're out of sight, so nobody needs to know where their bones are
     owed: 0, loosen: null, away: false, moved: true, placed: false,
@@ -209,7 +211,7 @@ export function personFrom(look) {
       dt += this.owed; this.owed = 0; this.moved = true; this.placed = false;
       if (this.mixer) this.mixer.update(dt);
       faceLayer(this, dt); lookLayer(this, dt);
-      if (this.lookAt.k > 0.01 && this.lookAt.target) this.look(this.lookAt.target, true);
+      const L = this.lookAt; this.look(L.k > 0.01 ? L.target : null, Math.min(1, L.k * 2));
     },
     // where each bone is in the world: worked out once after the clips have moved them (whatever turns a bone after that puts it right itself),
     // or anyhow
@@ -236,14 +238,15 @@ export function personFrom(look) {
       }
       this.mixer = new THREE.AnimationMixer(group); return this; },
     pose(p) { applyPose(bones, rest, p); this.moved = true; this.placed = false; },
-    // turn the eyes to look at a point (world space)
-    look(target) {
-      for (const e of ['LEye', 'REye']) { const b = bones[e]; if (!b) continue; const r = rest.get(b);
-        b.quaternion.copy(r.q); b.updateMatrixWorld(true);
+    // turn the eyes to look at a point (world space), some of the way (0 to 1) or all of it; with nothing to look at they're straight ahead
+    look(target, part = 1) {
+      for (const e of ['LEye', 'REye']) { const b = bones[e]; if (!b) continue; b.quaternion.copy(rest.get(b).q); if (!target) continue;
+        b.updateMatrixWorld(true);
         const from = _from.setFromMatrixPosition(b.matrixWorld), want = _want.copy(target).sub(from).normalize();
-        const fwd = _fwd.set(0, 0, 1).transformDirection(bones.Head.matrixWorld);      // where the eyes look at rest
+        const fwd = _fwd.set(1, 0, 0).transformDirection(b.matrixWorld);               // where it looks at rest: along its own +x
         const q = _q.setFromUnitVectors(fwd, want);
         const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (ang > 0.5) q.slerp(NONE, 1 - 0.5 / ang);   // eyes turn at most ~30°
+        if (part < 1) q.slerp(NONE, 1 - part);
         const qp = parentTurn(b, _qp);
         b.quaternion.premultiply(_back.copy(qp).invert().multiply(q).multiply(qp)); b.updateMatrixWorld(true);
       }
