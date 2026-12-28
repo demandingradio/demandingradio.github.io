@@ -142,8 +142,8 @@ export function makeRide({ A, Y, made }) {
     // inside the piano, sliding plays it: every little way along is a note, higher the further up the ramp you are
     if (made.ride.theme.sound === 'piano' && made.snd && m.on && Math.floor(m.s / 7) !== lastKey) {
       lastKey = Math.floor(m.s / 7);
-      const f = track.main.at(m.s), up = (m.p[1] - f.p[1] + 16) / 26, scale = [48, 51, 53, 55, 58, 60, 63, 65, 67, 70, 72, 75, 77];
-      made.snd.piano(scale[clamp(Math.floor(up * scale.length), 0, 12)], undefined, 0.05);
+      const f = track.main.at(m.s), up = (m.p[1] - f.p[1] + 16) / 26, scale = [43, 46, 48, 50, 53, 55, 58, 62, 65, 67, 70, 74, 79];
+      const i = clamp(Math.floor(up * scale.length), 0, 12); if (!made.music.key(i)) made.snd.piano(scale[i], undefined, 0.05);
     }
     // the eye follows a hair behind, so small bumps don't shake it
     const at = add(m.p, mul(Y.up, 0.42 - Y.sink));

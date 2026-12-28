@@ -28,7 +28,7 @@ steps.m4a     "walk carpet.wav" by taure. CC0
 
 THE MUSIC
 
-opening-music.m4a and ending-music.m4a
+opening-music.m4a, ending-music.m4a and mice-*.m4a (the tunnels)
               written for Carriage, and played on recordings of real instruments:
               Salamander Grand Piano V3 by Alexander Holm
               https://archive.org/details/SalamanderGrandPianoV3

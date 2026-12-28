@@ -54,6 +54,8 @@ export function makeLeap({ scene, people }) {
       return !!on;
     }, get slow() {
       return slow;
+    }, get t() {
+      return t;
     }, get blur() {
       return on ? 0.42 * soft(clamp(t * 2.2, 0, 1)) * soft(clamp((T - t) * 2.5, 0, 1)) : 0;
     }, get lids() {

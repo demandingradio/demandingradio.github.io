@@ -233,7 +233,7 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   $('paused').classList.toggle('hidden', locked || !started);
 });
-pauseMenu(lockPointer, voices.loud, (v) => { if (score) score.loud(v); if (crash && crash.score) crash.score.loud(v); });
+pauseMenu(lockPointer, voices.loud, (v) => { if (score) score.loud(v); if (mice) mice.music.loud(v); if (crash && crash.score) crash.score.loud(v); });
 const fullScreen = makeFullScreen($('full'), canvas);
 
 const talking = () => !!((wife && wife.busy()) || (cast && cast.busy()));

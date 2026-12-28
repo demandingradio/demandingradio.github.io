@@ -107,7 +107,7 @@ export function makeMice(A) {
       return made.guide;
     }, get leap() {
       return made.leap;
-    }, isOpen, goIn, make: made.make, enter, leave, get sound() {
+    }, isOpen, goIn, make: made.make, music: made.music, enter, leave, get sound() {
       return made.snd;
     },
     // you're not your own size (or on the way to being)
@@ -142,9 +142,10 @@ export function makeMice(A) {
     // the sounds, each frame
     hear() {
       if (!made.snd) return;
-      const s = Y.state === 'mouse';
+      const s = Y.state === 'mouse', leap = Y.state === 'leap', tune = made.music.has(Y.k);
+      made.music.frame({ snd: A.snd(), k: Y.k, on: s || leap, speed: Y.speed, air: s ? Y.m.air : 0, leap: leap ? made.leap.t : -1, quiet: !A.running() });
       made.snd.frame({ on: s || Y.state === 'leap', speed: s ? Y.speed : 0, slide: s ? Y.slide * clamp(Y.m.press, 0.4, 2.4) : 0, skid: s && Y.m.on ? Y.m.skid
-        : 0, song: made.ride && made.ride.theme.sound, k: s ? (Y.m.way === 'main' ? Y.m.s / made.ride.track.main.len : 0.5) : 0.6,
+        : 0, song: made.ride && !tune && made.ride.theme.sound, k: s ? (Y.m.way === 'main' ? Y.m.s / made.ride.track.main.len : 0.5) : 0.6,
         slow: Y.state === 'leap' ? made.leap.slow : 1, quiet: !A.running(), vent: whistle, ventAt: nearest ? IN[nearest].p : null });
     },
   };
