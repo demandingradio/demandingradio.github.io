@@ -143,6 +143,12 @@ export function makeCastTalk(them, C, LINES, settle) {
     }
     talk.say(g ? list(g.say) : ['Yes?'], () => menu());
   }
+  // they've something to say to you, whatever they were doing (cases.js: you, in their suitcase); node: what it changes between you. No lines: only that
+  function address(say, node = {}) {
+    effects({ kind: 'case', ...node }); if (!say || !say.length || talk.on) return; talk.open(self()); hello(); lately.sinceTalk = 0;
+    if (standing() && !spot().still) me.faceYou = Math.atan2(ctx.cam.position.x - me.x, ctx.cam.position.z - me.z);
+    talk.say(list(say), () => { end(true); lately.leaveWatch = 0; }, true);
+  }
   function end(chose) {
     if (!talk.on || !mySide()) return;
     goodbye(); showIt(null);
@@ -167,6 +173,6 @@ export function makeCastTalk(them, C, LINES, settle) {
   const { followed, unprompted } = makeNotice({ me, talk, lately, bark, youNow, rules: NOTICE });
 
   return {
-    lines, lately, nameOf, placeNow, snapshot, effects, run, start, end, listen, gesture, bark, attend, glance, followed, unprompted,
+    lines, lately, nameOf, placeNow, snapshot, effects, run, start, address, end, listen, gesture, bark, attend, glance, followed, unprompted,
   };
 }

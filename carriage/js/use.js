@@ -57,7 +57,7 @@ export function buildUse(scene, train, room, A) {
 
   // ---------- seats ----------
   const SEAT = { armchair: 'sit in the armchair', deckLounger: 'lie back and look up', sofa: 'sit on the sofa', chair: 'sit down',
-    stool: 'sit at the bar', bench: 'sit on the bench', bunk: 'sit on the bunk',
+    stool: 'sit at the bar', picture: 'take a seat', bench: 'sit on the bench', bunk: 'sit on the bunk',
     piano: 'sit at the piano', rower: 'take a turn on the rowing machine', bike: 'get on the bike', treadmill: 'step onto the treadmill',
       weightBench: 'sit at the weights',
     mat: 'stretch out on the mat', massage: 'lie face down on the treatment table', sauna: 'sit on the bench', steam: 'sit on the tiled bench',
@@ -91,15 +91,18 @@ export function buildUse(scene, train, room, A) {
     if (cards().on) return cards().key(e); if (earth.on) return earth.key(e); if (A.toy.on) return A.toy.key(e); if (A.scope.on) return A.scope.key(e); if (A.computer.busy) return A.computer.key(e);
     if (A.typewriter.on) return A.typewriter.key(e);
     if (ui.open) { ui.key(e); A.help(); return true; }
+    if (A.cases().on) return A.cases().key(e); if (A.look().on) return A.look().key(e); if (A.dark().on) return A.dark().key(e);
     if (boards.on && boards.key(e)) return true;
     if (seatKind() === 'piano' && A.P.sit >= 1 && games.pianoKey(e, true)) { e.preventDefault(); return true; }
     if (e.code === 'KeyF' && food.held && !e.repeat) { food.sip(); return true; }
     if (e.code === 'KeyB' && !e.repeat && !boards.on && !talkingNow()) { if (cards().owns()) cards().album(); else A.toast('You’ve no cards yet.', 'ask anybody aboard about the card game'); return true; }
+    if (A.photo() && !boards.on && A.photo().key(e)) return true;
+    if (A.cinema() && A.cinema().key(e)) return true;
     if (A.books.key(e)) return true;
     return gym.key(e);
   }
   function keyUp(e) {
-    gym.keyUp(e);
+    gym.keyUp(e); if (A.dark()) A.dark().keyUp(e);
     if (seatKind() === 'piano') games.pianoKey(e, false);
   }
   function mouse(e) {
@@ -110,9 +113,10 @@ export function buildUse(scene, train, room, A) {
     if (A.scope.on) return A.scope.mouse(e);
     if (A.computer.busy) return A.computer.mouse(e);
     if (A.typewriter.on || A.books.on) return true;
+    if (A.cases().on) return A.cases().mouse(e); if (A.look().on) return A.look().mouse(e); if (A.dark().on) return A.dark().mouse(e);
     return ui.mouse(e) || boards.mouse(e);
   }
-  const busy = () => !!(ui.open || cards().on || earth.on || A.toy.on || A.scope.on || A.computer.busy || A.typewriter.on || A.books.on || boards.busy || beds.sleeping);
+  const busy = () => !!(ui.open || cards().on || earth.on || A.toy.on || A.scope.on || A.computer.busy || A.typewriter.on || A.books.on || A.cases().on || A.look() && A.look().on || A.dark() && A.dark().on || boards.busy || beds.sleeping);
 
   // (the window's lost: whatever you're holding down, nobody will hear you let go)
   addEventListener('blur', () => { gym.letGo(); games.pianoStop(); });
@@ -144,6 +148,7 @@ export function buildUse(scene, train, room, A) {
   function helpNow() {
     if (beds.sleeping) return '';
     if (ui.open || cards().on || earth.on || A.toy.on || A.scope.on) return ''; { const h = A.computer.help() ?? A.typewriter.help() ?? A.books.help(); if (h !== null) return h; }
+    if (A.cases().on) return A.cases().help(); if (A.look() && A.look().on) return ''; if (A.dark() && A.dark().on) return A.dark().help(); if (A.photo() && A.photo().up) return A.photo().help();
     if (boards.on) return boards.help();
     const k = seatKind();
     let h = null;
@@ -153,6 +158,7 @@ export function buildUse(scene, train, room, A) {
       else if (k === 'bike') h = '<b>hold W</b> pedal &nbsp; <b>E</b> get off';
       else if (k === 'treadmill') h = '<b>W</b> faster &nbsp; <b>S</b> slower &nbsp; <b>E</b> step off';
       else if (k === 'weightBench') h = '<b>hold W</b> lift &nbsp; <b>E</b> put them down';
+      else if (k === 'picture') h = A.cinema().help();
       else if (A.P.seat.lie) h = '<b>mouse</b> look &nbsp; <b>E</b> or <b>W</b> get up';
     }
     if (food.held) h = (h ? h + '<br>' : '') + `<b>F</b> ${food.held.drink ? 'sip' : 'eat'} &nbsp; <b>E</b> on a table: put it down`;
@@ -171,7 +177,7 @@ export function buildUse(scene, train, room, A) {
   function freeHands() { if (!food.held) return; const T = room.TABLE; food.putDown(new THREE.Vector3(T.x1 - 0.12, T.y + 0.001, 0.32)); }
 
   console.info(`[use] ${acts.length} things to use: ${doorways.doors.length} doors (${doorways.pocketless} without a pocket), ${windows.blinds.length} blinds, ${allSeats.length} seats, ${surfaces.length} tables, ${wash.showers.length} showers`);
-  return { acts, targets, update, key, keyUp, mouse, busy, help: () => help, helpNow, view, freeHands, play: fx.play, fx,
+  return { acts, act, hitBox, targets, update, key, keyUp, mouse, busy, help: () => help, helpNow, view, freeHands, play: fx.play, fx,
     holding: () => !!food.held, food, games, boards, earth, ui, seats: allSeats, surfaces,
     occluded: doorways.occluded, solids: doorways.solids, doors: doorways.doors, blinds: windows.blinds, drafts: windows.drafts,
     wet: wash.wet, dripping: wash.dripping, showerSound: wash.showerSound, showers: wash.showers,

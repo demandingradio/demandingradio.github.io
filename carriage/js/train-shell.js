@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { makeDrops } from './weather.js';
 import { SILL, WTOP } from './room.js';
-import { XW, XC, CX, HW, WT, H, VR, LEN, PITCH, XK, DH, GATE, vaultY, F_FWD, F_BACK, CARS } from './train-measure.js';
+import { XW, XC, CX, HW, WT, H, VR, LEN, PITCH, XK, DH, GATE, vaultY, F_FWD, F_BACK, CARS, label } from './train-measure.js';
 import { M, PL, paintings } from './train-materials.js';
 import { c, BOX, put, mesh, box, rbox, cyl, pb, prb, pc, place, solid, uvScale, fix, item } from './train-blocks.js';
 
@@ -234,7 +234,7 @@ export function shell(o) {
   if (vf) crossWall(uA - WT / 2, XC, XW, o.vdF || [XC + 0.06, XK - 0.06]);
   crossWall(uB + WT / 2, XC, XW, o.vdR || [XC + 0.06, XK - 0.06]);
   // the car's name, facing each vestibule
-  const name = `CAR ${c.k} · ${CARS[c.k].toUpperCase()}`;
+  const name = `CAR ${label(c.k)} · ${CARS[c.k].toUpperCase()}`;
   if (vf) plateX(name, (o.vdF || [XC + 0.06, XK - 0.06])[1] < XW - 0.8 ? 0.6 : -1.9, 1.62, uA - WT / 2 - 0.045, -1, true);
   plateX(name, (o.vdR || [XC + 0.06, XK - 0.06])[1] < XW - 0.8 ? 0.6 : -1.9, 1.62, uB + WT / 2 + 0.045, 1, true);
   if (vf) { dome(CX, 0.75, 0.6); }
@@ -252,7 +252,7 @@ export function corridorCar(o, rooms) {
   for (const [a, b] of o.corrWin || []) Cw.push({ u0: a, u1: b });
   if (!o.skipW) sideWall(1, 0, LEN, W); else { sideWall(1, 0, o.skipW[0], W); sideWall(1, o.skipW[1], LEN, W); }
   sideWall(-1, 0, LEN, Cw);
-  const doors = rooms.filter((r) => r.door).map((r) => ({ u0: r.door[0], u1: r.door[1] }));
+  const doors = rooms.filter((r) => r.door).map((r) => ({ u0: r.door[0], u1: r.door[1], noLeaf: r.noLeaf }));
   if (!o.skipK) longWall(XK, uA, uB, doors);
   else { longWall(XK, uA, o.skipK[0], doors); longWall(XK, o.skipK[1], uB, doors); runZ(XK, o.skipK[0], o.skipK[1], H, vaultY(XK) + 0.01, c.st.wall); }
   for (let u = uA + 1.25; u < uB - 0.5; u += 2.5) dome((XC + XK) / 2, u, 0.7);

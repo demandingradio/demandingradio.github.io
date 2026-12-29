@@ -40,7 +40,7 @@ export function makeItems(kit, earth, postcard, others) {
     map: (k, it) => ['look closely at the map', () => earth.open(it)],
     generator: (k, it) => ['read the dials', () => { fx.play('tick'); say(...lines.generator(it)); }],
     tank: (k, it) => ['rap on the tank', () => { fx.play('thud'); say(...lines.tank(it)); }],
-    luggage: (k, it) => [it.x < 0 ? 'look for your trunk' : 'look through the luggage', () => { fx.play('thud');
+    luggage: (k, it) => [it.x < 0 ? 'look for your trunk' : 'look through the luggage', () => { if (it.x < 0 && A.cases().data) { A.cases().openOwn(it.z); return; } fx.play('thud');
       if (it.x < 0) say('Your trunk is here, labelled SUITE 16A.', 'Everything just as you packed it.');
       else say('Suitcases, hatboxes, a set of golf clubs.', 'None of them yours.');
     }],
@@ -75,6 +75,15 @@ export function makeItems(kit, earth, postcard, others) {
       });
     }],
     poker: () => ['sit down to a hand of poker', () => boards.sitAt('poker')],
+    camera: () => [() => (A.photo().own ? null : 'borrow the camera'), () => A.photo().borrow()],
+    filmTin: () => ['take a roll of film', () => A.photo().load()],
+    lightBox: () => ['look at your negatives', () => A.dark().open()],
+    enlarger: () => ['make a print', () => A.dark().open()],
+    dryLine: () => ['look at your prints', () => A.dark().look()],
+    whiteLight: () => [() => (A.dark().white ? 'switch the white light off' : 'switch the white light on'), () => A.dark().light()],
+    projector: () => [() => (A.cinema().on ? 'stop the picture' : 'choose a film'), () => (A.cinema().on ? A.cinema().stop() : A.cinema().choose())],
+    reels: () => ['look along the rack', () => A.cinema().choose()],
+    bill: () => ['read the programme', () => A.cinema().choose()],
     chess: () => ['sit down to the chess', () => boards.sitAt('chess')],
     backgammon: () => ['sit down to backgammon', () => boards.sitAt('gammon')],
     jigsaw: () => ['sit down to the jigsaw', () => boards.sitAt('jigsaw')],

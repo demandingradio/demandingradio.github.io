@@ -207,6 +207,16 @@ export const PAINT = {
     }
     speckle(g, w, h, 3000, 0.2);
   },
+  film(g, w, h, o) {                                            // a strip of film: holes down both edges, and a picture in each frame, never quite the same
+    fill(g, w, h, o.a); const n = 4, f = h / n, e = w * 0.13;
+    for (let i = 0; i < n; i++) {
+      const sky = g.createLinearGradient(0, i * f, 0, i * f + f); sky.addColorStop(0, o.b); sky.addColorStop(0.55, o.c); sky.addColorStop(1, '#2c231a'); g.fillStyle = sky; g.fillRect(e * 1.25, i * f + f * 0.05, w - e * 2.5, f * 0.9);
+      g.fillStyle = '#3a2e22'; g.beginPath(); g.moveTo(e * 1.25, i * f + f * 0.62); for (let k = 0; k <= 8; k++) g.lineTo(e * 1.25 + (w - e * 2.5) * k / 8, i * f + f * (0.6 - 0.13 * Math.sin(k * 0.8 + 0.6))); g.lineTo(w - e * 1.25, i * f + f * 0.95); g.lineTo(e * 1.25, i * f + f * 0.95); g.fill();
+      for (let k = 0; k < 5; k++) { fill2(g, w * (0.2 + i * 0.035) + k * w * 0.105, i * f + f * 0.66, w * 0.098, f * 0.13, '#120d09'); for (let q = 0; q < 3; q++) fill2(g, w * (0.21 + i * 0.035) + k * w * 0.105 + q * w * 0.031, i * f + f * 0.685, w * 0.017, f * 0.05, o.b); }
+      for (let k = 0; k < 4; k++) for (const x of [e * 0.28, w - e * 0.82]) { g.fillStyle = o.b; g.beginPath(); g.roundRect(x, i * f + f * (k + 0.28) / 4, e * 0.54, f * 0.115, 5); g.fill(); }
+    }
+    speckle(g, w, h, 5000, 0.14); for (let i = 0; i < 26; i++) fill2(g, R() * w, R() * h, 1, 40 + R() * 200, rgba(R() < 0.5 ? '255,240,210' : '0,0,0', R() * 0.3));
+  },
   checks(g, w, h, o) {
     const n = o.n || 4, s = w / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) fill2(g, i * s, j * s, s, s, (i + j) % 2 ? o.a : o.b);

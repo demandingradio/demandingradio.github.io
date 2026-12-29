@@ -3,7 +3,7 @@
 // Searching the whole train at once is slow, so makeWays does it a car at a time, joined at the gangways, and
 // remembers the way straight through each car. Everybody walks by the same map (waysOf).
 import * as THREE from '../vendor/three.module.js';
-import { carFront, carAt, CX, XC, XW, aisleX, TRAIN_Z0, TRAIN_Z1 } from './train.js';
+import { carFront, carAt, CX, XC, XW, aisleX, TRAIN_Z0, TRAIN_Z1, ahead, behind } from './train.js';
 
 const CELL = 0.08, RAD = 0.19;
 export function buildGrid(train, room) {
@@ -122,17 +122,17 @@ export function makeWays(grid) {
     if ((p = part(m, n))) return [V2(a), ...p, V2(b)];
     return null;
   }
-  const through = (k) => across[k] || (across[k] = part(gate(k), gate(k + 1)));
+  const through = (k) => across[k] || (across[k] = part(gate(k), gate(behind(k))));
   // avoid: [x, z, r] of people to go round, if there's a way that does
   function path(a, b, avoid) {
     if (avoid) return without(avoid, () => path(a, b));
     const ka = carAt(a.z), kb = carAt(b.z); if (ka === kb) return leg(a, b);
     const back = kb > ka, out = [];
     const add = (p) => { if (!p) return false; out.push(...(out.length ? p.slice(1) : p)); return true; };
-    if (!add(leg(a, gate(back ? ka + 1 : ka)))) return null;
-    if (back) { for (let k = ka + 1; k < kb; k++) if (!add(through(k))) return null; }
-    else for (let k = ka - 1; k > kb; k--) { const p = through(k); if (!add(p && [...p].reverse())) return null; }
-    return add(leg(gate(back ? kb : kb + 1), b)) ? out : null;
+    if (!add(leg(a, gate(back ? behind(ka) : ka)))) return null;
+    if (back) { for (let k = behind(ka); k < kb; k = behind(k)) if (!add(through(k))) return null; }
+    else for (let k = ahead(ka); k > kb; k = ahead(k)) { const p = through(k); if (!add(p && [...p].reverse())) return null; }
+    return add(leg(gate(back ? kb : behind(kb)), b)) ? out : null;
   }
   // the map with some people stood in it, for as long as f takes
   function without(people, f) {

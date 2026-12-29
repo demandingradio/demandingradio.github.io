@@ -43,7 +43,7 @@ const bed = (k, u, near) => ({ lie: [k, 0.64, 0.6, u + (near ? 0.38 : -0.38)] })
 const DOORS = [[18, -1.75, 20.5, WIN], [18, -1.75, 2.53, WIN], [17, -1.75, 20.5, WIN], [17, -1.75, 2.53, WIN], [16, -1.75, 20.5, WIN],
   [16, -1.75, 2.53, WIN, 'yours']];
 
-import { carFront, carAt, LEN, SALOON } from './train.js';
+import { carFront, carAt, DARKROOM, LEN, SALOON } from './train.js';
 
 export const WHO = {
   odile: { name: 'Odile', role: 'the train manager', sex: 'f', start: 30, scale: [0.95, 0.945, 0.95], stages: 'odile' },
@@ -1551,6 +1551,7 @@ export function castPlace(x, z) {
     case 13: return u > 16.95 ? 'writing' : 'library';
     case 14: return 'fitness';
     case 15: return room && u > 12.5 && u < 15.4 ? 'sauna' : room && u > 15.4 && u < 17.6 ? 'steam' : room && u > 17.6 ? 'relax' : 'spa';
+    case 18.5: return room && u > DARKROOM ? 'darkroom' : room ? 'pictures' : 'picturehall';
     case 16: case 17: case 18: return 'suites';
     default: return room ? 'own' : 'sleepers';
   }

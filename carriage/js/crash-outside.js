@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { makeCar } from './crash-train.js';
 import { makeLitter } from './crash-litter.js';
 import { L_OUT } from './layers.js';
-import { CX, LEN, carFront } from './train-measure.js';
+import { CX, KS, LEN, behind, carFront, nextTo } from './train-measure.js';
 import { LEG, LINE, TUNNELS, TUNNEL_LEN, GROUND, country, dice, terrainH } from './world-line.js';
 import { clamp } from './util.js';
 
@@ -34,15 +34,15 @@ export function lie(k, K, REST) {
   if (k === K) return { over: REST, x: 0.9, yaw: 0.05 };
   if (k === 1) return { over: 1.45, x: 9.5, yaw: 0.5 };
   if (k === 2) return { over: 1.52, x: 6, yaw: -0.55 };
-  if (k === K + 1) return { over: -0.72, x: 0.4, yaw: -0.3 };
+  if (k === behind(K)) return { over: -0.72, x: 0.4, yaw: -0.3 };
   const flat = r() < 0.42 * hurt ;
   return { over: flat ? 1.5 : (0.12 + r() * 0.5) * hurt * (r() < 0.75 ? 1 : -0.8), x: (r() - 0.35) * 4 * hurt + (flat ? 2.2 : 0.8), yaw: s * (0.24 + r() * 0.3) * hurt };
 }
 
 export function makeWreck({ scene, train, K, REST, heightAt, seed = 1 }) {
   const root = new THREE.Group(); root.name = 'wreck'; const v = new THREE.Vector3(), cars = [], rr = dice(seed + 99);
-  for (let k = 1; k <= 19; k++) {
-    const L = lie(k, K, REST), real = train.cars.find((c) => c.k === k), own = { k, lie: L, ...makeCar({ k, wins: real ? real.wins : [], loco: k === 1, own: k === K, near: Math.abs(k - K) <= 1, hurt: clamp(1.3 - (k - 1) / 20, 0.45, 1), seed: seed + k * 37 }) }, g = own.g;
+  for (const k of [1, ...KS]) {
+    const L = lie(k, K, REST), real = train.cars.find((c) => c.k === k), own = { k, lie: L, ...makeCar({ k, wins: real ? real.wins : [], loco: k === 1, own: k === K, near: nextTo(k, K), hurt: clamp(1.3 - (k - 1) / 20, 0.45, 1), seed: seed + k * 37 }) }, g = own.g;
     // turn it, then let it down until it's a little way into the ground
     g.quaternion.setFromEuler(new THREE.Euler(0, L.yaw, -L.over, 'YXZ')); g.position.set(0, 0, 0); g.updateMatrixWorld(true); let lo = 1e9; for (const p of own.low) lo = Math.min(lo, v.set(...p).applyMatrix4(g.matrixWorld).y);
     g.position.set(CX + L.x, GROUND - 0.28 - lo, carFront(k) - LEN / 2); root.add(g); cars.push(own);
@@ -59,7 +59,7 @@ export function makeWreck({ scene, train, K, REST, heightAt, seed = 1 }) {
         gl_FragColor = ${flame ? 'vec4(mix(vec3(5.0, 1.9, 0.35), vec3(1.6, 0.25, 0.03), life) * k * fire * 0.5, 1.0)' : 'vec4(col + vec3(0.32, 0.11, 0.025) * fire * exp(-life * 11.0), k * 0.2 * thick)'}; }` }));
     m.position.copy(at); m.frustumCulled = false; m.renderOrder = flame ? 6 : 5; root.add(m); return m;
   };
-  const hot = cars.find((q) => q.k === Math.max(1, K - 2)), hp = hot.g.position.clone(); hp.x -= 1.4; hp.y = GROUND + 0.9; plume(150, hp, 2.2, 30, 3.2, false); plume(70, hp, 1.9, 4.6, 1.7, true); if (K > 5) { const lp = cars[0].g.position.clone(); lp.y = GROUND + 1; plume(170, lp, 5, 60, 7, false); }
+  const hot = cars.find((q) => q.k === (KS[KS.indexOf(K) - 2] || 1)), hp = hot.g.position.clone(); hp.x -= 1.4; hp.y = GROUND + 0.9; plume(150, hp, 2.2, 30, 3.2, false); plume(70, hp, 1.9, 4.6, 1.7, true); if (K > 5) { const lp = cars[0].g.position.clone(); lp.y = GROUND + 1; plume(170, lp, 5, 60, 7, false); }
   root.traverse((o) => { o.layers.set(L_OUT); }); root.visible = false; scene.add(root);
   return { root, cars, F, litter, hot: hp, own: cars.find((q) => q.k === K), lit(k, v) { const q = cars.find((o) => o.k === k); if (q) q.lit(v); } };
 }

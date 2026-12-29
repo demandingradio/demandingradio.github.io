@@ -5,7 +5,7 @@
 //   hits      by car: the unseen block in front of IN that you point at
 //   slats(dt), dust(k, bd, clock)   each frame, from near() in mice.js
 import * as THREE from '../vendor/three.module.js';
-import { carFront, CX, XC, GATE } from './train-measure.js';
+import { ahead, behind, KS, carFront, CX, XC, GATE } from './train-measure.js';
 import { damp } from './util.js';
 import { mergeShapes, still } from './pieces.js';
 
@@ -87,11 +87,11 @@ export function makeVents({ scene, train }) {
   }
   const IN = {}, OUT = {}, hits = {}, box = new THREE.BoxGeometry(0.16, 0.95, 0.6),
     unseen = new THREE.MeshBasicMaterial({ visible: false });
-  for (let k = FIRST; k >= LAST; k--) {
+  for (const k of KS) {
     IN[k] = k === FIRST ? fixture([19], V3(XC + 0.004, 0.175, zOf(19, 22.4)), V3(-1, 0, 0), 0.4, 0.26, 7)
-      : fixture([k, k + 1], V3(CX - GATE / 2 - 0.022, 0.175, zOf(k, 23.5)), V3(-1, 0, 0), 0.3, 0.24);
+      : fixture([k, behind(k)], V3(CX - GATE / 2 - 0.022, 0.175, zOf(k, 23.5)), V3(-1, 0, 0), 0.3, 0.24);
     OUT[k] = k === LAST ? fixture([2], V3(-2.045, 0.2, zOf(2, 0.05)), V3(0, 0, 1), 0.36, 0.26)
-      : fixture([k, k - 1], V3(CX + GATE / 2 + 0.022, 0.175, zOf(k, -0.5)), V3(1, 0, 0), 0.3, 0.24);
+      : fixture([k, ahead(k)], V3(CX + GATE / 2 + 0.022, 0.175, zOf(k, -0.5)), V3(1, 0, 0), 0.3, 0.24);
     const hit = hits[k] = new THREE.Mesh(box, unseen); hit.position.copy(IN[k].p).setY(0.475); scene.add(still(hit)); hit.updateMatrixWorld();
   }
   for (const [k, l] of Object.entries(LEAPS)) l.forEach(([x, y, u, way], i) => {

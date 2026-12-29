@@ -12,7 +12,7 @@
 // Things new to the scene are found by themselves. Layers must be set before a thing's first frame (it's looked at once).
 import * as THREE from '../vendor/three.module.js';
 import { L_OUT } from './layers.js';
-import { carFront, carAt, CX, DH, GATE, LEN } from './train-measure.js';
+import { ahead as before, carFront, carAt, CX, DH, GATE, LEN, nextTo } from './train-measure.js';
 
 const OUT = 1 << L_OUT, plain = THREE.Object3D.prototype.updateMatrixWorld;
 let moved = 0, casts = 0;                  // as settle goes: how many things that throw a shadow have moved, and how many show
@@ -100,7 +100,7 @@ export class Passes {
       const board = this.boards[i]; board.visible = false;
       if (this.through || (i ? z < at + 0.5 : z > at - 0.5)) return true;             // (you're in the doorway, or between cars)
       const b = sides[i]; b.min.set(x - GATE / 2 - 0.1, -0.1, at - 0.2); b.max.set(x + GATE / 2 + 0.1, DH + 0.15, at + 0.2); if (!fr.intersectsBox(b)) return false;
-      if (this.gates && this.gates(i ? k : k - 1)) { board.visible = true; board.position.set(x, DH / 2, at + (i ? -0.04 : 0.04)); return false; }
+      if (this.gates && this.gates(i ? k : before(k))) { board.visible = true; board.position.set(x, DH / 2, at + (i ? -0.04 : 0.04)); return false; }
       return true;
     });
   }
@@ -115,14 +115,14 @@ export class Passes {
       if (f.lamps) for (const l of f.lamps) inn.push(l);
       if (!f.in) continue; if (o.isLight) { inn.push(o); continue; }
       const z = o.position.z, k = f.k || (z ? carAt(z) : k0), beyond = f.k ? k !== k0 : z && (z > z0 || z < z1);
-      if (!beyond || f.lamp || Math.abs(k - k0) > 1 || (k < k0 ? ahead : behind) || this.peep.has(k)) inn.push(o);
+      if (!beyond || f.lamp || !nextTo(k, k0) || (k < k0 ? ahead : behind) || this.peep.has(k)) inn.push(o);
       if (casts) for (const q of this.shades) if (q.near(z || null, f.k, o.position.x)) {
         q.list.children.push(o);
         q.now = (q.now * 31 + f.id * 7 + casts) % 1e9;
         q.stir += moved;
       }
     }
-    this.outside.fog = this.inside.fog = s.fog; this.inside.environment = s.environment;      // (the outside has no use for the compartment's reflections)
+    this.outside.fog = this.inside.fog = s.fog; this.inside.environment = s.environment; this.inside.environmentIntensity = s.environmentIntensity;      // (the outside has no use for the compartment's reflections)
     for (const q of this.shades) this.redraw(q);
   }
   // The graphics card stops to unpack a thing the first time it draws it, and a whole car's worth at once stops the picture. So once you're

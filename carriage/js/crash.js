@@ -16,7 +16,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { L_OUT } from './layers.js';
 import { makeTalkBox } from './talk.js';
-import { carAt, carFront, CX, LEN, vaultY, XC, XK, XW } from './train-measure.js';
+import { carAt, carFront, CX, LEN, lineAt, vaultY, XC, XK, XW } from './train-measure.js';
 import { terrainH } from './world-line.js';
 import { SKY_U, hazy } from './sky.js';
 import { makeBodies } from './crash-bodies.js';
@@ -130,7 +130,7 @@ export function makeCrash(A) {
     eye.set(P.x, P.eye, P.z); Object.assign(head, { yaw: P.yaw, pitch: P.pitch, roll: 0 }); Object.assign(turn, { yaw: 0, pitch: 0, lim: 1.7 });
     bodies = makeBodies({ C, K, scene }); debris.where(K, inRoom); debris.drop(thrown, from); snd.muffle(0); if (cam.near !== 0.012) { cam.near = 0.012; cam.updateProjectionMatrix(); } wet = n.wet || 0;
     // one for each car ahead of yours, and the engine; closer together as they come
-    let at = BRAKE; for (let i = 0; i < K - 1; i++) { booms.push(at); at += lerp(0.62, 0.3, i / 17) * (i > K - 5 ? 0.86 : 1); } booms.end = at + 0.12;
+    let at = BRAKE; const n0 = lineAt(K); for (let i = 0; i < n0 - 1; i++) { booms.push(at); at += lerp(0.62, 0.3, i / 18) * (i > n0 - 5 ? 0.86 : 1); } booms.end = at + 0.12;
   }
 
   // ---------- going over ----------
@@ -151,7 +151,7 @@ export function makeCrash(A) {
     if (K === 19) car().g.traverse((o) => { if (o.isMesh && o.material === train.M.mGlass) o.visible = false; });
   }
   function tidy() {
-    const kit = C.cast && C.cast.kit && C.cast.kit.root; if (kit) kit.visible = false; const T = A.tables(); if (T) T.visible = false; C.use.food.group.visible = false; if (C.wife) { C.wife.things.root.visible = C.wife.things.bag.visible = C.wife.things.book.visible = false; }
+    const kit = C.cast && C.cast.kit && C.cast.kit.root; if (kit) kit.visible = false; if (C.cases) C.cases.group.visible = false; const T = A.tables(); if (T) T.visible = false; C.use.food.group.visible = false; if (C.wife) { C.wife.things.root.visible = C.wife.things.bag.visible = C.wife.things.book.visible = false; }
     if (C.cats) for (const c of C.cats.cats) c.body.root.visible = false;
   }
   function over(dt) {

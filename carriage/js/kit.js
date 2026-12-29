@@ -3,7 +3,7 @@
 // (kit-food.js), sets out what always stands in a room (kit-rooms.js), and says what's in their hands (cast-things.js shows it, cast-hold.js holds
 // it). And it's how a line knows what's so: has(person, thing) is whether it's in sight with them, by any name a line might call it (`has` in talk.js).
 import * as THREE from '../vendor/three.module.js';
-import { carAt, carFront, aisleX, CX } from './train.js';
+import { carAt, carFront, aisleX, CX, KS } from './train.js';
 import { THINGS, shapeOf, kitStuff, kitGlass } from './kit-things.js';
 import { serving } from './kit-food.js';
 import './kit-more.js';
@@ -122,7 +122,7 @@ export function makeKit({ scene, train, cast, getHours, day, flag, june, outings
     push(dt); if ((wait -= dt) > 0) return; wait = EVERY;
     const h = getHours(), here = []; let now = day() + ' ' + (h >= 17.5);
     for (const c of cast) { if (!there(c) || !seen(c.me.z)) continue; here.push(c); now += c.id + c.me.row[3] + c.me.x.toFixed(1) + c.me.z.toFixed(1) + partOf(c, h) + (c.id === 'ana' && flag('k_baby') ? 'b' : ''); }
-    for (let k = 2; k < 20; k++) now += train.visible(k) ? 1 : 0;
+    for (const k of KS) now += train.visible(k) ? 1 : 0;
     if (now === key) return; key = now; kits.clear(); for (const k in drawn) for (const o of drawn[k]) if (k !== 'trolley') o.count = 0; if (!solid) { solid = batch(kitStuff(), 90000, 260000); solid.mesh.receiveShadow = true; clear = batch(kitGlass(), 12000, 36000); } solid.start(); clear.start();
     const all = [], mids = new Set();
     for (const c of here) { const k = kitOf(c); kits.set(c.id, k); all.push(...k.laid); if (k.mid && !mids.has(k.mid[1])) { mids.add(k.mid[1]); const T = k.mid[1]; all.push([k.mid[0], T.x + (T.w > 1 ? 0 : T.x < 0 ? -0.02 : 0.17), k.mid[2], T.z - 0.02, T.x < 0 ? 0 : Math.PI / 2]); } }

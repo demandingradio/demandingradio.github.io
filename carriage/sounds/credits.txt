@@ -44,3 +44,9 @@ crash-car.m4a, crash-hit.m4a, crash-over.m4a and crash-end.m4a
               VS Chamber Orchestra: Community Edition, by Versilian Studios. CC0
               https://vis.versilstudios.net/vsco-community.html
               Changes made: slowed down, layered, and a low note added underneath.
+
+THE FILM
+
+films/carriage.mp4
+              the picture was made in the game; the voices are the train's own (voices/credits.txt), and the
+              music is played on the piano and orchestra credited above.

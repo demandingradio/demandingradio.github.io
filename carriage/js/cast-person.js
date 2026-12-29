@@ -5,7 +5,7 @@
 // Two of a person's words: `spot` is where a row has them, `settled` is that they've got there.
 // Somebody out of sight thinks a few times a second, not every frame (`resting`), and a body that can't be in the picture hardly moves (`moveBody`).
 import * as THREE from '../vendor/three.module.js';
-import { carFront, carAt, aisleX } from './train.js';
+import { ahead, behind, carFront, carAt, aisleX, KS } from './train.js';
 import { layPath, doorsAlong, stepAlong, goRound, shutBehind, turnTo, standBefore, standAfter, turnBody, SEAT_CLIPS, LYING } from './moving.js';
 import { WHO, weekdayOf, castPlace } from './cast-day.js';
 import { afterBaby } from './people-look.js';
@@ -47,7 +47,7 @@ export function makePerson(id, p, LINES, C) {
   boundBody(p);
   train.movers.push({ get x() { return me.x; }, get z() { return me.z; } });                 // the gangway doors open for them too
   const { hit, blanket, showProp, coverUp, place, useHands } = makeThings(them, C), { dueRow, resolve, nearestLeg } = makeSpots(them, C);
-  const { lines, lately, nameOf, placeNow, snapshot, effects, run, start, end, listen, gesture, bark, attend, glance, followed, unprompted }
+  const { lines, lately, nameOf, placeNow, snapshot, effects, run, start, address, end, listen, gesture, bark, attend, glance, followed, unprompted }
     = makeCastTalk(them, C, LINES, settle);
   const { rest, thenDo, turnRound: comeRound } = makeRest({ me, p, settle, extras });
 
@@ -154,7 +154,7 @@ export function makePerson(id, p, LINES, C) {
     if (seen || wasSeen || ctx.everyFrame || !me.row || Math.abs(dh) > QUICK || mySide()) return false;
     if (W.plays && (C.pianist.who === id || spot().piano)) return false;
     if (me.mode === 'idle' || me.mode === 'lie') return true;
-    const k = carAt(me.z); return !train.visible(k - 1) && !train.visible(k + 1);
+    const k = carAt(me.z); return !train.visible(ahead(k)) && !train.visible(behind(k));
   }
   // dt, dh: seconds and hours since the last frame. lateT, lateH: those they haven't been given yet; turn: seconds till they next are (each in their own turn)
   let lateT = 0, lateH = 0, turn = REST * (cast.length * 0.618 % 1);
@@ -224,7 +224,7 @@ export function makePerson(id, p, LINES, C) {
     lately.following = 0;
     if (!seen && there && d > 30) {        // coming from the next car but one, not out of thin air
       me.pose = 'stand'; me.seat = null; me.via = null; me.y = 0;
-      const kp = carAt(P.z), from = carAt(T.z) <= kp ? kp - 2 : kp + 2; if (from >= 2 && from <= 19) { me.x = aisleX(from); me.z = U(from, 11); }
+      const kp = carAt(P.z), from = KS[KS.indexOf(kp) + (carAt(T.z) <= kp ? -2 : 2)]; if (from) { me.x = aisleX(from); me.z = U(from, 11); }
     }
     setOff();
   }
@@ -294,7 +294,7 @@ export function makePerson(id, p, LINES, C) {
   }
 
   const api = {
-    id, get name() { return nameOf(id); }, person: p, me, mem, lines, update, start, end, run, listen, gesture, bark, snapshot, closer: (n) => effects({ close: n, kind: 'topic' }), beThere, beAt, setOff, leaving,
+    id, get name() { return nameOf(id); }, person: p, me, mem, lines, update, start, address, end, run, listen, gesture, bark, snapshot, closer: (n) => effects({ close: n, kind: 'topic' }), beThere, beAt, setOff, leaving,
     place: () => (me.row ? placeNow() : null), get following() { return lately.following; },
     solid, solids: () => (solid() ? [box] : []),
     act: { obj: hit, reach: 2.1,

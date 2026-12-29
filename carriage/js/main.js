@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import './cells.js';
 import { buildRoom } from './room.js';
 import { buildWorld, loadGround, loadTrees } from './world.js';
-import { buildTrain, carAt, CX, PITCH } from './train.js';
+import { buildTrain, carAt, carFront, CX } from './train.js';
 import { loadSky } from './sky.js';
 import { makeGameBoy } from './handheld.js';
 import { CARTS } from './gameboy.js';
@@ -30,6 +30,13 @@ import { makePurse } from './purse.js';
 import { makeRatings } from './ratings.js';
 import { makeOutings } from './outings.js';
 import { makeDealings } from './dealings.js';
+import { makeCinema } from './cinema.js';
+import { makeCases } from './cases.js';
+import { makeCamera } from './photo.js';
+import { makeDarkroom } from './darkroom.js';
+import { makeLook } from './photo-look.js';
+import { makePhotoTalk } from './photo-talk.js';
+import { PHOTO, print } from './photo-store.js';
 import { makeJourney } from './journey.js';
 import { makeSleepers } from './sleepers.js';
 import { makeToy } from './toy.js';
@@ -88,6 +95,9 @@ let books = null;        // the books you make yourself, and where you've put th
 let typewriter = null;   // the typewriter you write them on, in the library car (typewriter.js)
 let mice = null;         // the tunnels all round the train, and being a mouse in them (mice.js)
 let cats = null;         // the two cats (cats.js)
+let cases = null;        // everybody's suitcases (cases.js)
+let photo = null, dark = null, look = null, photoTalk = null;      // the camera, the darkroom, your prints, and giving them away (photo.js, darkroom.js, photo-look.js, photo-talk.js)
+let cinema = null;       // the pictures, in the picture car (cinema.js)
 let crash = null, skyArt = null, laid = null;      // the train crash, once it has begun (crash.js), and what it needs from here
 let film = null, dawn = 0.35;       // the film before the game (opening.js); how dark the picture is until you begin
 let inTunnel = 0;
@@ -176,7 +186,7 @@ const makeSound = () => {
   const about = { P, folk, hours: 0, elsewhere: false, drowsy: 0 };
   snd.real = makeRealSounds(snd, () => {
     folk.length = 0; if (cast) for (const c of cast.cast) note(c.id, c.me, () => c.me.asleep); if (wife) note('june', wife.me, () => wife.me.pose === 'lie');
-    about.hours = hours; about.elsewhere = !!(mice && mice.on) || !!(crash && crash.on); about.drowsy = use && use.sleeping ? 1 : 0; return about;
+    about.hours = hours; about.elsewhere = !!(mice && mice.on) || !!(crash && crash.on); about.drowsy = use && use.sleeping ? 1 : 0; about.hush = cinema ? cinema.hush : 0; return about;
   });
   return snd;
 };
@@ -228,16 +238,16 @@ addEventListener('mousemove', (ev) => {
   const e = steady(ev);
   if (mice && mice.mouse(e)) return;
   if (use && use.mouse(e)) return;           // the pointer on a menu, or aiming a puck
-  const s = 0.0022 * settings.mouse;
+  const s = 0.0022 * settings.mouse * (photo ? photo.slow() : 1) * (cinema ? cinema.slow() : 1); if (cinema) cinema.mouse(e);
   if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) facing.free = true;
   P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s, -1.45, 1.45);
   hand.sway(e);
 });
 addEventListener('wheel', (e) => {
-  if (cast && cast.wheel(e) || wife && wife.wheel(e)) return;
+  if (cast && cast.wheel(e) || wife && wife.wheel(e) || photo && photo.wheel(e)) return;
   if (atTV()) tv.wheel(e); else if (hand) hand.wheel(e);
 }, { passive: true });
-canvas.addEventListener('click', () => { if (started && !locked) lockPointer(); else if (!(cast && cast.click()) && wife) wife.click(); });
+canvas.addEventListener('click', () => { if (started && !locked) lockPointer(); else if (photo && photo.up) photo.take(); else if (!(cast && cast.click()) && wife) wife.click(); });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   $('paused').classList.toggle('hidden', locked || !started);
@@ -266,6 +276,7 @@ function updateHelp() {
 // To try it: put ?crash on the end of the address, and press K when you're ready. (Without that there's no key for it)
 async function setOff() {
   if (crash || setOff.on || !started || film) return; setOff.on = true;
+  if (photo) { photo.raise(false); dark.shut(); look.shut(); cases.drop(); cinema.stop(); }
   try {
     const { makeCrash } = await import('./crash.js');
     crash = makeCrash({ C: window.CARRIAGE, farCam, passes, collide, sky: skyArt, tables: () => laid, snd,
@@ -284,7 +295,7 @@ function collide() {
   if (room.door.k < 0.85) boxes.push(room.door.box);
   if (use) boxes.push(...use.solids());
   if (wife) boxes.push(...wife.solids());
-  if (cast) boxes.push(...cast.solids());
+  if (cast) boxes.push(...cast.solids()); if (cases) boxes.push(...cases.solids());
   for (const [a, b, c, d] of boxes) {
     const nx = clamp(P.x, a, c), nz = clamp(P.z, b, d), dx = P.x - nx, dz = P.z - nz, l = Math.hypot(dx, dz);
     if (l < r) {
@@ -385,13 +396,19 @@ async function boot() {
   room.group.traverse((o) => { if (o.material && o.material.userData && o.material.userData.isWindow) glassMat = o.material; });
   outings = makeOutings({ cast: () => cast, june: () => wife, train, getHours: () => hours });
   use = buildUse(scene, train, room,
-    { cards: () => cards, talking: () => talking(), you, toy, scope, computer, typewriter, books, taken: (s) => (cast ? cast.inSeat(s) : null), met: (id) => !!(cast && cast.knows(id)), P, cam, purse, ratings, outings, cast: () => cast, june: () => wife,
+    { cards: () => cards, photo: () => photo, dark: () => dark, look: () => look, cinema: () => cinema, cases: () => cases || { on: false }, talking: () => talking(), you, toy, scope, computer, typewriter, books, taken: (s) => (cast ? cast.inSeat(s) : null), met: (id) => !!(cast && cast.knows(id)), P, cam, purse, ratings, outings, cast: () => cast, june: () => wife,
       keys, sitDown, standUp, toast, snd: () => snd, getHours: () => hours, setHours: (h) => { hours = h; },
       help: () => updateHelp() });
   cards = makeSleepers({ ratings, outings, purse, fx: () => use.fx, toast, day: () => (wife ? wife.mem.day : 1), knows: (id) => id === 'june' || !!(cast && cast.knows(id)), help: () => updateHelp(),
     // (what's going by when you begin is what's really going by)
     outside: () => (inTunnel > 0.5 ? 'tunnel' : { fog: 'fog', mist: 'fog', snow: 'snow', storm: 'thunder', thunder: 'thunder' }[weather.name] || (speed < 2 ? 'station' : weather.name === 'clear' && (hours > 21 || hours < 4) ? 'moon' : 'fields')) });
-  dealings = makeDealings({ outings, ratings, purse, use: () => use, toast, P, standUp, sitDown, day: () => (wife ? wife.mem.day : 1), cards: () => cards });
+  cinema = makeCinema({ train, P, scene, snd: () => snd, fx: () => use.fx, say: toast, menu: use.food.menu, exposure: () => frame.exp || 1, help: () => updateHelp() });
+  look = makeLook({ fx: () => use.fx, say: toast, help: () => updateHelp(), changed: () => dark.changed() });
+  dark = makeDarkroom({ train, scene, cam, P, use: () => use, snd: () => snd, fx: () => use.fx, say: toast, look, day: () => (wife ? wife.mem.day : 1), exposure: () => frame.exp || 1, talking: () => talking(), help: () => updateHelp() });
+  photo = makeCamera({ train, scene, cam, P, use: () => use, cast: () => cast, june: () => wife, snd: () => snd, fx: () => use.fx, say: toast, hours: () => hours, day: () => (wife ? wife.mem.day : 1), weather: () => weather.name, tunnel: () => inTunnel > 0.5, exposure: () => frame.exp || 1, help: () => updateHelp(), talking: () => talking() });
+  photoTalk = makePhotoTalk({ cast: () => cast, june: () => wife, changed: () => dark.changed() });
+  cases = makeCases({ prints: (id) => photoTalk.given(id).map((p) => ({ id: p.id, get: () => print(p, 760) })), scene, train, cam, P, use: () => use, cast: () => cast, june: () => wife, snd: () => snd, day: () => (wife ? wife.mem.day : 1), talking: () => talking(), help: () => updateHelp() });
+  dealings = makeDealings({ photo: () => photoTalk, outings, ratings, purse, use: () => use, toast, P, standUp, sitDown, day: () => (wife ? wife.mem.day : 1), cards: () => cards });
   mice = makeMice({ scene, train, renderer, post, cam, P, keys, settings, collide, cast: () => cast, june: () => wife, snd: () => snd, help: updateHelp,
     started: () => started, running: () => locked, free: () => locked && free() && !hand.G.swap && !talking(), freeHands: () => use.freeHands() });
   status('your wife is getting ready'); await nextFrame();
@@ -462,7 +479,7 @@ async function begin() {
 $('start').addEventListener('click', () => { if ($('start').classList.contains('ready')) begin(); });
 
 // ---------- the loop ----------
-let last = 0, t = 0;
+let last = 0, t = 0, shade = 1;
 const shake = { x: 0, z: 0 };
 const fwd = new THREE.Vector3(), up = new THREE.Vector3(), gbPos = new THREE.Vector3(), skyCol = new THREE.Color();
 // when you start talking, the view leans in a little and their face comes to a good height over the words, and again if they
@@ -491,7 +508,7 @@ function placeCamera(dt, jolt, sway) {
   const [yaw, pitch] = tv ? tv.aim(P.yaw, P.pitch) : [P.yaw, P.pitch];
   cam.rotation.set(pitch + jolt.p * calm, yaw + (jolt.yaw || 0) * calm, sway * calm);
   if (toy) toy.place(cam);
-  if (use) use.boards.place(cam);
+  if (use) use.boards.place(cam); if (cases) cases.place(cam); if (dark) dark.place(cam);
   if (scope) scope.place(cam);
   if (computer) computer.place(cam);
   if (typewriter) { typewriter.place(cam); books.place(cam); }
@@ -519,7 +536,7 @@ function frame(ms) {
   you.show(started && free());
   // the carriage's movement: a slow roll, a lateral sway, and a knock at each rail joint under the near bogie
   let j = 0;
-  const pzRel = P.z - (16 - carAt(P.z)) * PITCH;
+  const pzRel = P.z - (carFront(carAt(P.z)) - carFront(16));
   for (const ax0 of [5.25, 7.75, -11.25, -13.75]) {
     const ax = ax0 - pzRel, ph = ((travelAbs + ax) % 25 + 25) % 25; j += Math.exp(-ph / (speed * 0.05)) * (ax > 0 ? 1 : 0.4);
   }
@@ -533,6 +550,8 @@ function frame(ms) {
   if (toy) toy.step(dt);
   if (scope && use) scope.step(dt, t, world.state);
   if (computer && use) computer.step(dt, t, started);
+  if (cases) cases.step(dt);
+  if (photo) { photo.step(real); dark.step(dt, t); photoTalk.step(); }
   if (typewriter && use) { typewriter.step(dt); books.step(dt); }
   if (mice) mice.step(real, locked);
   faceThem(dt);
@@ -541,6 +560,8 @@ function frame(ms) {
   const inRoom = P.x > -1.34 && P.x < 2 && Math.abs(P.z) < 2.64;
   const ws = world.update(dt, t,
     { speed, hours, wx: weather, anchor: inRoom ? tmpV.set(0.3, 1.0, 0) : tmpV.set(CX, 1.0, P.z), pz: P.z, shadowR: inRoom ? 3.8 : 6.5 });
+  // (no daylight gets into the cinema or the darkroom)
+  shade = damp(shade, train.roomAt(P) ? 0 : 1, 6, dt); if (shade < 0.995) world.sun.intensity *= shade < 0.01 ? 0 : shade;
   train.update(dt, P, cam.position, THREE.MathUtils.smoothstep(ws.sunDir.y, -0.05, 0.3), ws.inTunnel);
   room.group.visible = train.visible(16);
   inTunnel = ws.inTunnel;
@@ -558,10 +579,12 @@ function frame(ms) {
   for (const d of train.drops) d.visible = dropsOn;
   room.update(dt, t, j, shake);
   if (use) use.update(dt, t, { speed });
+  if (cinema) cinema.step(real, t);
   const day = THREE.MathUtils.smoothstep(ws.sunDir.y, -0.05, 0.3) * (1 - ws.inTunnel);
   hand.step(dt, { reading: reading(), light: day });
   if (tv) tv.step(dt, t, started);
-  setFov((mice && mice.fov()) || (tv ? tv.fov() : 52) + you.runK * 6 - toy.k * 10 - facing.k * LEAN);
+  if (cinema) cinema.watch(real, cam.aspect);
+  setFov((mice && mice.fov()) || (photo && photo.up ? photo.fov() : cinema ? cinema.fov(tv ? tv.fov() : 52) : 52) + you.runK * 6 - toy.k * 10 - facing.k * LEAN);
   // the library car's books, and the one in your hands
   if (lib) lib.update(dt, train.visible(13), !handsFree() || atTV());
   if (books) books.carry();
@@ -573,7 +596,7 @@ function frame(ms) {
     glassMat.emissive.copy(out).multiplyScalar(0.22 * (1 - ws.inTunnel)).addScalar(sunOn * 0.02); }
   shine.keepUp(t, dayK, () => world.fog.color.clone().lerp(skyCol.setRGB(0.5, 0.65, 0.9), 0.3 * dayK), ws.inTunnel);
   // what you are looking at
-  if (started && locked && free() && !hand.G.swap && !talking()) {
+  if (started && locked && free() && !hand.G.swap && !talking() && !(photo && photo.up)) {
     // (twenty times a second is as quick as anyone can tell)
     if ((pickAt -= real) <= 0) { pickAt = 0.05; focus = findAct(); }
     say([focus ? `<b>E</b> ${focus.label()}` : '', books.prompt()].filter(Boolean).join(' &nbsp; '));
@@ -604,10 +627,12 @@ function frame(ms) {
   if (scope && scope.draw(dt, ws.inTunnel)) return;            // (at the eyepiece there's only the sky)
   passes.through = !!(mice && mice.on); world.see(farCam);
   const small = mice ? mice.look(frame.exp) : null; if (small) mice.cut(cam);
+  if (photo) photo.before();
   post.render(passes, cam, farCam,
     { wetGlass: dropsOn, hold: Math.max(hand.hold, mice ? mice.blur : 0), time: t, exposure: small ? small.exposure
       : frame.exp * (mice ? mice.open(frame.exp) : 1), wet: small ? 0 : frame.wet, drunk: you.blur, lids: Math.max(you.lids, mice ? mice.lids : 0),
       fade: Math.max(dawn, started ? Math.max(THREE.MathUtils.smoothstep(scope ? scope.k : 0, 0.6, 1), mice ? mice.fade : 0) : 0), small });
+  if (photo) photo.after(renderer.domElement);
   if (small) mice.uncut(cam); else if (started) post.rehearse(passes);
 }
 boot().catch((e) => { $('loading').classList.add('wrong'); document.body.classList.remove('film'); $('loadmsg').textContent = 'something went wrong: ' + e.message; console.error(e); });
@@ -627,11 +652,13 @@ window.CARRIAGE = {
     return computer;
   }, get books() {
     return books;
+  }, get photo() { return photo; }, get dark() { return dark; }, get look() { return look; }, get photoTalk() { return photoTalk; }, PHOTO, get cases() {
+    return cases;
   }, get typewriter() {
     return typewriter;
   },
   get crash() { return crash; }, setOff,
-  get film() { return film; }, get focus() { return focus; }, get hand() { return hand; }, get tv() { return tv; }, get mice() { return mice; }, get cats() { return cats; },
+  get cinema() { return cinema; }, get film() { return film; }, get focus() { return focus; }, get hand() { return hand; }, get tv() { return tv; }, get mice() { return mice; }, get cats() { return cats; },
   // the Game Boy and the console, by the names the tests know
   get G() { return hand.G; }, get C() { return hand.C; }, get emu() { return hand.emu; }, get ps() { return tv.ps; }, get PSM() { return tv.PSM; },
   pickUp: () => hand.pickUp(), putDown: () => hand.putDown(), startSwap: () => hand.startSwap(), chooseCart: (d) => hand.chooseCart(d),

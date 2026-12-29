@@ -1,4 +1,4 @@
-// Carriage, the mice: the eighteen tunnels, one for each car, from the back of the train to the front. For each: what it's
+// Carriage, the mice: the nineteen tunnels, one for each car, from the back of the train to the front. For each: what it's
 // called, the line it follows, its ramps, the hidden way out half way along, and what that one bursts out of.
 // How a recipe is read is in mice-track.js. How each one looks and sounds is in mice-themes.js.
 //
@@ -34,6 +34,14 @@ export const LINES = {
     ['pipe', {}, ...ALONG],
   ], hide: { part: 1, ramp: 1, side: 'right', to: [[-72, -20, 13.6], [-94, 0, 11.8], [-98, 22, 9.8], [-95, 38, 7.8], [-86, 42, 6.3], [-74, 41, 5.6], [-63, 41, 5.46]] },
   out: { what: 'computer', land: [-1.1, 5.0] } },
+
+  18.5: { name: 'Picture car', parts: [
+    ['pipe', {}, ...ASIDE.slice(0, 4)], ['lift', {}, [-86, 34, 22.1], [-92, 66, 21.3], [-86, 100, 20.6], [-58, 128, 20], [-22, 141, 19.4]],
+    ['hall', { ramps: 'RVLRL', float: 0.5, wind: 22 }, [0, 143, 18.8], [8, 132, 12.5], [0, 118, 5.2]], ['pipe', { wind: 30 }, [18, 116, 4.8], [48, 111, 4.4]],
+      ['pipe', { wind: 32 }, ...screw(98, 3.7, 25, -1, 1, 100, 30)],
+      ['pipe', {}, [78, 18, 2.8], [77, 11, 1.4], [70, 8, 0.5], [56, 7, -0.1], [42, 7, -0.4], [30, 7, -0.48], [18.6, 7, -0.5]],
+  ], hide: { part: 2, ramp: 1, side: 'right', to: [[-70, 112, 10.6], [-94, 88, 10.5], [-100, 40, 10.4], [-94, -4, 10.4], [-60, -22, 10.4], [0, -20, 10.4], [36, -2, 10.35], [45, 19, 10.3]] },
+    out: { what: 'sofa', land: [-0.9, 10.3] } },
 
   18: { name: 'Luxury suites 3', parts: [
     ['pipe', {}, ...DIVE], ['hall', { ramps: 'RLR' }, [0, -23, 21.2], [8, -34, 18], [0, -45, 14.4]],

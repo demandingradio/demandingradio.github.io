@@ -5,11 +5,11 @@ import { YES, JOB } from './challenge-lines.js';
 import { pounds } from './purse.js';
 const PACK = 5;
 
-export function makeDealings({ outings: O, ratings, purse, use, toast, P, standUp, sitDown, day, cards }) {
+export function makeDealings({ outings: O, ratings, purse, use, toast, P, standUp, sitDown, day, cards, photo }) {
   const chess = () => use().boards.tables.chess.game, ui = () => use().ui, yes = (id) => YES[id] || ['Yes. 🙂', 'Yes. 🙂', 'I win.', 'You win.'];
   // your last few with them, as they'd put it
   function offers(id) {
-    const L = [], m = chess().match, C = cards();
+    const L = photo ? [...photo().offers(id)] : [], m = chess().match, C = cards();
     if (m && m.id === id) L.push({ ask: 'About our game of chess.', node: { deal: 'about' } }); else L.push({ ask: 'Play me at chess.', node: { deal: 'chess' } });
     if (C) L.push({ ask: C.owns() ? 'A game of Sleepers?' : 'What’s this card game everybody plays?', node: { deal: 'cards' } }); if (C && C.owns() && C.trades(id) && id !== 'mina') L.push({ ask: 'Any cards to swap?', node: { deal: 'swap' } });
     if (id === 'mina') { if (C) L.push({ ask: `A pack of Sleepers, please. (${pounds(PACK)})`, node: { deal: 'pack' } }); if (!purse.chequed(day())) L.push({ ask: 'Could you cash me a cheque?', node: { deal: 'cheque' } }); }
@@ -18,6 +18,7 @@ export function makeDealings({ outings: O, ratings, purse, use, toast, P, standU
   // them: { id, say(lines, then), offer(menu), end(), menu() }: the one you're talking to
   function run(node, them) {
     const { id, say, offer, end, menu } = them, C = cards(), go = () => { end(); walk(id); };
+    if (node.deal === 'photo') { photo().run(them); return; }
     if (node.deal === 'chess') {
       const m = chess().match; if (m) { say([`${JOB} ${O.nameOf(m.id)}. 🙂`], menu); return; }
       say([yes(id)[0]], () => { chess().challenge(id); offer([{ ask: '(Walk there together.)', node: { deal: 'walk' } }, { ask: 'I’ll see you at the board.', node: { deal: 'meet' } }]); }); return;

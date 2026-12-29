@@ -17,6 +17,12 @@ export const THEMES = {
       ['lens', 'pipe', 70, 1]],
       mice: 2, sound: 'stars' },
 
+  18.5: { pipe: ['film', { a: '#17120e', b: '#f0e2c2', c: '#8f7a5c' }, { rough: 0.35, glow: 0.35 }], hall: ['film', { a: '#14100c', b: '#f3e6c8', c: '#a48c68', big: 2 }, { rough: 0.4, glow: 0.4 }],
+    floor: ['velvet', { a: '#5a0f18', b: '#c79a45' }], ramp: ['brushed', { a: '#b9b2a4', b: '#ffffff' }, { rough: 0.2, metal: 0.4 }],
+    frame: [0x2a241e, 1.2, 30, 1], hoop: [0xd8c8a0, 0.4, 24, 1], sky: 0xfff0d8, ground: 0x4a2418, fill: 1.1, lamps: [0xfff2d8, 0xffd8a0, 0xf4f0ff], fog: [0x120c08, 0.0032],
+      dust: { color: 0xfff0d0, size: 0.4, how: 'drift' },
+    things: [['reel', 'side', 34, 1, 'spin'], ['reel', 'air', 70, 1.2, 'spin'], ['tickets', 'foot', 19, 1], ['bulb', 'hang', 13, 1, 'swing'], ['lens', 'pipe', 80, 1]], mice: 3, sound: 'reel' },
+
   18: { pipe: ['quilt', { a: '#f3d9d6', b: '#c98f95' }, { rough: 0.55 }], hall: ['quilt', { a: '#f7ebe0', b: '#d9a4a0', big: 2 }, { rough: 0.6 }],
     floor: ['quilt', { a: '#e9c9cc', b: '#b77a86', big: 1.5 }], ramp: ['brushed', { a: '#d98ea0', b: '#ffe9ee' }, { rough: 0.25 }],
     frame: [0xf2e3d4, 1.6, 30], sky: 0xfff0f0, ground: 0xc99a9a, fill: 1.5, lamps: [0xffd9b8, 0xffb8c8], fog: [0xe8cfcb, 0.0028],

@@ -1,7 +1,7 @@
 // Carriage: the sounds that are real recordings (../sounds/, whose they are in credits.txt there): the train, each car's own
 // room, talk, the galley, rain, the lounge fire, footsteps. Everything else is still made on the spot (audio.js, use-fx.js).
 //   makeRealSounds(snd, around)   snd: the game's sound (audio.js), which calls update(dt, o) each frame with the train's speed, tunnel and
-//                                 weather. around(): { P, hours, folk, elsewhere, drowsy }, what's about you just now (main.js). folk: { me, asleep(), behind() } for
+//                                 weather. around(): { P, hours, folk, elsewhere, drowsy, hush }, what's about you just now (main.js). folk: { me, asleep(), behind() } for
 //                                 everybody aboard; elsewhere: you're a mouse, or it's the crash; drowsy: 1 while you sleep
 //   have                          how much of the made-up train and rain these stand in for (0 to 1). It's 1, unless a recording fails to come or is
 //                                 a long time coming: then audio.js's own is heard instead
@@ -31,11 +31,11 @@ const S = { train: ['bunk', 1], hush: 0.3 }, SUITE = { train: ['bunk', 1], hush:
 const CAR = {
   2: { train: ['wheels', 1.1], hush: -0.35 }, 3: { train: ['window', 1], hush: -0.1 }, 4: S, 5: S, 6: S, 7: S, 8: S,
   9: { train: ['bunk', 0.9], hush: 0.35 }, 10: { train: ['bunk', 0.9], hush: 0.4 }, 11: { train: ['bunk', 0.9], hush: 0.45 }, 12: { train: ['bunk', 1], hush: 0.3 },
-  13: { train: ['bunk', 0.9], hush: 0.6 }, 14: { train: ['window', 1], hush: 0.05 }, 15: { train: ['bunk', 0.7], hush: 0.75 }, 16: SUITE, 17: SUITE, 18: SUITE, 19: { train: ['window', 0.8], hush: 0 },
+  13: { train: ['bunk', 0.9], hush: 0.6 }, 14: { train: ['window', 1], hush: 0.05 }, 15: { train: ['bunk', 0.7], hush: 0.75 }, 16: SUITE, 17: SUITE, 18: SUITE, 18.5: { train: ['bunk', 0.8], hush: 0.55 }, 19: { train: ['window', 0.8], hush: 0 },
 };
 const GALLEY = { train: ['window', 0.8], hush: 0 }, GALLEY_U = 15.6, GANGWAY = { train: ['wheels', 1.4], hush: -0.5 };
 // ordinary talk in a car with people in it: how it's heard, and how loud
-const TALK = { 3: ['wall', 0.9], 4: ['wall', 0.6], 5: ['wall', 0.6], 6: ['wall', 0.6], 7: ['wall', 0.6], 8: ['wall', 0.6], 10: ['near', 0.9], 11: ['across', 0.9], 12: ['near', 1], 13: ['across', 0.3], 15: ['across', 0.2], 19: ['across', 0.4] };
+const TALK = { 3: ['wall', 0.9], 4: ['wall', 0.6], 5: ['wall', 0.6], 6: ['wall', 0.6], 7: ['wall', 0.6], 8: ['wall', 0.6], 10: ['near', 0.9], 11: ['across', 0.9], 12: ['near', 1], 13: ['across', 0.3], 15: ['across', 0.2], 18.5: ['wall', 0.3], 19: ['across', 0.4] };
 // the galley: the parts of the recording with nobody calling out, and the whole of a busy service
 const CALM = [[0.2, 16.8], [17.2, 48.8]], SERVICE = [[49.2, 103.8]], STEPS = 44, STEP_EVERY = 0.55, STEP_LONG = 0.5;
 const MEALS = [[6.5, 9.5], [11.5, 14.5], [17.5, 21.5]];
@@ -111,7 +111,7 @@ export function makeRealSounds(snd, around) {
     step: (run = 0) => foot(LOUD.mine * (0.9 + 0.35 * run), 1 + 0.08 * run, 0, false),
     fire(level) { hot = level; if (level > 0) hearth.R.want(); return !!hearth.R.buf; },
     update(dt, o) {
-      const { P, hours, folk, elsewhere, drowsy } = around(), k = carAt(P.z), u = carFront(k) - P.z, going = Math.min(1, o.speed / 30), calm = elsewhere ? 0 : smooth(6, 24, o.speed), tun = clamp(o.tunnel, 0, 1);
+      const { P, hours, folk, elsewhere, drowsy, hush: film = 0 } = around(), k = carAt(P.z), u = carFront(k) - P.z, going = Math.min(1, o.speed / 30), calm = elsewhere ? 0 : smooth(6, 24, o.speed), tun = clamp(o.tunnel, 0, 1);
       if ((count -= dt) < 0) { count = 0.5; n = diners = inBar = inDining = 0; for (const f of folk) { if (f.asleep()) continue; const c = carAt(f.me.z), v = carFront(c) - f.me.z; if (c === k) { n++; if (v < GALLEY_U) diners++; } if (c === 9 && v < GALLEY_U) inDining++; if (c === 10) inBar++; } }
       const night = hours < 12 ? 1 - smooth(5.5, 7.5, hours) : smooth(21.5, 23.5, hours), snow = o.snow || 0, rain = o.rain || 0, cooking = k === 9 && u > GALLEY_U - 0.4;
       // the train, as this car lets it through; between two cars you're right over the wheels
@@ -137,7 +137,7 @@ export function makeRealSounds(snd, around) {
       const meal = MEALS.some(([x, y]) => hours >= x && hours < y), busy = hours > 5.5 && hours < 22.5; galley.parts = meal ? SERVICE : CALM;
       if (cooking) { galley.set(LOUD[meal ? 'galley' : 'galleyQuiet'] * (busy ? 1 : 0.6) * quiet); fK.set({ low: 0, high: 0, top: 20000 }); } else { galley.set(k === 9 ? LOUD.galleyDoor * (busy ? 0.6 : 0.25) * quiet * lerp(0.6, 1, smooth(2, GALLEY_U, u)) : 0); fK.set({ low: -5, high: -9, top: 2600 }); }
       hearth.set(hot === null ? 0 : LOUD.fire * 0.7 * hot * calm); fF.set({ low: -5, high: -2, top: 20000 }, 0); hot = null;
-      turn(out.gain, LOUDNESS * (1 - 0.65 * drowsy), 1.5); turn(doze.gain, -18 * drowsy, 1.5);
+      turn(out.gain, LOUDNESS * (1 - 0.65 * drowsy) * (1 - 0.72 * film), 1.5); turn(doze.gain, -18 * drowsy, 1.5);
       feet.want(); if (!elsewhere) theirs(folk, P, o);
     },
   };

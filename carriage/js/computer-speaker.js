@@ -56,7 +56,7 @@ export function makeSpeaker(A, glass) {
   }
   const heard = () => {
     const d = Math.hypot(A.P.x - glass.position.x, A.P.z - glass.position.z), c = A.train.car;
-    return c === 19 ? 1 / (1 + Math.max(0, d - 1) * 0.35) : c === 18 ? 0.05 : 0;
+    return c === 19 ? 1 / (1 + Math.max(0, d - 1) * 0.35) : c === 18.5 ? 0.05 : 0;
   };
   // it carries round the car, and a little into the next
   function step() {

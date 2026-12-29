@@ -118,7 +118,7 @@ export function makeScope(A) {
     Y.look = clamp(Y.look + (Y.on && !Y.leaving && Y.k >= 1 ? dt / 0.9 : -dt / 0.45), 0, 1);
     if (Y.on && Y.leaving && Y.k <= 0) done();
     surroundings(dt, t, hz, dn); book.step(dt);
-    if (Math.abs(train.car - 19) < 1) book.inRoom();
+    if (train.car === 19) book.inRoom();
     const w = A.weather.v; Y.wet = w.rain > 0.04 || w.snow > 0.04; const fine = !Y.wet && (Y.on || (C.dayNow < 0.5 && w.ovc < 0.7));
     S.wantOpen = fine ? 1 : 0;
     if (V.c) { const a = altAz(hz, V.c); S.wantAz = wrap(-a.az * D); S.wantAlt = clamp(a.alt, 27, 88) * D; }
@@ -143,7 +143,7 @@ export function makeScope(A) {
   function surroundings(dt, t, hz, d) {
     const night_ = 1 - C.dayNow; stars.load();
     stars.update(d, hz, night_ * night_ * (1 - ss(cloud(), 0, 0.8)), A.exposure(), t, renderer.getPixelRatio());
-    if (Math.abs(train.car - 19) > 1) return;
+    if (train.car <= 18) return;
     mix.copy(WARM).lerp(RED, ss(night_, 0.3, 0.9));
     for (const f of lamps) f.col = mix.getHex();
     train.M.redLamp.emissive.copy(mix); train.M.redLamp.color.copy(mix).multiplyScalar(0.5);

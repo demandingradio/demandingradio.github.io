@@ -364,12 +364,12 @@ export function makeComputer(A) {
     }
     if (M && ears.waiting) started = now;                // (it hasn't begun: the dictionary it wants is still coming)
     else if (M) {
-      const r = M.run(on ? 6 : A.train.car >= 18 ? 3 : 2);
+      const r = M.run(on ? 6 : A.train.car > 18 ? 3 : 2);
       if (r === 'done' || r === 'trouble') { finish(r); }
       else if (r === 'ask' && !asked) { asked = true; taps.length = 0; buf = ''; bufX = 0; field(); click_(); }
       if (M && M.state !== 'ask') asked = false; }
     speaker.step();
-    const near = Math.abs(A.train.car - 19) < 1.5 || on; if (!near) return;
+    const near = A.train.car > 18 || on; if (!near) return;
     // the editor, the disks and the line you're typing are drawn again only when they've changed, or something else has drawn over them
     const field_ = mode === 'prompt' || !!(M && M.state === 'ask' && asked);
     if (mode === 'edit' || mode === 'disks' || field_) {

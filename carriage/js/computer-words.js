@@ -4,7 +4,7 @@
 import { FUNCS, show } from './shunt.js';
 import { plain, COLS, ROWS } from './computer-screen.js';
 import { WHO } from './cast-day.js';
-import { CARS, carAt } from './train-measure.js';
+import { CARS, KS, carAt } from './train-measure.js';
 import { esc } from './use-ui.js';
 import { clamp } from './util.js';
 import { chessWords } from './computer-chess.js';
@@ -70,9 +70,9 @@ export function addWords(NAMES, host, { A, S, speaker, ears, taps, down, now, si
   fn('kept', 1, 2, ([n, d = null]) => { const v = notes()[show(n).slice(0, 40)]; return v === undefined ? d : JSON.parse(JSON.stringify(v)); });
   // the train
   const carNo = (v, w) => {
-    if (typeof v === 'number') { v = Math.round(v); if (CARS[v]) return v; throw new Error(`the cars are numbered 2 to 19, and there's no car ${v}`); }
-    const s = show(v).toLowerCase().trim(),
-      k = Object.keys(CARS).find((c) => CARS[c].toLowerCase() === s) || (s && Object.keys(CARS).find((c) => CARS[c].toLowerCase().includes(s)));
+    if (typeof v === 'number') { if (CARS[v]) return v; v = Math.round(v); if (CARS[v]) return v; throw new Error(`the cars are numbered 2 to 19 (the picture car is 18.5), and there's no car ${v}`); }
+    const s = show(v).toLowerCase().trim(); if (s === '18a') return 18.5;
+    const k = Object.keys(CARS).find((c) => CARS[c].toLowerCase() === s) || (s && Object.keys(CARS).find((c) => CARS[c].toLowerCase().includes(s)));
     if (!k) throw new Error(`I don't know a car called "${show(v)}"`);
     return +k;
   },
@@ -92,7 +92,7 @@ export function addWords(NAMES, host, { A, S, speaker, ears, taps, down, now, si
   fn('clock', 0, 0, () => { const h = A.getHours(); return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`; });
   fn('weather', 0, 0, () => A.weather.name); fn('trainspeed', 0, 0, () => Math.round(A.speed() * 3.6));
   fn('date', 0, 0, () => A.scope.tonight().date);
-  fn('cars', 0, 0, () => Object.keys(CARS).map((c) => carName(c))); fn('here', 0, 0, () => carName(A.train.car));
+  fn('cars', 0, 0, () => KS.map((c) => carName(c))); fn('here', 0, 0, () => carName(A.train.car));
   fn('people', 0, 0, () => aboard().map((q) => q.name));
   fn('who', 1, 1, ([c]) => { const k = carNo(c), L = aboard().filter((q) => q.k === k).map((q) => q.name); if (A.train.car === k) L.push('you'); return L; });
   fn('where', 1, 1, ([w]) => {

@@ -10,7 +10,14 @@ const pad = (S, l, t, long, v) => l.forEach((n) => S.note(hz(n), hz(n), long, v,
 const MUSICBOX = [76, 0, 79, 0, 84, 0, 79, 0, 77, 0, 81, 0, 84, 0, 0, 0, 74, 0, 77, 0, 83, 0, 77, 0, 76, 0, 79, 0, 84, 0, 0, 0],
   CHIP = [64, 0, 67, 71, 0, 76, 0, 71, 69, 0, 72, 76, 0, 81, 0, 76, 67, 0, 71, 74, 0, 79, 0, 74, 66, 0, 69, 74, 72, 71, 69, 66],
   WALTZ = [72, 0, 76, 0, 79, 0, 77, 0, 76, 0, 74, 0, 76, 0, 72, 0, 67, 0, 69, 0, 71, 0, 74, 0];
+// the waltz from the film: the top note's a little flat, as it is on the piano it was written at
+const REEL = [81, 0, 0, 84, 84, 82, 79, 0, 0, 77, 0, 0, 81, 0, 0, 84, 82, 81, 82, 0, 0, 77, 0, 0, 86, 0, 0, 86, 84, 82, 84, 0, 81, 77, 0, 0, 82, 0, 0, 86, 84, 82, 92, 0, 0, 89, 0, 0], REEL_LOW = [[53, 57, 60], [48, 55, 58], [53, 57, 60], [53, 57, 60], [53, 57, 60], [46, 58, 62], [48, 55, 58], [53, 57, 60], [46, 58, 62], [46, 58, 62], [53, 57, 60], [53, 57, 60], [55, 58, 62], [48, 55, 58], [49, 56, 60], [53, 57, 60]];
 const SONGS = {
+  // (a projector running, and a tired piano playing to the picture: the sixteenths are counted three beats to the bar)
+  reel: { loud: 1.7, bpm: 168, step(S, i, t) {
+    S.hiss(3400, 3000, 0.012, i % 2 ? 0.035 : 0.07, 'bandpass', 5, t); if (i % 4) return; const b = (i >> 2) % 48, l = REEL_LOW[Math.floor(b / 3)], key = (n, v, long) => { S.note(hz(n), hz(n), long, v, 'triangle', t); S.note(hz(n) * 2.004, hz(n) * 2.004, long * 0.5, v * 0.28, 'sine', t); };
+    if (REEL[b]) key(REEL[b], 0.05, 0.5); if (b % 3 === 0) key(l[0] - 12, 0.055, 0.36); else { key(l[1], 0.02, 0.16); key(l[2], 0.02, 0.16); }
+  } },
   stars: { loud: 3.5, bpm: 60, step(S, i, t) {
     if (i % 16 === 0) pad(S, chords.stars[(i >> 4) % 4], t, 4.6, 0.045);
     if (R() < 0.13) S.bell(some([84, 88, 91, 95, 96]), t, 0.03, 1.6);

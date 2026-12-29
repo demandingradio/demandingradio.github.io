@@ -3,7 +3,7 @@
 // dropped, the key next door, one vowel for another) as smaller than other differences. A good word changed is much
 // worse than a typo missed, so when it isn't sure it leaves the word as it was typed, short words above all.
 //   spell('i cant beleive it')        -> 'i can\'t believe it'
-//   spell('the adelade train', ['adelaide'])   with more words it should know
+//   spell('the edinbrugh train', ['edinburgh'])   with more words it should know
 // The dictionary is ../computer/words.js: WORDS can be offered as corrections, commonest first; the rest are only known.
 import { WORDS, NAMES, RARE } from '../computer/words.js';
 

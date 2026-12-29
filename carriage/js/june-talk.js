@@ -131,6 +131,12 @@ export function makeJuneTalk({ ctx, me, p, settle }) {
     talk.say(g ? filled(g.say) : ['Mm?'], () => menu());
     lately.justWoke = 0;
   }
+  // she's something to say to you, whatever she was doing (cases.js: you, in her suitcase)
+  function address(say, node = {}) {
+    effects(node); if (!say || !say.length || talk.on) return; talk.open(her); hello(); lately.sinceTalk = 0;
+    if (me.pose === 'stand' && me.mode === 'idle') me.faceYou = Math.atan2(ctx.cam.position.x - me.x, ctx.cam.position.z - me.z);
+    talk.say(list(say), () => { end(true); lately.leaveWatch = 0; }, true);
+  }
   function end(chose) {
     if (!talk.on) return;
     if (ctx.things) ctx.things.show(null); goodbye();
@@ -154,6 +160,6 @@ export function makeJuneTalk({ ctx, me, p, settle }) {
   const her = { id: 'june', me, name: 'June', person: p, gesture, listen, run, end };         // (for the talk box)
   return {
     get mem() { return mem; }, reset: () => { mem = { ...S0, flags: {}, seen: {} }; save(); }, save,
-    talk, lately, walking, where, snapshot, effects, start, end, bark, attend, glance, followed, unprompted, gesture,
+    talk, lately, walking, where, snapshot, effects, lines, start, address, end, bark, attend, glance, followed, unprompted, gesture,
   };
 }

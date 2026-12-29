@@ -11,7 +11,7 @@
 //   mice-draw.js, mice-paint.js, mice-props.js, mice-town.js drawing it; mice-mouse.js a mouse; mice-sound.js; mice-leap.js the leap through the car.
 // Making one takes the best part of a second, so it's done a few milliseconds at a time, between pictures, as you come up to its vent.
 import * as THREE from '../vendor/three.module.js';
-import { CX } from './train-measure.js';
+import { ahead, behind, CX, KS } from './train-measure.js';
 import { clamp, damp } from './util.js';
 import { FIRST, LAST, makeVents, real, zOf } from './mice-vents.js';
 import { makeTunnels } from './mice-make.js';
@@ -29,7 +29,7 @@ export function makeMice(A) {
   let done = new Set(); try { done = new Set((JSON.parse(localStorage.getItem(SAVE)) || {}).done || []); } catch (e) { /* none kept */ }
   const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ done: [...done] })); } catch (e) { /* full, or private */ } };
   // (?mice=9: start at car 9's vent, open, for testing)
-  const test = +new URLSearchParams(location.search).get('mice'), isOpen = (k) => k === FIRST || k === test || done.has(k + 1);
+  const test = +new URLSearchParams(location.search).get('mice'), isOpen = (k) => k === FIRST || k === test || done.has(k) || done.has(behind(k));   // (its own counts too: 18's was open before there was an 18A)
 
   // ---------- where you've got to ----------
   // state: 'out' (your own size), 'suck', 'mouse', 'leap', 'squeeze', 'pop'
@@ -80,8 +80,8 @@ export function makeMice(A) {
   function near(dt) {
     clock += dt; const free = Y.state === 'out' && A.free() && P.mode === 'walk'; let best = null, bd = 9;
     vents.slats(dt);
-    if (Y.state === 'out' || Y.state === 'pop') for (let k = FIRST; k >= LAST; k--) {
-      const v = IN[k], open = isOpen(k) && !(Y.state === 'pop' && !Y.sprung && k === Y.k - 1);
+    if (Y.state === 'out' || Y.state === 'pop') for (const k of KS) {
+      const v = IN[k], open = isOpen(k) && !(Y.state === 'pop' && !Y.sprung && k === ahead(Y.k));
       v.want = open ? 1 : 0.12;
       const d = Math.hypot(v.p.x - P.x, v.p.z - P.z);
       if (open && d < bd) { bd = d; best = k; }

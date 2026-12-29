@@ -44,12 +44,12 @@ export function makeToy(A) {
   const pa = { x: 0, z: 0 }, pb = { x: 0, z: 0 };
   for (const t of tins) {
     t.T = new THREE.Matrix4(); t.back = new THREE.Matrix4(); t.turn = new THREE.Quaternion(); t.yaw = 0; t.dYaw = 0;
-    t.near = 9; t.open = 0; t.zm = carFront(t.k) - LEN / 2;
+    t.near = 9; t.open = 0; t.i = tins.indexOf(t); t.zm = carFront(t.k) - LEN / 2;
   }
   function run(dt) {
     at = (at + speed * dt) % LOOP.len;
     for (const t of tins) {
-      const s = at - (t.k - 1) * PITCH / N; trackAt(s + 8 / N, pa); trackAt(s - 8 / N, pb);
+      const s = at - t.i * PITCH / N; trackAt(s + 8 / N, pa); trackAt(s - 8 / N, pb);
       const yaw = Math.atan2(pa.x - pb.x, pa.z - pb.z); t.dYaw = wrap(yaw - t.yaw); t.yaw = yaw;
       t.g.position.set((pa.x + pb.x) / 2, railY - RAIL / N, (pa.z + pb.z) / 2); t.g.rotation.y = yaw; t.g.updateMatrix();
       t.g.matrixWorld.multiplyMatrices(root.matrixWorld, t.g.matrix);
@@ -58,9 +58,9 @@ export function makeToy(A) {
   }
   run(0);
   const spot = (f, y, out) => {
-    const c = clamp(Math.floor(f / PITCH), 0, 18), t = tins[c]; return out.set(CX, y, carFront(c + 1) - (f - c * PITCH)).applyMatrix4(t.T);
+    const c = clamp(Math.floor(f / PITCH), 0, tins.length - 1), t = tins[c]; return out.set(CX, y, t.zm + LEN / 2 - (f - c * PITCH)).applyMatrix4(t.T);
   };
-  const carOf = () => clamp(Math.floor(V.f / PITCH), 0, 18) + 1;
+  const carOf = () => clamp(Math.floor(V.f / PITCH), 0, tins.length - 1) + 1;
   const atTable = () => carOf() === K && Math.abs(V.f - (K - 1) * PITCH - TOY.u) < 3.4;
 
   // ---------- leaning in and out ----------
@@ -119,7 +119,7 @@ export function makeToy(A) {
       const m = (w.u0 + w.u1) / 2, d = Math.min(20, ...who.map((p) => Math.abs(p - m))) + Math.abs(m - LEN / 2) * 0.05;
       if (d < best) { best = d; u = m; }
     }
-    V.f = (c.k - 1) * PITCH + u;
+    V.f = c.i * PITCH + u;
   }
 
   // ---------- where the camera is ----------
@@ -141,7 +141,7 @@ export function makeToy(A) {
     }
     if (w0 > 0 && drag) {
       const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw), right = fx * Math.cos(V.yaw) - fz * Math.sin(V.yaw);
-      V.f = clamp(V.f - drag * (right >= 0 ? 1 : -1) * clamp(V.d * N * 0.75, 2.2, 26) * dt, 4, 18 * PITCH + LEN - 0.6);
+      V.f = clamp(V.f - drag * (right >= 0 ? 1 : -1) * clamp(V.d * N * 0.75, 2.2, 26) * dt, 4, (tins.length - 1) * PITCH + LEN - 0.6);
       V.want = Math.max(V.want, least());
     }
     V.yaw += t.dYaw * smooth(Math.log(V.d), Math.log(0.7), Math.log(0.25));             // (close to, you go round with it)

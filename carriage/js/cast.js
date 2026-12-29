@@ -13,6 +13,7 @@
 //   ../people/<id>-lines.json           what they say
 import { loadPerson } from './people.js';
 import { waysOf } from './walkmap.js';
+import { KS } from './train-measure.js';
 import { makeTalkBox, keeper } from './talk.js';
 import { makeView } from './people-view.js';
 import { crowdOf } from './passing.js';
@@ -65,7 +66,7 @@ export async function makeCast(ctx) {
 
   // ---------- everyone comes aboard, one at a time, so the train doesn't stutter ----------
   async function board(onEach) {
-    for (let k = 3; k < 19; k++) { ways.through(k); await wait(40); }
+    for (const k of KS.slice(1, -1)) { ways.through(k); await wait(40); }
     for (const id of Object.keys(WHO)) {
       try {
         const [p, lines] = await Promise.all([
