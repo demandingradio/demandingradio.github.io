@@ -1,6 +1,6 @@
 // Carriage: the cinema in the picture car. Choose a reel from the rack in the booth (or P, from a seat) and it's shown: the lamps go down,
 // the leader counts, the picture's thrown on the screen and lights the room, and you can hear it murmuring out in the corridor.
-// TO ADD A FILM: put the video in carriage/films/ and add a line for it to films/films.json (the README beside it says how).
+// TO ADD A FILM: put the video in the site's film space, /carriage-films/, and add a line for it to films/films.json (the README beside it says how).
 // What you put on yourself, from your own computer, is only ever on your own computer: nothing's sent anywhere.
 // A: { train, P, scene, snd, fx, say, menu, exposure, help, started }
 import * as THREE from '../vendor/three.module.js';

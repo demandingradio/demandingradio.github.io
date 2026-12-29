@@ -1,8 +1,8 @@
 [
-  { "file": "carriage.webm", "title": "Carriage", "length": "10 minutes", "note": "Nobody remembers shooting it.", "poster": "carriage.jpg" },
-  { "file": "the-turn-of-the-screw.webm", "title": "The Turn of the Screw", "by": "after Henry James", "length": "47 minutes", "note": "In eight chapters. Strong language, a violent death, and children in danger.", "poster": "the-turn-of-the-screw.jpg" },
-  { "file": "daff-and-chloe.webm", "title": "Daff & Chloe", "by": "after Longus", "length": "53 minutes", "note": "One summer in Lesbos, Texas. Mind the goats.", "poster": "daff-and-chloe.jpg" },
-  { "file": "the-great-train-robbery.webm", "title": "The Great Train Robbery", "by": "Edwin S. Porter", "year": "1903", "length": "11 minutes", "note": "Mind the last shot.", "poster": "the-great-train-robbery.jpg" },
-  { "file": "nosferatu.webm", "title": "Nosferatu", "by": "F. W. Murnau", "year": "1922", "length": "89 minutes", "note": "A symphony of horror.", "poster": "nosferatu.jpg" },
-  { "file": "sunrise.webm", "title": "Sunrise", "by": "F. W. Murnau", "year": "1927", "length": "94 minutes", "note": "A song of two humans.", "poster": "sunrise.jpg" }
+  { "file": "/carriage-films/carriage.webm", "title": "Carriage", "length": "10 minutes", "note": "Nobody remembers shooting it.", "poster": "carriage.jpg" },
+  { "file": "/carriage-films/the-turn-of-the-screw.webm", "title": "The Turn of the Screw", "by": "after Henry James", "length": "47 minutes", "note": "In eight chapters. Strong language, a violent death, and children in danger.", "poster": "the-turn-of-the-screw.jpg" },
+  { "file": "/carriage-films/daff-and-chloe.webm", "title": "Daff & Chloe", "by": "after Longus", "length": "53 minutes", "note": "One summer in Lesbos, Texas. Mind the goats.", "poster": "daff-and-chloe.jpg" },
+  { "file": "/carriage-films/the-great-train-robbery.webm", "title": "The Great Train Robbery", "by": "Edwin S. Porter", "year": "1903", "length": "11 minutes", "note": "Mind the last shot.", "poster": "the-great-train-robbery.jpg" },
+  { "file": "/carriage-films/nosferatu.webm", "title": "Nosferatu", "by": "F. W. Murnau", "year": "1922", "length": "89 minutes", "note": "A symphony of horror.", "poster": "nosferatu.jpg" },
+  { "file": "/carriage-films/sunrise.webm", "title": "Sunrise", "by": "F. W. Murnau", "year": "1927", "length": "94 minutes", "note": "A song of two humans.", "poster": "sunrise.jpg" }
 ]
