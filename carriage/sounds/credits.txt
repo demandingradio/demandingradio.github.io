@@ -47,6 +47,6 @@ crash-car.m4a, crash-hit.m4a, crash-over.m4a and crash-end.m4a
 
 THE FILM
 
-films/carriage.mp4
+films/carriage.webm
               the picture was made in the game; the voices are the train's own (voices/credits.txt), and the
               music is played on the piano and orchestra credited above.
