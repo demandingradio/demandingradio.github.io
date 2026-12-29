@@ -1,3 +1,6 @@
 [
-  { "file": "carriage.mp4", "title": "Carriage", "length": "10 minutes", "note": "Nobody remembers shooting it.", "poster": "carriage.jpg" }
+  { "file": "carriage.mp4", "title": "Carriage", "length": "10 minutes", "note": "Nobody remembers shooting it.", "poster": "carriage.jpg" },
+  { "file": "the-great-train-robbery.webm", "title": "The Great Train Robbery", "by": "Edwin S. Porter", "year": "1903", "length": "11 minutes", "note": "Mind the last shot.", "poster": "the-great-train-robbery.jpg" },
+  { "file": "nosferatu.webm", "title": "Nosferatu", "by": "F. W. Murnau", "year": "1922", "length": "89 minutes", "note": "A symphony of horror.", "poster": "nosferatu.jpg" },
+  { "file": "sunrise.webm", "title": "Sunrise", "by": "F. W. Murnau", "year": "1927", "length": "94 minutes", "note": "A song of two humans.", "poster": "sunrise.jpg" }
 ]

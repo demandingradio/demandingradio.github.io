@@ -3,7 +3,7 @@ Films for the cinema in Carriage's picture car
 
 To add one:
 
-1. Put the video in this folder. It should be an .mp4 (H.264 picture, AAC sound), 720 lines high is plenty, and under 100 MB,
+1. Put the video in this folder. It should be an .mp4 (H.264 picture, AAC sound) or a .webm, 720 lines high is plenty, and under 100 MB,
    because the website won't take a bigger file. This makes one from almost anything:
 
      ffmpeg -i "your film.mkv" -vf "scale=-2:720" -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -c:a aac -b:a 96k -ac 2 -movflags +faststart "my-film.mp4"
