@@ -1,5 +1,5 @@
-// The games car's console: a grey 32-bit home console wired to a little CRT, with three discs beside it: HEAVENBREAK,
-// Long way and GUSTO. All are real PlayStation programs (built with PSn00bSDK): HEAVENBREAK a bare EXE, the others CD images
+// The games car's console: a grey 32-bit home console wired to a little CRT, with four discs beside it: HEAVENBREAK,
+// Long way, GUSTO and BROADSIDE. All are real PlayStation programs (built with PSn00bSDK): HEAVENBREAK a bare EXE, the others CD images
 // (a zip or 7z of cue + bin, which reads its areas off the disc as it goes). They run in EmulatorJS (the pcsx_rearmed core,
 // kept in ps1/ejs/), which draws into its own hidden canvas; each frame that picture is copied onto the TV's screen
 // here. The emulator only loads when you first walk into the games car, in a little page of its own (ps1/player.html)
@@ -184,6 +184,8 @@ export const DISCS = [
     help: '<b>arrows</b> walk &nbsp; <b>Z</b> OK / talk &nbsp; <b>X</b> back &nbsp; <b>hold S</b> run &nbsp; <b>V</b> menu, skip the opening<br><b>Q</b> get up' },
   { id: 'gusto', title: 'GUSTO', url: 'ps1/gusto.zip', ink: '#ffb43c', paper: '#1667b4', line: 'a sailing race',
     help: '<b>&larr; &rarr;</b> steer &nbsp; <b>hold R</b> carve, let go to boost &nbsp; <b>S</b> use your item &nbsp; <b>&uarr; &darr;</b> in the air: a trick &nbsp; <b>V</b> pause<br><b>Z</b> OK &nbsp; <b>X</b> back &nbsp; <b>Q</b> get up' },
+  { id: 'broadside', title: 'BROADSIDE', url: 'ps1/broadside.zip', ink: '#ffd23a', paper: '#a82a2a', line: 'cannons at sea',
+    help: '<b>&larr; &rarr;</b> steer &nbsp; <b>S</b> fire &nbsp; <b>hold Z</b> swerve, let go to boost &nbsp; <b>X</b> use your item &nbsp; <b>hold D</b> look at them &nbsp; <b>V</b> pause<br><b>Z</b> OK &nbsp; <b>X</b> back &nbsp; <b>Q</b> get up' },
 ];
 const CARD_KEY = 'carriage-ps1-card1', DISC_KEY = 'carriage-ps1-disc';
 const toB64 = (u8) => {
@@ -210,7 +212,7 @@ export function buildDiscCase(disc) {
   g.addColorStop(1, 'rgba(0,0,0,0.25)'); x.fillStyle = g; x.fillRect(0, 0, 256, 226);
   x.fillStyle = '#0c0c0e'; x.fillRect(0, 0, 18, 226);                         // the black spine strip of the console's discs
   x.fillStyle = disc.ink; x.textAlign = 'center';
-  x.font = 'bold ' + (disc.title.length > 9 ? 30 : 40) + 'px Georgia, serif'; x.fillText(disc.title, 137, 96);
+  x.font = 'bold ' + (disc.title.length > 8 ? 30 : 40) + 'px Georgia, serif'; x.fillText(disc.title, 137, 96);
   x.font = 'italic 17px Georgia, serif'; x.fillText(disc.line, 137, 128);
   x.font = '11px sans-serif'; x.globalAlpha = 0.7; x.fillText('HOMEBREW FOR PLAYSTATION', 137, 208);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;

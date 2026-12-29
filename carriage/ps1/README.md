@@ -7,7 +7,9 @@
 - `gusto.zip`: GUSTO, a sailing kart racer for the PlayStation, the same kind of CD image, made with the same tools
   on Long way's engine in a separate project folder. Its card file (BASCUS-94998GUSTO, 3 blocks) holds the cups won,
   best times, a ghost for each course and the options.
-- The memory card is shared by all three games and kept in this browser (localStorage `carriage-ps1-card1`).
+- `broadside.zip`: BROADSIDE, cannon duels between two sailing boats, made from GUSTO in a separate project folder. It keeps
+  nothing on the memory card.
+- The memory card is shared by all the games and kept in this browser (localStorage `carriage-ps1-card1`).
 
 - `heavenbreak-2.exe`: HEAVENBREAK, a fighting game written for the original PlayStation (MIPS R3000, 2 MB RAM,
   1 MB video memory, no floating point). It is built with PSn00bSDK; the source and tools live outside this site,
