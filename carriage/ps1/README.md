@@ -1,7 +1,8 @@
 # The games car's console
 
-- `longway-2.zip`: Long way, a remake of the Game Boy RPG The Long Way Round as a PlayStation CD (a zip of a cue sheet and
-  its raw 2352-byte disc image, which EmulatorJS unpacks). It reads its areas off the disc as you go. Built with
+- `longway-3.7z`: Long way, a remake of the Game Boy RPG The Long Way Round as a PlayStation CD (a 7z of a cue sheet and
+  its raw 2352-byte disc image, which EmulatorJS unpacks; the error-correction bytes are left empty, so it packs to about
+  half the size). Every place in it is painted, and it reads them off the disc as you go. Built with
   PSn00bSDK and mkpsxiso in a separate project folder; a new file name for each release keeps caches honest.
 - `gusto.zip`: GUSTO, a sailing kart racer for the PlayStation, the same kind of CD image, made with the same tools
   on Long way's engine in a separate project folder. Its card file (BASCUS-94998GUSTO, 3 blocks) holds the cups won,

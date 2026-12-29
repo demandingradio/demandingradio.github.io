@@ -1,6 +1,6 @@
 // The games car's console: a grey 32-bit home console wired to a little CRT, with three discs beside it: HEAVENBREAK,
 // Long way and GUSTO. All are real PlayStation programs (built with PSn00bSDK): HEAVENBREAK a bare EXE, the others CD images
-// (a zip of cue + bin, which reads its areas off the disc as it goes). They run in EmulatorJS (the pcsx_rearmed core,
+// (a zip or 7z of cue + bin, which reads its areas off the disc as it goes). They run in EmulatorJS (the pcsx_rearmed core,
 // kept in ps1/ejs/), which draws into its own hidden canvas; each frame that picture is copied onto the TV's screen
 // here. The emulator only loads when you first walk into the games car, in a little page of its own (ps1/player.html)
 // behind the train. Putting the other disc in throws that page away and opens a fresh one on that disc, as a real console
@@ -180,7 +180,7 @@ export const PSKEY = {
 export const DISCS = [
   { id: 'heavenbreak', title: 'HEAVENBREAK', url: 'ps1/heavenbreak-2.exe', ink: '#e8c070', paper: '#2a1638', line: 'TEN GODS. ONE THRONE.',
     help: '<b>arrows</b> move &nbsp; <b>S</b> <b>D</b> <b>R</b> punch light, medium, heavy &nbsp; <b>Z</b> <b>X</b> <b>T</b> kick &nbsp; <b>W</b> throw &nbsp; <b>V</b> START<br><b>Z</b> choose &nbsp; <b>X</b> back &nbsp; <b>Q</b> get up' },
-  { id: 'longway', title: 'Long way', url: 'ps1/longway-2.zip', ink: '#f0e4c8', paper: '#23466e', line: 'a sailing story',
+  { id: 'longway', title: 'Long way', url: 'ps1/longway-3.7z', ink: '#f0e4c8', paper: '#23466e', line: 'a sailing story',
     help: '<b>arrows</b> walk &nbsp; <b>Z</b> OK / talk &nbsp; <b>X</b> back &nbsp; <b>hold S</b> run &nbsp; <b>V</b> menu, skip the opening<br><b>Q</b> get up' },
   { id: 'gusto', title: 'GUSTO', url: 'ps1/gusto.zip', ink: '#ffb43c', paper: '#1667b4', line: 'a sailing race',
     help: '<b>&larr; &rarr;</b> steer &nbsp; <b>hold R</b> carve, let go to boost &nbsp; <b>S</b> use your item &nbsp; <b>&uarr; &darr;</b> in the air: a trick &nbsp; <b>V</b> pause<br><b>Z</b> OK &nbsp; <b>X</b> back &nbsp; <b>Q</b> get up' },
@@ -331,6 +331,13 @@ export class PS1 {
     setTimeout(() => { this.page.remove(); this.open(); }, 0);
   }
   get ready() { return this.state === 'on' && !!this.canvas; }
+  // while a disc comes down (the biggest takes a while on a slow line): what to say, from the player's own count
+  get reading() {
+    if (this.state !== 'loading') return '';
+    let s = ''; try { s = this.page.contentWindow.EJS_emulator.textElem.innerText; } catch (e) { /* not that far yet */ }
+    const p = /(Download|Decompress) Game Data\D*(\d+)\s*%/.exec(s);    // (the player itself comes down first, with a count of its own)
+    return (/Decompress Game Data/.test(s) ? 'unpacking' : 'reading') + ' the disc...' + (p ? ' ' + p[2] + '%' : '');
+  }
   press(name, down) {
     if (!this.ready || !(name in PAD)) return;
     const n = (this.held.get(name) || 0) + (down ? 1 : -1), was = this.held.get(name) > 0;

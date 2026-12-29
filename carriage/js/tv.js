@@ -88,18 +88,19 @@ export function makeTV({ scene, train, cam, P, toast, sfx, help, sitDown, standU
   }
   // (just started, it's given a few seconds wherever you are, to settle the size of its picture. unseen: seconds since it was
   // last wanted, so a glance away doesn't stop it)
-  let unseen = 0;
+  let unseen = 0, said = '';
   const wanted = () => PSM.on || carAt(P.z) === 12 || train.peep.has(12) || !(ps.age > 200) || inView();
   function step(dt, t, started) {
     const near = train.visible(12); for (const o of all) o.visible = near;
     if (near && started && ps.state === 'off') ps.boot();
     unseen = wanted() ? 0 : unseen + dt;
     ps.update(near && started && unseen < 1.5, Math.hypot(P.x - set.position.x, P.z - set.position.z));
+    if (PSM.on && ps.reading !== said) { said = ps.reading; help(); }          // (how far the disc has come, while you sit there)
     const u = screen.material.uniforms, on = ps.state === 'loading' || ps.state === 'on';
     u.power.value = on ? 1 : 0; u.live.value = damp(u.live.value, ps.ready ? 1 : 0, 3, dt); u.time.value = t;
     set.userData.led.material = box.userData.led.material = led(on);
     PSM.k = damp(PSM.k, PSM.on && P.sit >= 1 ? 1 : 0, 3, dt); PSM.zoom = damp(PSM.zoom, PSM.want, 7, dt);
   }
   return { ps, PSM, get on() { return PSM.on; }, acts, sit, leave, key, takes, keyUp, wheel, lean, aim, fov, step,
-    helpNow: () => ps.discInfo.help + ' &nbsp; <b>wheel</b> zoom' };
+    helpNow: () => ps.reading || ps.discInfo.help + ' &nbsp; <b>wheel</b> zoom' };
 }
