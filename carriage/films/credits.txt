@@ -1,0 +1,39 @@
+THE TURN OF THE SCREW and DAFF & CHLOE: WHOSE WORK IS IN THEM
+
+The voices
+  Every line is spoken by computer, with Chatterbox Turbo by Resemble AI. No line was
+  spoken by the people named here, and they had no part in the films.
+
+  Some were made from short samples in the CSTR VCTK Corpus (version 0.92) by
+  Junichi Yamagishi, Christophe Veaux and Kirsten MacDonald, University of Edinburgh,
+  The Centre for Speech Technology Research. https://doi.org/10.7488/ds/2645
+  Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+  Changes made: new words in a voice like the speaker's; some made deeper or lighter.
+  The children's voices are grown-ups', made lighter.
+
+    The Turn of the Screw: the Governess p225, Miles p228, Flora p268, the Uncle p226,
+      Peter Quint p243, the Footman p256, the Driver p270
+    Daff & Chloe: Chloe p339, Jody p301, Lacey p341, Clea p318, Megha p248, Tino p345,
+      Bryce p363, Asty p311, and three others p302, p311, p316
+
+  The rest were made from short samples in Mozilla Common Voice, given to the public
+  domain (CC0) by the people who read them. https://commonvoice.mozilla.org
+
+The music
+  Written for the films. It's played on recordings of real instruments:
+  Salamander Grand Piano by Alexander Holm, CC BY 3.0
+    https://creativecommons.org/licenses/by/3.0/ (changes made: tuned, shaped and mixed)
+  Guitars, basses and drums by Karoryfer Samples, CC0
+  The Versilian Community Sample Library and VSCO 2 Community Edition, CC0
+  Daff & Chloe's truck horn plays the start of an old American railroad song that
+  belongs to everybody.
+
+The sounds
+  Sounds given to the public domain (CC0) on freesound.org, by way of the FSD50K collection.
+
+The pictures
+  Bodies: Microsoft Rocketbox Avatars, MIT licence. Copyright (c) Microsoft Corporation.
+  Trees, stone, cloth, ground and skies: Poly Haven, CC0. https://polyhaven.com
+  Drawn with three.js, MIT licence.
+
+After "The Turn of the Screw" by Henry James (1898) and "Daphnis and Chloe" by Longus.

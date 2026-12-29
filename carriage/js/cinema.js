@@ -59,11 +59,10 @@ export function makeCinema(A) {
   }
   function hang(card, cv) { if (card.material.map) card.material.map.dispose(); const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; card.material.map = x; card.material.color.set(0xd8d2c6); card.material.needsUpdate = true; }
   function posters() {
-    const cards = [car.poster, car.poster0, car.poster1, car.poster2];
-    cards.forEach((c, i) => { const f = list[i]; hang(c, posterPicture(f || null, i)); if (f && f.poster) { const im = new Image(); im.onload = () => hang(c, posterPicture(f, i, im)); im.src = new URL(f.poster, FOLDER).href; } });
+    car.posters.forEach((c, i) => { const f = list[i]; hang(c, posterPicture(f || null, i)); if (f && f.poster) { const im = new Image(); im.onload = () => hang(c, posterPicture(f, i, im)); im.src = new URL(f.poster, FOLDER).href; } });
     hang(car.bill, billPicture(list));
   }
-  posters.blank = () => { [car.poster, car.poster0, car.poster1, car.poster2].forEach((c, i) => hang(c, posterPicture(null, i))); hang(car.bill, billPicture([])); }; posters.blank();
+  posters.blank = () => { car.posters.forEach((c, i) => hang(c, posterPicture(null, i))); hang(car.bill, billPicture([])); }; posters.blank();
 
   function choose() {
     ask(); if (!list) { A.say('The rack’s being sorted.', 'try again in a moment'); return; }

@@ -16,6 +16,6 @@ To add one:
 
    Only "file" and "title" are needed. "poster" is a picture in this folder; without it the poster's just the words.
 
-The first four on the list have their posters in the corridor. All of them are on the rack in the booth.
+The first six on the list have their posters in the corridor. All of them are on the rack in the booth.
 Anything in this folder is on the internet for anyone to take, so only films that are yours, or free for anyone to use.
 Others can still be watched aboard: choose "One of your own" from the rack, and it plays from your own computer.

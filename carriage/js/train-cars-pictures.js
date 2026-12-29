@@ -2,7 +2,7 @@
 // numbered. A corridor down one side, and off it, front to back: a little gallery, where the camera's kept and your prints
 // can hang; the cinema (cinema.js runs it); the projection booth; and the darkroom (darkroom.js).
 // In the code it's car 18.5: see train-measure.js.
-// What's noted on the car for those files: c.frames (the gallery's), c.screen, c.poster, c.house (the cinema's own lights),
+// What's noted on the car for those files: c.frames (the gallery's), c.screen, c.posters, c.house (the cinema's own lights),
 // c.booth, c.safe (the darkroom's), and c.rooms, the two rooms that make their own light: no other lamp reaches into them (train.js).
 import * as THREE from '../vendor/three.module.js';
 import { XW, XK, WT, PICTURES, DARKROOM, vaultY, F_FWD, F_BACK, F_WIN, F_COR } from './train-measure.js';
@@ -159,7 +159,7 @@ export function pictureCar(status) {
   void uB; void DARKROOM;
   // out in the corridor: the bill by the cinema's door
   c.poster = frame(XK - WT / 2 - 0.002, 1.32, 11.05, F_COR, 0.6, 0.86, 0.035); plateZ('Now showing', XK - WT / 2 - 0.008, 1.83, 11.05, -1);
-  for (const [i, u] of [[0, 8.9], [1, 6.7], [2, 4.6]]) c['poster' + i] = frame(XK - WT / 2 - 0.002, 1.32, u, F_COR, 0.6, 0.86, 0.035);
+  c.posters = [c.poster, ...[9.76, 8.47, 7.18, 5.89, 4.6].map((u) => frame(XK - WT / 2 - 0.002, 1.32, u, F_COR, 0.6, 0.86, 0.035))];
   // which lamps belong to the two dark rooms
   for (const r of c.rooms) { r.z1 = c.Z(r.u0); r.z0 = c.Z(r.u1); for (const f of c.fixtures) if (f.p.x > r.x0 && f.p.x < r.x1 && f.p.z > r.z0 && f.p.z < r.z1) f.room = r.name; }
 }
