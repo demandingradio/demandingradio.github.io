@@ -180,8 +180,8 @@ export const PSKEY = {
 export const DISCS = [
   { id: 'heavenbreak', title: 'HEAVENBREAK', url: 'ps1/heavenbreak-2.exe', ink: '#e8c070', paper: '#2a1638', line: 'TEN GODS. ONE THRONE.',
     help: '<b>arrows</b> move &nbsp; <b>S</b> <b>D</b> <b>R</b> punch light, medium, heavy &nbsp; <b>Z</b> <b>X</b> <b>T</b> kick &nbsp; <b>W</b> throw &nbsp; <b>V</b> START<br><b>Z</b> choose &nbsp; <b>X</b> back &nbsp; <b>Q</b> get up' },
-  { id: 'longway', title: 'Long way', url: 'ps1/longway.zip', ink: '#f0e4c8', paper: '#23466e', line: 'a sailing story',
-    help: '<b>arrows</b> walk &nbsp; <b>Z</b> OK / talk &nbsp; <b>X</b> back &nbsp; <b>hold S</b> run &nbsp; <b>V</b> menu<br><b>Q</b> get up' },
+  { id: 'longway', title: 'Long way', url: 'ps1/longway-2.zip', ink: '#f0e4c8', paper: '#23466e', line: 'a sailing story',
+    help: '<b>arrows</b> walk &nbsp; <b>Z</b> OK / talk &nbsp; <b>X</b> back &nbsp; <b>hold S</b> run &nbsp; <b>V</b> menu, skip the opening<br><b>Q</b> get up' },
   { id: 'gusto', title: 'GUSTO', url: 'ps1/gusto.zip', ink: '#ffb43c', paper: '#1667b4', line: 'a sailing race',
     help: '<b>&larr; &rarr;</b> steer &nbsp; <b>hold R</b> carve, let go to boost &nbsp; <b>S</b> use your item &nbsp; <b>&uarr; &darr;</b> in the air: a trick &nbsp; <b>V</b> pause<br><b>Z</b> OK &nbsp; <b>X</b> back &nbsp; <b>Q</b> get up' },
 ];
