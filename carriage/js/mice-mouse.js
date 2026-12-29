@@ -336,3 +336,6 @@ export function makeMouse({ size = 1, tint = 0xffffff, sleepy = false, board = f
   };
   mouse.update(0.016); return mouse;
 }
+
+// (the pieces that mice-rider.js puts together its own way)
+export { getShapes, coat, ear, getEyes, blob, skinny, black, glint };

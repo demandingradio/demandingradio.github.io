@@ -7,6 +7,7 @@ import { add, sub, mul, dot, cross, unit, len, lerp, clamp, atOnce } from './mic
 import { surface, glowDot, lightSheet, sleepers } from './mice-paint.js';
 import { shapeOf } from './mice-props.js';
 import { makeMouse } from './mice-mouse.js';
+import { postsOf } from './mice-skate.js';
 import { makeTown, townsfolk } from './mice-town.js';
 
 const DUSK = 0x86a8e8, WARM = 0xffc48a, R = Math.random, COOL = [0.5, 0.58, 0.84], EVEN = [0.92, 0.92, 0.94], SUNNY = [1.22, 1.1, 0.9],
@@ -71,7 +72,7 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
   const { main, ways, shapeAt, parts, peeps, gaps, collars, door, runAt, heightAt } = track, scene = new THREE.Scene(), fog = theme.fog || [0, 0];
   scene.fog = new THREE.FogExp2(fog[0], fog[1]); const bg = new THREE.Color(fog[0]);
   const paint = { pipe: theme.pipe, big: theme.big || theme.pipe, hall: theme.hall, floor: theme.floor, ramp: theme.ramp, under: theme.under
-    || ['metal', { a: '#4a4440', b: '#6a625c' }, { rough: 0.6 }], edge: ['brushed', { a: '#b08a4a', b: '#ffe6b0' }, { rough: 0.35, metal: 0.4 }] },
+    || ['metal', { a: '#4a4440', b: '#6a625c' }, { rough: 0.6 }], edge: ['brushed', { a: '#b08a4a', b: '#ffe6b0' }, { rough: 0.35, metal: 0.4 }], rail: ['brushed', { a: '#c79a4e', b: '#fff0c4' }, { rough: 0.22, metal: 0.65 }] },
     mats = {};
   for (const k of Object.keys(track.shapes)) if (k !== 'glass') { mats[k] = surface(paint[k]); await breathe(); }
   const glass = new THREE.MeshStandardMaterial({ color: 0xdff0ff, transparent: true, opacity: 0.24, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide,
@@ -86,6 +87,8 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
 
   const clear = (s, side) => ![...peeps, ...gaps].some((h) => (!side || h[2] === side) && s > h[0] - 2 && s < h[1] + 2)
     && !(Math.abs(s - door.s) < 16 && (!side || side === door.side));
+  // the legs of the rails down the middle
+  { const legs = track.rails.filter((r) => !r.side).flatMap((r) => postsOf(r).map((s) => { const x = runAt(s).x, a = main.put(s, x, heightAt(s, x)), b = main.put(s, x, r.y(s)); return [a, b]; })); scene.add(many(new THREE.CylinderGeometry(0.2, 0.42, 1, 12), mats.rail, legs, (o, [a, b]) => { const d = V(b).sub(V(a)); o.position.copy(V(a)).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); o.scale.set(1, d.length(), 1); })); }
   const opens = parts.filter((p) => !p.tube).map((p) => ({ p, a: p.a + 6, z: p.z - 26 }));
 
   // ---------- ribs across the open stretches, hoops round the pipes ----------
@@ -221,7 +224,7 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
   // ---------- the car's own things ----------
   const moving = [];
   for (const [name, where, every, big = 1, how] of theme.things) {
-    const at = []; let k = R() < 0.5 ? 1 : -1;
+    const at = [], forms = shapeOf(name), round = Math.max(...Object.values(forms).map((g) => { g.computeBoundingBox(); const b = g.boundingBox; return Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z); })); let k = R() < 0.5 ? 1 : -1;
     if (where === 'pipe') {
       for (const p of parts) if (p.tube && p.kind !== 'leap') for (let s = p.a + 24; s < p.z - 12; s += every) {
         const f = main.at(s);
@@ -235,7 +238,8 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
       if (where === 'foot') {
         const u = runAt(s), deck = (sd) => (sd < 0 ? u.x - u.wide - u.l : u.r - u.x - u.wide), sd = deck(k) > 4.2 ? k : -k, room = deck(sd);
         if (room < 4.2 || (town && sd === town.sd && Math.abs(s - town.s) < town.long + 7) || (sd === door.sgn && Math.abs(s - door.s) < 20)) continue;
-        x = u.x + sd * (u.wide + lerp(2.6, room - 1.8, R()));
+        // (kept off the edge by its own width: the camera goes by just there)
+        x = u.x + sd * (u.wide + Math.max(lerp(2.6, room - 1.8, R()), Math.min(room - 0.6, round * size + 1.9)));
         y = heightAt(s, x, u);
       }
       else if (where === 'hang') {
@@ -249,10 +253,10 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
         if (wall || !clear(s, k > 0 ? 'right' : 'left')) continue;
         T = mul(f.R, k);
       }
-      else { if (wall) continue; x = mx + k * (half - 3 - R() * 3.5); y = lerp(5, Math.max(6, Math.min(q.t, 26) - 4), R()); if (Math.abs(s - door.s) < 16) continue; }
+      else { if (wall) continue; x = mx + k * (half - 1.4 - R() * 1.8); y = lerp(5, Math.max(6, Math.min(q.t, 26) - 4), R()); if (Math.abs(s - door.s) < 16) continue; const u = runAt(s), off = Math.abs(x - u.x) - u.wide; if (off < round * size + 1.6) { if (Math.abs((k > 0 ? q.r : q.l) - u.x) - u.wide < round * size + 1) continue; x = u.x + k * (u.wide + round * size + 1.6); } }
       if (where !== 'side') T = unit(add(f.T, mul(f.R, k * R() * 0.5))); at.push({ p: main.put(s, x, y), T, N, z: size });
     }
-    if (!at.length) continue; const forms = shapeOf(name), meshes = [];
+    if (!at.length) continue; const meshes = [];
     for (const [kind, g] of Object.entries(forms)) {
       const clean = ['bubble', 'ice', 'icicle', 'crystal', 'tumbler', 'emerald', 'sapphire', 'gem', 'drip'].includes(name),
         m = many(g, kind === 'glow' ? new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.5, 1.5) })
@@ -360,7 +364,7 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
     : 0.7, blending: D.size > 1 ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false }));
   motes.frustumCulled = false;
   scene.add(motes);
-  const lp = new Float32Array(260 * 6), lg = new THREE.BufferGeometry(), lh = Array.from({ length: 260 }, () => [R(), R(), R()]);
+  const lp = new Float32Array(150 * 6), lg = new THREE.BufferGeometry(), lh = Array.from({ length: 150 }, () => [R(), R(), R()]);
   lg.setAttribute('position', new THREE.BufferAttribute(lp, 3));
   const lineMat = new THREE.LineBasicMaterial({ color: D.color, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     streaks = new THREE.LineSegments(lg, lineMat);
@@ -427,14 +431,14 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
       d.v = v.map((x) => x + (R() - 0.5) * wide);
     }
   }
-  const flowing = theme.flow ? [mats.ramp.map, mats.floor && mats.floor.map].filter(Boolean) : [];
+  const flowing = theme.flow && mats.ramp ? [mats.ramp.map, mats.floor && mats.floor.map].filter(Boolean) : [];
   const black = new THREE.Color();
 
   let clock = 0;
   return {
     scene, others, mats, spray, background: bg,
-    // eye, vel: where you are and how fast. s: how far along; on the hidden way, hidden. music: { beat, bar }
-    update(dt, eye, vel, s, hidden, music, chirp) {
+    // eye, vel: where you are and how fast. s: how far along; on the hidden way, hidden. music: { beat, bar }. you: where you are, on your board: your own light goes with you, and the others look at you
+    update(dt, eye, vel, s, hidden, music, chirp, you = eye) {
       clock += dt; const beat = music ? music.beat : 0; if (ground) ground.offset.y = (clock * 2.6) % 1; for (const m of flowing) m.offset.x = -(clock * theme.flow) % 1;
       const near = spots.map((o) => [len(sub(o[0], eye)), o]).sort((a, b) => a[0] - b[0]), cut = near[lamps.length] ? near[lamps.length][0] : 99;
       lamps.forEach((l, i) => {
@@ -444,7 +448,7 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
         l.intensity = 1.7 * o[2] * clamp((cut - d) / 12, 0, 1) * (o[1] === DUSK ? 0.75 + 0.35 * Math.sin(clock * 40) * Math.sin(clock * 13)
           : rave ? 0.35 + 0.9 * beat : theme.flicker ? 1 - theme.flicker * 0.3 * (0.5 + 0.5 * Math.sin(clock * 9 + i * 2) * Math.sin(clock * 13.7 + i)) : 1);
       });
-      own.position.set(eye[0], eye[1] + 0.4, eye[2]);
+      own.position.set(lerp(you[0], eye[0], 0.45), lerp(you[1], eye[1], 0.45), lerp(you[2], eye[2], 0.45));
       if (rave) for (const m of Object.values(mats)) if (m.userData.glow) m.emissiveIntensity = m.userData.glow * (0.45 + 0.75 * beat);
       for (const g of moving) {
         let any = false;
@@ -470,7 +474,7 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
         if (m.walk) { m.walk(dt); m.update(dt); continue; }
         if (theme.dancing) { m.root.children[0].rotation.y = Math.sin(m.t * 6.7 / 2) * 0.35; if (beat > 0.9 && m.curious < 0) { m.hop(); m.curious = 0.3; } }
         if (m.home !== 'sleep') {
-          const to = V(eye);
+          const to = V(you);
           m.root.worldToLocal(to);
           if (d < (m.town ? 34 : 18)) {
             m.pose = 'sit';
@@ -493,8 +497,8 @@ export async function drawTunnel(track, theme, k, breathe = async () => {}, slow
       }
       dg.attributes.position.needsUpdate = true;
       const sp = len(vel), W = 16, tail = mul(vel, 0.012 + 0.02 * clamp((sp - 12) / 25, 0, 1));
-      lineMat.opacity = (streaky ? 0.2 : 0.1) + 0.28 * clamp((sp - 10) / 28, 0, 1);
-      for (let i = 0; i < 260; i++) {
+      lineMat.opacity = (streaky ? 0.12 : 0.05) + 0.17 * clamp((sp - 10) / 28, 0, 1);
+      for (let i = 0; i < 150; i++) {
         const h = lh[i], o = i * 6;
         for (let k = 0; k < 3; k++) {
           let q = h[k] * W - eye[k];

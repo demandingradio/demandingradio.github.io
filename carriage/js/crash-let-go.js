@@ -92,7 +92,7 @@ export function letGo(C, { scene, t, speed, hours, collide }) {
 // if you were a mouse in the walls, you're yourself again, beside the nearest hole
 function outOfMouse(m, P, collide) {
   if (!m || !m.on) return false;
-  const Y = m.Y, s = Y.state; if (m.leap) m.leap.stop(); if (m.guide) m.guide.root.visible = false;
+  const Y = m.Y, s = Y.state; if (m.leap) m.leap.stop(); if (m.guide) m.guide.root.visible = false; if (m.hud) m.hud.frame(9, null, false);
   if (s === 'suck') { P.x = Y.from.p.x; P.z = Y.from.p.z; }
   else if (s === 'leap') P.x = CX;
   else if (s !== 'pop') { const v = [m.IN[Y.k], m.OUT[Y.k]].filter(Boolean).sort((a, b) => Math.abs(a.p.z - P.z) - Math.abs(b.p.z - P.z))[0]; P.x = v.p.x - v.into.x * 0.27; P.z = v.p.z - v.into.z * 0.27; }

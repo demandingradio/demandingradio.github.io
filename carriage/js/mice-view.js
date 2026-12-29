@@ -69,7 +69,6 @@ export function makeView({ A, Y, made, cam, rcam, people }) {
     r.autoClear = false;
     r.shadowMap.autoUpdate = false;
     gain.material.uniforms.k.value = exposure / LAMP; r.render(gs, gc); r.clearDepth(); r.render(made.ride.draw.scene, cam);
-    r.clearDepth(); if (Y.state === 'mouse') r.render(made.self.scene, cam);
     if (made.ride.theme.special === 'pixels') {                             // the Game Boy's: big dots, in four greens
       if (!dots) {
         copy = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });

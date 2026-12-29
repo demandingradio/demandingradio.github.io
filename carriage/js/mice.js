@@ -1,13 +1,13 @@
-// Carriage, the mice: there are tunnels all round the train, and through them you can slide, very small. This file is the
+// Carriage, the mice: there are tunnels all round the train, and through them you can skate, very small. This file is the
 // way in: what state you're in, what each frame does, which vents are open, and what main.js is given.
 //   The vent at the very back of the train (car 19) takes you by itself. All the others are shut. Ride a car's tunnel to its
 //   end and you come out beyond it, and the next car's vent, across the gangway from you, opens (E goes in).
 //   Each tunnel also has a hidden way out part way along, which comes out of something in that car. That doesn't open anything.
 // The pieces, all made by makeMice below:
 //   mice-vents.js the vents, and where they are; mice-make.js fetching and making a tunnel; mice-in-out.js being sucked in and popping out;
-//   mice-puff.js what comes out with you; mice-ride.js riding; mice-self.js your own whiskers, paws and board; mice-view.js drawing it.
+//   mice-puff.js what comes out with you; mice-ride.js riding, and the camera; mice-view.js drawing it.
 // The rest is only fetched when you first come near an open vent (all but the sums in mice-path.js):
-//   mice-lines.js the eighteen tunnels; mice-track.js makes one; mice-surf.js how you slide; mice-themes.js how each looks and sounds;
+//   mice-lines.js the eighteen tunnels; mice-track.js makes one; mice-skate.js how you skate; mice-rider.js you on your board; mice-score.js cool points, mice-hud.js writing them; mice-board-sound.js; mice-themes.js how each looks and sounds;
 //   mice-draw.js, mice-paint.js, mice-props.js, mice-town.js drawing it; mice-mouse.js a mouse; mice-sound.js; mice-leap.js the leap through the car.
 // Making one takes the best part of a second, so it's done a few milliseconds at a time, between pictures, as you come up to its vent.
 import * as THREE from '../vendor/three.module.js';
@@ -18,7 +18,6 @@ import { makeTunnels } from './mice-make.js';
 import { makeInOut } from './mice-in-out.js';
 import { makePuff } from './mice-puff.js';
 import { makeRide } from './mice-ride.js';
-import { paws } from './mice-self.js';
 import { makeView } from './mice-view.js';
 
 const SAVE = 'carriage_mice', V3 = (x, y, z) => new THREE.Vector3(x, y, z), v3 = (a) => V3(a[0], a[1], a[2]);
@@ -33,8 +32,9 @@ export function makeMice(A) {
 
   // ---------- where you've got to ----------
   // state: 'out' (your own size), 'suck', 'mouse', 'leap', 'squeeze', 'pop'
-  const Y = { state: 'out', k: 0, m: null, t: 0, yaw: 0, pitch: 0, eye: [0, 0, 0], up: [0, 1, 0], fwd: null, kept: null, way: 'main', sink: 0, sank: 0,
-    roll: 0, shake: 0, lean: 0, slide: 0, tap: 0, speed: 0, wide: 84, fade: 0, armed: true, from: null, to: null, tug: 0 };
+  // (m: the skater, from mice-skate.js; yaw, pitch: how far you've looked round with the mouse, and looked: how long ago)
+  const Y = { state: 'out', k: 0, m: null, t: 0, yaw: 0, pitch: 0, looked: 9, eye: [0, 0, 0], way: 'main', sink: 0,
+    roll: 0, shake: 0, slide: 0, speed: 0, wide: 84, fade: 0, armed: true, from: null, to: null, tug: 0 };
   // rcam: where your eyes are on the train, however big you are; cam: the same place in the tunnel
   const rcam = { p: V3(0, 0, 0), q: new THREE.Quaternion(), fov: 52, roll: 0 }, E = new THREE.Euler(0, 0, 0, 'YXZ'), basis = new THREE.Matrix4(),
     lie = new THREE.Quaternion();
@@ -43,7 +43,7 @@ export function makeMice(A) {
   // ---------- the pieces ----------
   // (the vents first: the order things join the scene in stays the same)
   const vents = makeVents({ scene, train }), { IN, OUT, hits } = vents, cam = new THREE.PerspectiveCamera(75, 1, 0.06, 1500),
-    made = makeTunnels({ A, Y, cam, people }), { puff, settle } = makePuff(scene, Y), { enter, sliding, leaping, leave } = makeRide({ A, Y, made }),
+    made = makeTunnels({ A, Y, cam, people }), { puff, settle } = makePuff(scene, Y), { enter, sliding, leaping, leave, going, key } = makeRide({ A, Y, made }),
     { goIn, sucked, squeezing, popping } = makeInOut({ A, Y, made, rcam, vents, doors: { done, keep, isOpen }, puff, enter }),
     { small, look, cut, uncut } = makeView({ A, Y, made, cam, rcam, people });
 
@@ -51,26 +51,26 @@ export function makeMice(A) {
   // dt: real seconds. act: whether the game's running (not paused)
   function step(dt, act) {
     settle(dt); Y.fade = damp(Y.fade, 0, 7, dt); near(dt);
+    if (made.hud) made.hud.frame(dt, Y.state === 'mouse' || Y.state === 'leap' ? Y.m : null, act);
     if (Y.state === 'out') return;
     if (!act && Y.state !== 'pop') dt = 0;
     if (Y.state === 'suck') sucked(dt);
     if (Y.state === 'mouse') sliding(dt, act && dt > 0);
     if (Y.state === 'leap') leaping(dt);
-    if (Y.state === 'squeeze') squeezing(dt);
+    if (Y.state === 'squeeze') { if (Y.how !== 'back') going(dt); squeezing(dt); }
     if (Y.state === 'pop') popping(dt);
     if (Y.state === 'mouse' || Y.state === 'squeeze') {
       // the camera, small, and the same place on the train
       const { look, side, up } = Y.face, now = performance.now(), sh = Y.state === 'mouse' ? Y.shake : 0;
       cam.position.set(...Y.eye);
       cam.quaternion.setFromRotationMatrix(basis.makeBasis(v3(side), v3(up), v3(look).negate()));
-      // (leaning over tips the world, and turns your head into the bend)
+      // (a hard landing shakes it)
       if (Y.state === 'mouse') cam.quaternion.multiply(lie.setFromEuler(E.set(Math.sin(now * 0.071) * sh * 0.012 - Y.sink * 0.12, -Y.roll * 1.15,
         -Y.roll + Math.sin(now * 0.053) * sh * 0.014)));
       // (P.x: nobody on the train takes you for somebody standing in their way)
       rcam.p.copy(real(Y.eye, Y.k)); rcam.q.copy(cam.quaternion); rcam.fov = Y.wide; P.z = rcam.p.z; P.x = 60;
-      made.ride.draw.update(dt, Y.eye, Y.state === 'mouse' ? Y.m.v : [0, 0, 0], Y.m.s, Y.m.way !== 'main', made.snd && made.ride.theme.sound === 'techno'
-        ? { beat: made.snd.beat, bar: made.snd.bar } : { beat: 0.5 + 0.5 * Math.sin(performance.now() / 150), bar: 0 }, (v) => made.snd && made.snd.squeak(v));
-      paws(dt, made.self, Y, cam, rcam.fov);
+      made.ride.draw.update(dt, Y.eye, Y.state === 'mouse' ? made.self.stage.localToWorld(v3(Y.m.v)).sub(made.self.stage.position).toArray() : [0, 0, 0], Y.m.s, Y.m.way !== 'main', made.snd && made.ride.theme.sound === 'techno'
+        ? { beat: made.snd.beat, bar: made.snd.bar } : { beat: 0.5 + 0.5 * Math.sin(performance.now() / 150), bar: 0 }, (v) => made.snd && made.snd.squeak(v), made.self.stage.localToWorld(made.self.rider.root.position.clone().setY(made.self.rider.root.position.y + 1.5)).toArray());
     }
     if (Y.state === 'leap') { P.z = made.leap.at.z; P.x = 60; rcam.fov = made.leap.fov; }
   }
@@ -107,6 +107,8 @@ export function makeMice(A) {
       return made.guide;
     }, get leap() {
       return made.leap;
+    }, get hud() {
+      return made.hud;
     }, isOpen, goIn, make: made.make, music: made.music, enter, leave, get sound() {
       return made.snd;
     },
@@ -127,13 +129,13 @@ export function makeMice(A) {
       return Y.state === 'leap' ? 1 - made.leap.slow : 0;
     },
     help: () => (Y.state === 'mouse'
-      ? 'look where you want to go &nbsp; <b>A</b> <b>D</b> carve &nbsp; <b>Space</b> hop &nbsp; <b>W</b> faster &nbsp; <b>S</b> brake &nbsp; <b>Q</b> back out'
+      ? '<b>W</b> push &nbsp; <b>A</b> <b>D</b> steer, spin &nbsp; <b>Space</b> crouch and jump &nbsp; <b>arrows</b> tricks &nbsp; <b>left Shift</b> grind &nbsp; <b>E</b> two wheels &nbsp; <b>Q</b> grab &nbsp; <b>X</b> back out'
       : ''),
-    key(e) { if (e.code === 'Space') Y.tap = 0.16; if (e.code === 'KeyQ' && Y.state === 'mouse') leave('back'); },
+    key,
     mouse(e) {
       if (Y.state === 'out') return false;
       const s = 0.0022 * settings.mouse;
-      if (Y.state === 'mouse') { Y.yaw -= e.movementX * s; Y.pitch = clamp(Y.pitch - e.movementY * s, -1.45, 1.45); }
+      if (Y.state === 'mouse') { Y.looked = 0; Y.yaw = clamp(Y.yaw - e.movementX * s, -2.6, 2.6); Y.pitch = clamp(Y.pitch - e.movementY * s, -0.8, 0.6); }
       return true;
     },
     place(rc) { if (Y.state === 'out') return; if (Y.state === 'leap') { made.leap.place(rc); return; } rc.position.copy(rcam.p); rc.quaternion.copy(rcam.q); },
@@ -142,10 +144,10 @@ export function makeMice(A) {
     // the sounds, each frame
     hear() {
       if (!made.snd) return;
+      if (made.wheels) made.wheels.frame(Y.state === 'mouse' && A.running() ? Y.m : null, 1 / 60);
       const s = Y.state === 'mouse', leap = Y.state === 'leap', tune = made.music.has(Y.k);
-      made.music.frame({ snd: A.snd(), k: Y.k, on: s || leap, speed: Y.speed, air: s ? Y.m.air : 0, leap: leap ? made.leap.t : -1, quiet: !A.running() });
-      made.snd.frame({ on: s || Y.state === 'leap', speed: s ? Y.speed : 0, slide: s ? Y.slide * clamp(Y.m.press, 0.4, 2.4) : 0, skid: s && Y.m.on ? Y.m.skid
-        : 0, song: made.ride && !tune && made.ride.theme.sound, k: s ? (Y.m.way === 'main' ? Y.m.s / made.ride.track.main.len : 0.5) : 0.6,
+      made.music.frame({ snd: A.snd(), k: Y.k, on: s || leap, speed: Y.speed, air: s && Y.m.mode === 'air' ? Y.m.air : 0, leap: leap ? made.leap.t : -1, quiet: !A.running() });
+      made.snd.frame({ on: s || Y.state === 'leap', speed: s ? Y.speed : 0, song: made.ride && !tune && made.ride.theme.sound, k: s ? (Y.m.way === 'main' ? Y.m.s / made.ride.track.main.len : 0.5) : 0.6,
         slow: Y.state === 'leap' ? made.leap.slow : 1, quiet: !A.running(), vent: whistle, ventAt: nearest ? IN[nearest].p : null });
     },
   };
