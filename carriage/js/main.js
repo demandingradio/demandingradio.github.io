@@ -220,7 +220,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) { keys.add(e.code); return; }
   keys.add(e.code);
   if (snd) snd.a.resume();
-  if (lib && lib.key(e.code)) { updateHelp(); return; }          // a book open in your hands (or R to open the one you carry)
+  if (lib && !(atTV() && !reading()) && lib.key(e.code)) { updateHelp(); return; }          // a book open in your hands (or R to open the one you carry)
   if (atTV()) { tv.key(e.code); return; }
   if (hand.key(e.code)) return;
   if (e.code === 'KeyE' && focus) focus = findAct();              // (as you're looking now)
@@ -420,7 +420,7 @@ async function boot() {
         if (hand.G.at === 'hand') y.add('gameboy');
         if (use.holding()) y.add('food');
         if (use.dripping()) y.add('wet');
-        if (keys.has('KeyT')) y.add('fast'); for (const s of you.states()) y.add(s); return y; } };
+        if (keys.has('KeyT') && !atTV()) y.add('fast'); for (const s of you.states()) y.add(s); return y; } };
     try { cast = await makeCast({ ...ctx, june: () => wife, snd: () => snd }); } catch (err) { console.warn('no crew:', err); cast = null; }
     wife = await makeJune({ ...ctx, quiet: () => !!(cast && cast.busy()), cast: () => cast, snd: () => snd, bookTitle: () => (lib && lib.carrying !== null ? lib.books[lib.carrying].w.title : books && books.carrying ? books.carrying.title || (books.title && books.title()) : null), fov: () => cam.fov });
     tables = layTables(scene, train); laid = scene.children[scene.children.length - 1];
@@ -528,7 +528,7 @@ function frame(ms) {
   // the train: steady, with a slow breathing in speed
   speed = speedHold !== null ? speedHold : 31 + Math.sin(t * 0.021) * 2.5;
   travelAbs += speed * dt;
-  const dh = dt / 180 * (keys.has('KeyT') && handsFree() ? 40 : 1);
+  const dh = dt / 180 * (keys.has('KeyT') && handsFree() && !atTV() ? 40 : 1);
   hours = (hours + dh) % 24;
   weather.update(dh, hours);
   if (started && !crash) { journey.update(dt); if (wife) ratings.day(wife.mem.day); }

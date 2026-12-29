@@ -8,7 +8,7 @@
   best times, a ghost for each course and the options.
 - The memory card is shared by all three games and kept in this browser (localStorage `carriage-ps1-card1`).
 
-- `heavenbreak.exe`: HEAVENBREAK, a fighting game written for the original PlayStation (MIPS R3000, 2 MB RAM,
+- `heavenbreak-2.exe`: HEAVENBREAK, a fighting game written for the original PlayStation (MIPS R3000, 2 MB RAM,
   1 MB video memory, no floating point). It is built with PSn00bSDK; the source and tools live outside this site,
   in a separate project folder.
 - `ejs/`: EmulatorJS 4.2.3 (https://github.com/EmulatorJS/EmulatorJS, GPL-3.0), with its PlayStation core,
@@ -19,7 +19,7 @@
 ## Stage photographs
 
 Each stage's backdrop is made from real photographs, shrunk to PlayStation size and 256 colours, as 1990s
-fighters did it. Floors are Poly Haven textures (CC0: marble_tiles, dark_wooden_planks, large_sandstone_blocks_01,
+fighters did it. Each floor is a design of its own laid over a Poly Haven texture (CC0: marble_tiles, dark_wooden_planks, large_sandstone_blocks_01,
 cobblestone_large_01, mossy_cobblestone, sparse_grass). The photographs, all from Wikimedia Commons:
 
 - Mount Olympus: "Temple of Zeus Olympian, Athens, Greece" by Jebulon (CC0); "Breaking Line" by Valiant Art (CC BY 3.0)

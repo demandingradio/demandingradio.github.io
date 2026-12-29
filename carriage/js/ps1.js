@@ -169,20 +169,21 @@ export function buildCable(points) {
 // RetroPad numbers, as EmulatorJS's PlayStation core takes them
 const PAD = { cross: 0, square: 1, select: 2, start: 3, up: 4, down: 5, left: 6, right: 7, circle: 8, triangle: 9, L1: 10, R1: 11, L2: 12, R2: 13 };
 // HEAVENBREAK's buttons: square, triangle, R1 the three punches; cross, circle, R2 the three kicks
+// (the keys are the ones the ePSXe emulator starts with, and Enter as a second START)
 export const PSKEY = {
-  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
-  KeyU: 'square', KeyI: 'triangle', KeyO: 'R1', KeyJ: 'cross', KeyK: 'circle', KeyL: 'R2',
-  Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select', Backspace: 'select',
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  KeyZ: 'cross', KeyX: 'circle', KeyS: 'square', KeyD: 'triangle', KeyW: 'L1', KeyR: 'R1', KeyE: 'L2', KeyT: 'R2',
+  KeyV: 'start', Enter: 'start', KeyC: 'select',
 };
 
 // ---------- the discs and the memory card ----------
 export const DISCS = [
-  { id: 'heavenbreak', title: 'HEAVENBREAK', url: 'ps1/heavenbreak.exe', ink: '#e8c070', paper: '#2a1638', line: 'TEN GODS. ONE THRONE.',
-    help: '<b>arrows</b> move &nbsp; <b>U</b> <b>I</b> <b>O</b> punch light, medium, heavy &nbsp; <b>J</b> <b>K</b> <b>L</b> kick &nbsp; <b>Enter</b> START<br><b>J</b> choose &nbsp; <b>K</b> back &nbsp; <b>E</b> get up' },
+  { id: 'heavenbreak', title: 'HEAVENBREAK', url: 'ps1/heavenbreak-2.exe', ink: '#e8c070', paper: '#2a1638', line: 'TEN GODS. ONE THRONE.',
+    help: '<b>arrows</b> move &nbsp; <b>S</b> <b>D</b> <b>R</b> punch light, medium, heavy &nbsp; <b>Z</b> <b>X</b> <b>T</b> kick &nbsp; <b>W</b> throw &nbsp; <b>V</b> START<br><b>Z</b> choose &nbsp; <b>X</b> back &nbsp; <b>Q</b> get up' },
   { id: 'longway', title: 'Long way', url: 'ps1/longway.zip', ink: '#f0e4c8', paper: '#23466e', line: 'a sailing story',
-    help: '<b>arrows</b> walk &nbsp; <b>J</b> OK / talk &nbsp; <b>K</b> back &nbsp; <b>hold U</b> run &nbsp; <b>Enter</b> menu<br><b>E</b> get up' },
+    help: '<b>arrows</b> walk &nbsp; <b>Z</b> OK / talk &nbsp; <b>X</b> back &nbsp; <b>hold S</b> run &nbsp; <b>V</b> menu<br><b>Q</b> get up' },
   { id: 'gusto', title: 'GUSTO', url: 'ps1/gusto.zip', ink: '#ffb43c', paper: '#1667b4', line: 'a sailing race',
-    help: '<b>&larr; &rarr;</b> steer &nbsp; <b>hold O</b> carve, let go to boost &nbsp; <b>U</b> use your item &nbsp; <b>&uarr; &darr;</b> in the air: a trick &nbsp; <b>Enter</b> pause<br><b>J</b> OK &nbsp; <b>K</b> back &nbsp; <b>E</b> get up' },
+    help: '<b>&larr; &rarr;</b> steer &nbsp; <b>hold R</b> carve, let go to boost &nbsp; <b>S</b> use your item &nbsp; <b>&uarr; &darr;</b> in the air: a trick &nbsp; <b>V</b> pause<br><b>Z</b> OK &nbsp; <b>X</b> back &nbsp; <b>Q</b> get up' },
 ];
 const CARD_KEY = 'carriage-ps1-card1', DISC_KEY = 'carriage-ps1-disc';
 const toB64 = (u8) => {

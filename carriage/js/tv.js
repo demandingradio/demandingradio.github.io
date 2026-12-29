@@ -55,7 +55,7 @@ export function makeTV({ scene, train, cam, P, toast, sfx, help, sitDown, standU
         label: () => (P.mode === 'sit' || ps.disc === i ? null : `put ${DISCS[i].title} in the console`), use: () => insertDisc(i) }))];
   }
   function key(code) {
-    if (code === 'KeyE' || code === 'KeyQ' || code === 'Space') leave();
+    if (code === 'KeyQ' || code === 'Space') leave();             // (not E: it's one of the pad's buttons)
     else if (PSKEY[code]) ps.press(PSKEY[code], true);
   }
   function keyUp(code) { if (PSKEY[code]) ps.press(PSKEY[code], false); }
