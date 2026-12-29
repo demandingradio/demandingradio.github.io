@@ -58,6 +58,7 @@ export function makeTV({ scene, train, cam, P, toast, sfx, help, sitDown, standU
     if (code === 'KeyQ' || code === 'Space') leave();             // (not E: it's one of the pad's buttons)
     else if (PSKEY[code]) ps.press(PSKEY[code], true);
   }
+  const takes = (code) => code in PSKEY || code === 'KeyQ' || code === 'Space';
   function keyUp(code) { if (PSKEY[code]) ps.press(PSKEY[code], false); }
   function wheel(e) { PSM.want = clamp(PSM.want - e.deltaY * (e.deltaMode === 1 ? 33 : 1) * 0.0012, 0, 1); }
 
@@ -99,6 +100,6 @@ export function makeTV({ scene, train, cam, P, toast, sfx, help, sitDown, standU
     set.userData.led.material = box.userData.led.material = led(on);
     PSM.k = damp(PSM.k, PSM.on && P.sit >= 1 ? 1 : 0, 3, dt); PSM.zoom = damp(PSM.zoom, PSM.want, 7, dt);
   }
-  return { ps, PSM, get on() { return PSM.on; }, acts, sit, leave, key, keyUp, wheel, lean, aim, fov, step,
+  return { ps, PSM, get on() { return PSM.on; }, acts, sit, leave, key, takes, keyUp, wheel, lean, aim, fov, step,
     helpNow: () => ps.discInfo.help + ' &nbsp; <b>wheel</b> zoom' };
 }

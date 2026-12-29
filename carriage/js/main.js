@@ -215,12 +215,13 @@ addEventListener('keydown', (e) => {
   if (mice && mice.on) { if (e.code !== 'Escape') e.preventDefault(); if (!e.repeat) mice.key(e); keys.add(e.code); if (snd) snd.a.resume(); return; }
   if (cast && cast.key(e)) { e.preventDefault(); return; }
   if (wife && wife.key(e)) { e.preventDefault(); return; }             // talking to June: the numbers choose, E goes on
-  if (use && use.key(e)) { if (snd) snd.a.resume(); return; }        // a menu open, the piano, shuffleboard, a sip
+  const pad = atTV() && !busy() && tv.takes(e.code);             // (at the console its buttons come first: not the camera, nor a book you carry)
+  if (use && !pad && use.key(e)) { if (snd) snd.a.resume(); return; }        // a menu open, the piano, shuffleboard, a sip
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code)) e.preventDefault();
   if (e.repeat) { keys.add(e.code); return; }
   keys.add(e.code);
   if (snd) snd.a.resume();
-  if (lib && !(atTV() && !reading()) && lib.key(e.code)) { updateHelp(); return; }          // a book open in your hands (or R to open the one you carry)
+  if (lib && !pad && lib.key(e.code)) { updateHelp(); return; }          // a book open in your hands (or R to open the one you carry)
   if (atTV()) { tv.key(e.code); return; }
   if (hand.key(e.code)) return;
   if (e.code === 'KeyE' && focus) focus = findAct();              // (as you're looking now)
