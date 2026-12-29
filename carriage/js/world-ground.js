@@ -6,7 +6,8 @@
 // scrolled() is for anything that slides past with the land: the ground here, and what's built on it (world-scenery.js).
 import * as THREE from '../vendor/three.module.js';
 import { CX } from './train-measure.js';
-import { FIELD_GLSL, HEIGHT_GLSL, LINE, LINE_U, WATER } from './world-line.js';
+import { FIELD_GLSL, HEIGHT_GLSL, HILL_GLSL, LINE, LINE_U, WATER } from './world-line.js';
+import { HILL_TINT } from './world-hills.js';
 
 // patch a standard material: displace by the terrain, scroll with travel
 export function scrolled(mat, opts) {
@@ -27,16 +28,25 @@ export function scrolled(mat, opts) {
 
 // ground photos (Poly Haven, CC0), loaded before the world is built
 export async function loadGround(base = 'tex/') {
-  const names = ['grass', 'meadow', 'soil', 'stubble', 'ballast', 'verge', 'turf', 'litter', 'aerial'];
+  const names = ['grass', 'soil', 'stubble', 'ballast', 'verge', 'turf', 'litter', 'aerial'];
   const L = new THREE.TextureLoader(), tex = {}, averages = fetch(base + 'means.json').then((r) => r.json());
-  const [means] = await Promise.all([averages, ...names.map((n) => new Promise((ok, bad) => L.load(base + n + '.jpg', (t) => {
+  const [means, walls] = await Promise.all([averages, loadWalls(base), ...names.map((n) => new Promise((ok, bad) => L.load(base + n + '.jpg', (t) => {
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; tex[n] = t; ok();
   }, undefined, bad)))]);
-  return { tex, means };
+  return { tex, means, walls };
+}
+
+// what the houses are made of: seven photographs (Poly Haven, CC0) in one strip, laid one behind another on the card: plaster, clay tiles,
+// slates, brick, stone, boards, thatch
+async function loadWalls(base) {
+  const S = 512, N = 7, im = new Image(); im.src = base + 'walls.webp'; await im.decode();
+  const c = document.createElement('canvas'); c.width = S; c.height = S * N; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const t = new THREE.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, S, S * N).data.buffer), S, S, N); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
 // one big sheet, dense near the track and sparse far away
-export function makeGround(world, GR, travel, blurLen) {
+export function makeGround(world, GR, travel, blurLen, photo) {
   const NX = 220, NZ = 260, XMAX = 6000, ZH = 3200;
   const pos = new Float32Array((NX + 1) * (NZ + 1) * 3), idx = [];
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
@@ -57,20 +67,22 @@ export function makeGround(world, GR, travel, blurLen) {
       land(zw); float hl = ground(position.x, zw), hc = surface(hl); vWat = vec2(hl, wetM);
       float hx = surface(ground(position.x + e, zw)), hz = surface(ground(position.x, zw + e));
       vec3 objectNormal = normalize(vec3(-(hx - hc) / e, 1.0, -(hz - hc) / e));`,
-    vertex: `vec3 transformed = vec3(position.x, hc, position.z); vW = vec3(position.x, hc, zw);`,
+    vertex: `vec3 transformed = vec3(position.x, hc - under(position.x, zw), position.z); vW = vec3(position.x, hc, zw);`,
     uniforms: {
-      blurLen, tGrass: { value: GR.tex.grass }, tMeadow: { value: GR.tex.meadow }, tSoil: { value: GR.tex.soil }, tStubble: { value: GR.tex.stubble },
+      blurLen, tPhoto: { value: photo }, tGrass: { value: GR.tex.grass }, tSoil: { value: GR.tex.soil }, tStubble: { value: GR.tex.stubble },
         tVerge: { value: GR.tex.verge }, tTurf: { value: GR.tex.turf }, tLitter: { value: GR.tex.litter }, tAerial: { value: GR.tex.aerial },
-      mGrass: { value: mv('grass') }, mMeadow: { value: mv('meadow') }, mSoil: { value: mv('soil') }, mStubble: { value: mv('stubble') },
+      mGrass: { value: mv('grass') }, mSoil: { value: mv('soil') }, mStubble: { value: mv('stubble') },
         mVerge: { value: mv('verge') }, mTurf: { value: mv('turf') }, mLitter: { value: mv('litter') }, mAerial: { value: mv('aerial') },
     },
-    fhead: `varying vec3 vW; varying vec2 vWat; uniform float travel; uniform float blurLen; uniform highp sampler2D tReg; uniform float leg; float isWater;
+    fhead: `#define HILL_TINT vec3(${HILL_TINT.join()})
+      varying vec3 vW; varying vec2 vWat; uniform float travel; uniform float blurLen; uniform highp sampler2D tReg; uniform sampler2D tPhoto; uniform float leg;${HILL_GLSL}
+      float isWater, grassy;
       vec4 reg(float z, float row){ return textureLod(tReg, vec2((z / 128.0 + leg * 64.0 + 0.5) / ${(LINE / 128).toFixed(1)}, (row + 0.5) / 3.0), 0.0); }
       ${FIELD_GLSL}
-      uniform sampler2D tGrass, tMeadow, tSoil, tStubble, tVerge, tTurf, tLitter, tAerial; uniform vec3 mGrass, mMeadow, mSoil, mStubble, mVerge, mTurf, mLitter, mAerial;
-      float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-        return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+      uniform sampler2D tGrass, tSoil, tStubble, tVerge, tTurf, tLitter, tAerial; uniform vec3 mGrass, mSoil, mStubble, mVerge, mTurf, mLitter, mAerial;
+      // (the patchiness of the land comes from three spare channels of the clouds' noise: weather.js, makeNoise)
+      float vn(vec2 p){ vec2 i = floor(p), f = p - i; f = f*f*(3.0-2.0*f); return textureLod(tNoise, (i + f + 0.5) / 256.0, 0.0).g; }
+      float dist;
       // a photo sample, normalised by the photo's average colour, smeared along the track by speed:
       // stretching the texture lookup's footprint along z makes the hardware average along the motion
       vec2 gX, gY; float bl;
@@ -90,8 +102,9 @@ export function makeGround(world, GR, travel, blurLen) {
       // the same photo laid with no grid: the ground is cut into hexagonal patches, each taking the photo
       // shifted and turned at random, blended softly at the seams (after Mikkelsen's hex-tiling). The blend
       // keeps the photo's own contrast, so the seams don't look washed out.
-      vec2 hh2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+      vec2 hh2(vec2 p){ return texelFetch(tNoise, ivec2(p) & 255, 0).gb; }
       vec3 hexPh(sampler2D t, vec3 m, vec2 p, float sc){
+        float gone = smoothstep(170.0, 260.0, dist); if (gone >= 1.0) return vec3(1.0);      // (too far off for the photo's own detail to show)
         vec2 uv = p / sc, gx = gX / sc, gy = gY / sc;
         gx.y += bl / sc * (gx.y >= 0.0 ? 1.0 : -1.0);
         vec2 st = uv * 1.7;
@@ -103,19 +116,21 @@ export function makeGround(world, GR, travel, blurLen) {
         w = pow(max(w, 0.0), vec3(5.0)); w /= dot(w, vec3(1.0));
         vec3 acc = vec3(0.0);
         for (int i = 0; i < 3; i++) {
+          float wi = i == 0 ? w.x : (i == 1 ? w.y : w.z); if (wi < 0.04) { acc += wi; continue; }   // (a patch that hardly shows isn't read)
           vec2 v = i == 0 ? v1 : (i == 1 ? v2 : v3);
           vec2 h = hh2(v);
           float a = h.x * 6.2831853, ca = cos(a), sa = sin(a);
           mat2 R = mat2(ca, -sa, sa, ca);
           vec3 c = textureGrad(t, R * uv + h * 7.31, R * gx, R * gy).rgb / m;
-          acc += c * (i == 0 ? w.x : (i == 1 ? w.y : w.z));
+          acc += c * wi;
         }
         // the plain blend of three patches is greyer than any one of them: give the contrast back
         // (and a touch more, for the crispness the old two-layer version had)
-        float k = inversesqrt(dot(w, w)) * 1.3;
-        return max(vec3(1.0) + (acc - vec3(1.0)) * k, vec3(0.0));
+        float k = inversesqrt(dot(w, w)) * (dist < 60.0 ? 1.9 - dist * 0.01 : 1.3);
+        acc -= vec3(1.0); acc = mix(vec3(dot(acc, vec3(0.3, 0.6, 0.1))), acc, 0.45);         // (more light and dark than colour, or grass goes speckled)
+        return max(vec3(1.0) + acc * k * (1.0 - gone), vec3(0.0));
       }
-      float fbm(vec2 p){ float a = 0.5, r = 0.0; for (int i = 0; i < 4; i++) { r += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.5; } return r / 0.9375; }
+      float fbm(vec2 p){ return textureLod(tNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 32.0, 0.0).a; }
       // big changes of shade across a field, taken from a drone photo of a real hillside (90 m across),
       // crossed with a turned copy at another scale so it never visibly repeats: lightness and warmth only
       vec2 macroLW(vec2 p){
@@ -133,12 +148,12 @@ export function makeGround(world, GR, travel, blurLen) {
         vec2 wp = p + 30.0 * vec2(vn(p * 0.008 + seed), vn(p * 0.008 + seed + 4.7));
         float d = smoothstep(0.42, 0.62, fbm(wp * 0.03 + seed * 11.0) + (0.5 - lush) * 0.5);
         vec3 c = vec3(0.0);
-        if (d < 0.98) c += (1.0 - d) * vec3(0.058, 0.100, 0.024) * hexPh(tGrass, mGrass, p, 2.6);
-        if (d > 0.02) c += d * vec3(0.072, 0.094, 0.030) * hexPh(tTurf, mTurf, p, 3.1);
+        if (d < 0.98) c += (1.0 - d) * vec3(0.074, 0.106, 0.030) * hexPh(tGrass, mGrass, p, 2.6);
+        if (d > 0.02) c += d * vec3(0.076, 0.100, 0.028) * hexPh(tTurf, mTurf, p, 3.1);
         // mottling a few metres across (thicker and thinner grass, a damp patch): what makes a field
         // look rich from the window once the photo's own detail is too small to see
         float m1 = fbm(p * 0.11 + seed * 3.0), m2 = vn(p * 0.045 + seed * 5.0);
-        c *= 0.62 + 0.76 * m1;
+        c *= 0.5 + 0.92 * m1;
         c *= mix(vec3(1.0), vec3(1.18, 1.06, 0.8), smoothstep(0.55, 0.85, m2));
         return c;
       }`,
@@ -146,7 +161,7 @@ export function makeGround(world, GR, travel, blurLen) {
       {
         vec2 p = vW.xz;
         gX = dFdx(p); gY = dFdy(p);
-        float dist = length(vW.xz - vec2(0.0, travel));
+        dist = length(vW.xz - vec2(0.0, travel)); grassy = 0.0;
         bl = blurLen * (1.0 - smoothstep(25.0, 90.0, dist));
         // fields: a patchwork of parcels with hedgerows between them
         vec2 cell = vec2(96.0, 128.0);
@@ -161,14 +176,15 @@ export function makeGround(world, GR, travel, blurLen) {
         vec3 fc = vec3(0.012, 0.028, 0.030);       // the dark bed under deep water, where nothing of the land shows
         if (isWater < 1.0) {
         if (r < 0.34)      fc = grassland(p, r2 * 7.0, 0.65);                                       // pasture
-        else if (r < 0.46) fc = mix(grassland(p, r2 * 7.0, 0.2), vec3(0.080, 0.100, 0.032) * hexPh(tMeadow, mMeadow, p, 3.2), 0.55);   // meadow
+        else if (r < 0.46) fc = mix(grassland(p, r2 * 7.0, 0.2), vec3(0.080, 0.102, 0.028) * hexPh(tTurf, mTurf, p, 3.2), 0.55);   // meadow
         else if (r < 0.64) fc = vec3(0.330, 0.255, 0.120) * hexPh(tStubble, mStubble, p, 2.4)         // stubble, in rows
                               * (0.94 + 0.06 * rowsF((vW.x * 0.6 + vW.z) * 2.6, 2.6));
-        else if (r < 0.79) fc = vec3(0.048, 0.094, 0.020) * hexPh(tGrass, mGrass, p, 1.8)              // young crop, drilled rows
+        else if (r < 0.79) fc = vec3(0.064, 0.098, 0.030) * hexPh(tGrass, mGrass, p, 1.8)              // young crop, drilled rows
                               * (0.92 + 0.08 * rowsF(vW.z * 9.0 * (0.5 + r2) + r2 * 6.0, 9.0 * (0.5 + r2)));
-        else if (r < 0.95) fc = vec3(0.105, 0.068, 0.042) * hexPh(tSoil, mSoil, p, 2.2)                // ploughed
+        else if (r < 0.95) fc = vec3(0.108, 0.076, 0.052) * hexPh(tSoil, mSoil, p, 2.2)                // ploughed
                               * (0.85 + 0.15 * rowsF((vW.x + vW.z * 0.15) * 3.1, 0.465));
-        else               fc = mix(vec3(0.43, 0.38, 0.035), vec3(0.06, 0.1, 0.02), 0.25) * hexPh(tGrass, mGrass, p, 2.0).g;   // rapeseed
+        else               fc = mix(vec3(0.075, 0.1, 0.03), vec3(0.36, 0.31, 0.045), smoothstep(0.2, 0.75, fbm(p * 0.35) + 0.0012 * dist)) * hexPh(tGrass, mGrass, p, 2.0).g;   // rapeseed
+        grassy = r < 0.46 || (r >= 0.64 && r < 0.79) || r >= 0.95 ? 1.0 : 0.0;
         // big soft variation inside each field (wetter, thinner patches)
         fc *= 0.9 + 0.2 * vn(p * 0.02 + r * 9.0);
         { vec2 lw = macroLW(p); float k = r < 0.46 || (r >= 0.64 && r < 0.79) ? 1.0 : 0.5;
@@ -185,7 +201,7 @@ export function makeGround(world, GR, travel, blurLen) {
           fc = mix(fc, mo, mk);
         }
         // hedgerows and field margins
-        float hk = smoothstep(0.05, 0.5, A.z) * (1.0 - A.x);
+        float hk = smoothstep(0.05, 0.5, A.z) * (1.0 - A.x) * smoothstep(15.0, 24.0, vW.x);
         if (hk > 0.0 && edge < 6.0) {
           // under the hedges: grass with twigs and fallen leaves
           float lk = (1.0 - smoothstep(2.0, 5.0, edge + (vn(p * 0.3) - 0.5) * 2.0)) * hk;
@@ -193,11 +209,22 @@ export function makeGround(world, GR, travel, blurLen) {
           fc = mix(fc, vec3(0.03, 0.05, 0.015), (1.0 - smoothstep(0.8, 2.4, edge)) * 0.9 * hk);
         }
         // the line's own cutting: stony verge, then rough grass
-        if (vW.x < 16.0) fc = mix(vec3(0.085, 0.07, 0.05) * hexPh(tVerge, mVerge, p, 1.6), fc, smoothstep(7.0, 16.0, vW.x));
+        if (vW.x < 14.0) { float on = vW.x + (vn(p * 0.35) - 0.5) * 2.4; grassy = max(grassy, 1.0 - smoothstep(9.0, 14.0, on));
+          fc = mix(vec3(0.066, 0.080, 0.030) * hexPh(tTurf, mTurf, p, 2.7) * (0.75 + 0.5 * vn(p * 0.5)), fc, smoothstep(9.0, 14.0, on));
+          if (on < 7.6) fc = mix(vec3(0.095, 0.082, 0.062) * hexPh(tVerge, mVerge, p, 1.6), fc, smoothstep(5.6, 7.6, on)); }
+        // toward the real hills the fields give way to the photograph that lies over them
+        float rh = 0.0; if (vW.x > 850.0) { vec4 H = hillIn(vW.z); rh = smoothstep(860.0, 1240.0, vW.x + (vn(p * 0.02) - 0.5) * 160.0) * H.x;
+          if (rh > 0.0) fc = mix(fc, hillRead(vW.x, H).rgb * HILL_TINT * (0.75 + 0.5 * fbm(p * 0.09)), rh); }
         // higher up: rock, then snow
-        float alt = vW.y + A.w * 330.0 * smoothstep(8.0, 60.0, vW.x);
-        float rk = alt > 40.0 ? smoothstep(90.0, 240.0, alt + vn(p * 0.01) * 50.0) : 0.0;
-        if (rk > 0.0) fc = mix(fc, vec3(0.16, 0.15, 0.13) * ph2(tAerial, mAerial, p, 18.0) * (0.75 + 0.5 * vn(p * 0.004)), rk);
+        float alt = (vW.y + A.w * 330.0 * smoothstep(8.0, 60.0, vW.x)) * (1.0 - rh);
+        // (hills with no photograph of their own borrow from the same one: its woods and pastures lower down, its crags on top)
+        float rk = alt > 40.0 ? smoothstep(55.0, 110.0, alt + vn(p * 0.02) * 40.0) : 0.0, fr = smoothstep(220.0, 520.0, dist);
+        if (rk > 0.0) { vec2 w2 = abs(fract(p / vec2(3200.0, 8200.0)) * 2.0 - 1.0);
+          vec3 lo = textureLod(tPhoto, vec2(0.02 + 0.26 * w2.x, w2.y), 1.0).rgb, hi = textureLod(tPhoto, vec2(0.62 + 0.3 * w2.x, w2.y), 1.0).rgb;
+          lo = mix(lo, hi, smoothstep(170.0, 300.0, alt + (vn(p * 0.012) - 0.5) * 90.0)) * HILL_TINT;
+          // (close to, that photograph is too coarse: bare rock and scree there)
+          if (fr < 1.0) lo = mix(vec3(0.16, 0.15, 0.13) * ph2(tAerial, mAerial, p, 18.0) * (0.75 + 0.5 * vn(p * 0.004)), lo, fr);
+          fc = mix(fc, lo, rk); grassy *= 1.0 - rk; }
         if (alt > 230.0) fc = mix(fc, vec3(0.8, 0.82, 0.86), smoothstep(330.0, 420.0, alt + vn(p * 0.01) * 60.0 + (vn(p * 0.09) - 0.5) * 60.0 * A.w));
         // the water's edge: wet sand and shingle, then the bed going down dark
         if (vWat.y > 0.02) {

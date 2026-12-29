@@ -33,13 +33,13 @@ export const SKY_U = {
   fogK: { value: 0 }, mistD: { value: 0 }, mistCol: { value: new THREE.Color() },
   // cloud shadows on the ground, wet ground, lying snow
   tNoise: { value: null }, wTravel: { value: 0 }, csAmt: { value: 0 }, csTh: { value: 1 }, csShift: { value: new THREE.Vector2() }, csHere: { value: 1 },
-  wetK: { value: 0 }, snowK: { value: 0 }, waveT: { value: 0 },
+  wetK: { value: 0 }, snowK: { value: 0 }, lift: { value: new THREE.Vector3(1, 1, 1) }, waveT: { value: 0 },
 };
 const SKY_GLSL = `
 uniform sampler2D skyA, skyB, cloudTex, tNoise; uniform vec2 skyRot, skyMul; uniform float skyMix, skyBelow;
 uniform vec3 sunDirW, sunColW; uniform float hazeDens, hazeFar, hazeDark;
 uniform float cloudRot, cover, ovc, ovcThick, fogK, mistD; uniform vec3 cloudSun, cloudAmb, ovcCol, mistCol;
-uniform float waveT, wTravel, csAmt, csTh, csHere, wetK, snowK; uniform vec2 csShift;
+uniform vec3 lift; uniform float waveT, wTravel, csAmt, csTh, csHere, wetK, snowK; uniform vec2 csShift;
 vec2 skyUv(vec3 d, float rot){
   float el = asin(clamp(d.y, -1.0, 1.0));
   float az = atan(d.z, d.x) - rot;
@@ -57,9 +57,9 @@ vec3 skyClear(vec3 d, float lod){
 // by the sunset. Cumulus: bright where the sun is on it, a silver edge toward the sun, dark bellies.
 vec3 cloudsOver(vec3 c, vec3 d, vec3 cm){
   float g = max(dot(d, sunDirW), 0.0);
-  float ca = smoothstep(1.0 - cover * 1.05, 1.35 - cover * 1.05, cm.r);
+  float ca = smoothstep(1.0 - cover * 1.15, 1.5 - cover * 1.15, cm.r);
   float sh = clamp(cm.g * 2.0, 0.0, 2.0);
-  vec3 lit = cloudSun * 0.2 * mix(0.3, 1.3, clamp((sh - 0.45) / 1.1, 0.0, 1.0)) * (1.0 + (pow(g, 10.0) * 3.0 + pow(g, 60.0) * 6.0) * (1.0 - cm.r))
+  vec3 lit = cloudSun * 0.16 * mix(0.22, 1.3, clamp((sh - 0.45) / 1.1, 0.0, 1.0)) * (1.0 + (pow(g, 10.0) * 3.0 + pow(g, 60.0) * 6.0) * (1.0 - cm.r))
            + cloudAmb * (0.75 + 0.35 * sh);
   lit *= 1.0 - 0.7 * ovc;
   c = mix(c, lit, ca);
@@ -76,17 +76,26 @@ vec3 skyAt(vec3 d, float lod){
 // patch toward the sun (light scattered forward by haze)
 vec3 hazeCol(vec3 d){
   vec3 h = normalize(vec3(d.x, clamp(d.y, 0.035, 0.25), d.z));
-  vec3 c = skyAt(h, 6.0);
+  // (the clouds only as a whole: air in front of a hill doesn't take the shape of a cloud behind it)
+  vec3 c = cloudsOver(skyClear(h, 6.0), h, textureLod(cloudTex, vec2(0.5, skyUv(h, cloudRot).y), 9.0).rgb);
+  // when the sun's down behind a hill, the hill hides its blaze: only a broad glow is left in the air this side of it
+  { float broad = 1.05 * dot(skyClear(h, 8.5), vec3(0.25, 0.5, 0.25)), l = dot(c, vec3(0.25, 0.5, 0.25)), over = max(0.0, l / max(broad, 1e-5) - 1.0); c *= mix(1.0, (1.0 + over / (1.0 + 4.0 * over)) / (1.0 + over), 1.0 - smoothstep(0.25, 0.5, sunDirW.y)); }
+  // by day the sky goes pale toward the land: miles of sunlit air, whiter than what's overhead
+  float pale = (1.0 - ovc) * smoothstep(0.02, 0.3, sunDirW.y) * (1.0 - fogK), lu = dot(c, vec3(0.25, 0.5, 0.25));
+  c = mix(c, lu * vec3(1.6, 2.1, 2.75), 0.75 * pale);
   float g = max(dot(normalize(vec3(d.x, max(d.y, 0.0), d.z)), sunDirW), 0.0);
-  c += sunColW * (pow(g, 6.0) * 0.08 + pow(g, 40.0) * 0.12) * (1.0 + fogK * 2.0);
+  c += sunColW * (pow(g, 6.0) * 0.08 * mix(0.35, 1.0, smoothstep(0.1, 0.4, sunDirW.y)) + pow(g, 40.0) * 0.12 * smoothstep(0.1, 0.4, sunDirW.y)) * (1.0 + fogK * 2.0);
   return c;
 }
+#ifdef HAZE0
+varying vec3 vHazeC;                                       // (the air's colour, worked out at each corner: it changes slowly)
 vec3 applyHaze(vec3 col, vec3 dirW, float dist, float hW){
-  // denser near the ground, thinner up the mountains (fog lies lower still)
-  float dens = hazeDens * exp(-max(hW, 0.0) / mix(900.0, 300.0, fogK));
-  float T = exp(-dist * dens);
-  T *= 1.0 - smoothstep(3600.0, 5800.0, dist) * hazeFar;   // the far edge of the world melts into the sky
-  col = mix(hazeCol(dirW) * (1.0 - hazeDark), col, T);
+  // denser near the ground, thinner up the mountains (fog lies lower still). Air takes the blue out of what's behind it first, and
+  // gives back its own, so far hills go blue (in fog and rain, which are only water, every colour goes alike)
+  float thin = max(hW, 0.1) / mix(2200.0, 300.0, fogK), dens = hazeDens * CRISP * mix(exp(-thin), (1.0 - exp(-thin)) / thin, fogK);      // (in fog, a peak is seen through the thick of it)
+  vec3 T = exp(-dist * dens * mix(vec3(2.0, 2.6, 3.5), vec3(1.0), clamp((hazeDens - 0.0003) * 2500.0, 0.0, 1.0)));
+  T *= 1.0 - smoothstep(HAZE0, HAZE1, dist) * hazeFar;     // the far edge of the world melts into the sky
+  col = mix(vHazeC, col, T);
   // mist lying in the fields: a layer thickest at the ground, gone a few tens of metres up
   if (mistD > 0.0) {
     float y0 = -1.6, Hm = 9.0, yc = cameraPosition.y - y0, yp = hW - y0;
@@ -96,6 +105,7 @@ vec3 applyHaze(vec3 col, vec3 dirW, float dist, float hW){
   }
   return col;
 }
+#endif
 // how much of the sun gets through the clouds here (1 = all of it), relative to where the train is now:
 // the sunlight itself is already set for the train's spot
 float cloudLit(vec2 pg){
@@ -117,16 +127,20 @@ export function hazy(mat) {
   if (mat.userData.hazy) return mat;   // a material shared by several meshes is patched once
   mat.userData.hazy = true;
   const ud = mat.userData, prev = mat.onBeforeCompile, patch = Object.hasOwn(mat, 'onBeforeCompile') ? ud.patch || mat.uuid : 'none';
-  const key = 'hazy' + numberOf([ud.noSnow, ud.snowLo, ud.snowHi, ud.snowMax, ud.matte, ud.wets, ud.ground, ud.water, patch].join('|'));
+  const key = 'hazy' + numberOf([ud.noSnow, ud.snowLo, ud.snowHi, ud.snowMax, ud.matte, ud.wets, ud.ground, ud.water, ud.leaves, ud.far, patch].join('|'));
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
     Object.assign(sh.uniforms, SKY_U);
     const wpos = `vec3 vdirW = transpose(mat3(viewMatrix)) * (-vViewPosition); vec3 posW = cameraPosition + vdirW; vec2 pG = vec2(posW.x, posW.z + wTravel);`;
-    let f = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SKY_GLSL);
+    // (the real hills are the skyline: nothing lies behind them for their far side to melt into)
+    const reach = ud.far ? '#define HAZE0 6200.0\n#define HAZE1 7800.0\n#define CRISP 0.8\n' : '#define HAZE0 3600.0\n#define HAZE1 5800.0\n#define CRISP 1.0\n';
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SKY_GLSL + 'varying vec3 vHazeC;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvHazeC = hazeCol(normalize(transpose(mat3(viewMatrix)) * mvPosition.xyz)) * (1.0 - hazeDark);');
+    let f = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + reach + SKY_GLSL);
     // snow settles on whatever faces the sky (roofs, tops of hedges and trees, the ballast)
     if (!ud.noSnow) f = f.replace('#include <lights_physical_fragment>', `{
         ${wpos}
-        float upk = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+        float upk = ${ud.leaves ? 'snowUp' : 'dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))'};
         float sn = snowK * smoothstep(${ud.snowLo || '0.25'}, ${ud.snowHi || '0.7'}, upk + (texture2D(tNoise, pG / 6.0).r - 0.5) * 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.8, 0.84), sn * ${ud.snowMax || '0.92'});
       }
@@ -135,6 +149,17 @@ export function hazy(mat) {
       {
         ${wpos}
         float cl = cloudLit(pG);
+        ${ud.leaves || ud.ground === 'field' ? '' : 'reflectedLight.indirectDiffuse *= 1.35;'}
+        ${ud.leaves ? `// leaves let light through: the side away from the sun glows a yellower green, most of all when the sun's behind it
+          { vec3 sv = normalize((viewMatrix * vec4(sunDirW, 0.0)).xyz); float through = pow(max(dot(normalize(-vViewPosition), sv), 0.0), 5.0);
+            reflectedLight.directDiffuse += sunColW * csHere * (1.0 - hazeDark) * RECIPROCAL_PI * diffuseColor.rgb * vec3(1.2, 1.15, 0.6) * leafy * mix(0.3, 1.0, smoothstep(0.03, 0.4, sunDirW.y)) * (0.42 * clamp(0.65 - dot(normal, sv), 0.0, 1.0) + 1.1 * through);
+            reflectedLight.indirectDiffuse *= 1.75;
+            // (an animal's coat catches light all round, and the sunlit grass throws some up under it)
+            reflectedLight.directDiffuse += sunColW * csHere * (1.0 - hazeDark) * RECIPROCAL_PI * diffuseColor.rgb * vec3(0.95, 1.0, 0.8) * (1.0 - leafy) * (0.16 + 0.12 * clamp(1.0 - dot(normal, sv), 0.0, 1.0)); }` : ''}
+        ${ud.ground === 'field' ? `// and so does grass, seen toward the sun
+          { vec3 sv = normalize((viewMatrix * vec4(sunDirW, 0.0)).xyz); float through = pow(max(dot(normalize(-vViewPosition), sv), 0.0), 3.0);
+            reflectedLight.directDiffuse += sunColW * csHere * (1.0 - hazeDark) * RECIPROCAL_PI * diffuseColor.rgb * vec3(1.15, 1.15, 0.6) * grassy * (0.12 + 0.55 * through); reflectedLight.indirectDiffuse *= 1.0 + 0.5 * grassy * (1.0 - snowK); }` : ''}
+        reflectedLight.indirectDiffuse *= lift;                    // (world-light.js: in rain and at the end of the day)
         reflectedLight.directDiffuse *= cl; reflectedLight.directSpecular *= cl;
         ${ud.matte !== undefined ? `reflectedLight.directSpecular *= ${ud.matte.toFixed(3)};` : ''}
         ${ud.wets ? `float wd = 1.0 - ${ud.wets.toFixed(2)} * wetK * (1.0 - snowK);
@@ -151,7 +176,9 @@ export function hazy(mat) {
           gl_FragColor.rgb = mix(gl_FragColor.rgb, rf, fr * wetK * (1.0 - snowK) * mix(${ud.ground === 'ballast' ? '0.25' : '0.08'}, 0.55, pud)); }` : ''}
         ${ud.water ? `// lakes, rivers and the sea (world.js says where): the sky in them, broken up by ripples, and the sun's track
         if (isWater > 0.01) { vec3 posW = cameraPosition + vdir; vec2 pG = vec2(posW.x, posW.z + wTravel);
-          vec2 rp = vec2(texture2D(tNoise, pG / 9.0 + waveT * vec2(0.021, 0.013)).r - texture2D(tNoise, pG / 7.0 - waveT * vec2(0.012, 0.024) + 0.4).r, texture2D(tNoise, pG / 41.0 + waveT * vec2(0.006, -0.004)).r - 0.5);
+          vec2 q1 = mat2(0.84, -0.54, 0.54, 0.84) * pG, q2 = mat2(0.31, 0.95, -0.95, 0.31) * pG, q3 = mat2(0.62, -0.78, 0.78, 0.62) * pG;      // (each turned its own way, so no pattern shows)
+          float wind = 0.35 + 1.3 * smoothstep(0.35, 0.7, texture2D(tNoise, q3 / 530.0 + waveT * 0.0006).a);          // (and the wind comes in patches)
+          vec2 rp = wind * vec2(texture2D(tNoise, q1 / 13.0 + waveT * vec2(0.015, 0.009)).r - texture2D(tNoise, q2 / 8.3 - waveT * vec2(0.010, 0.020) + 0.4).r, texture2D(tNoise, q3 / 57.0 + waveT * vec2(0.004, -0.003)).r - 0.5);
           vec3 nW = normalize(vec3(rp.x * 0.16 + rp.y * 0.05, 1.0, rp.y * 0.12 - rp.x * 0.07)); vec3 rd = reflect(dW, nW); rd.y = abs(rd.y);
           float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(-dW, nW), 0.0, 1.0), 5.0); vec3 rf = skyAt(rd, 3.0) + sunColW * pow(max(dot(rd, sunDirW), 0.0), 500.0) * 9.0;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(gl_FragColor.rgb, rf, fr), isWater); }` : ''}
@@ -168,9 +195,10 @@ export function makeSkyDome() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { ...SKY_U, sunVis: { value: 1 } },
-    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize((modelMatrix * vec4(position, 0.0)).xyz); vec4 p = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position, 1.0)).xyz, 1.0); gl_Position = p.xyww; }`,
+    vertexShader: `${SKY_GLSL}
+      varying vec3 vDir, vAir; void main(){ vDir = normalize((modelMatrix * vec4(position, 0.0)).xyz); vAir = hazeCol(vDir); vec4 p = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position, 1.0)).xyz, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: `${SKY_GLSL}
-      uniform float sunVis; varying vec3 vDir;
+      uniform float sunVis; varying vec3 vDir, vAir;
       void main(){
         vec3 d = normalize(vDir);
         // sample with smooth derivatives (the u wrap would otherwise show a seam)
@@ -180,16 +208,21 @@ export function makeSkyDome() {
         vec3 a = textureGrad(skyA, vec2(fract(ua.x), ua.y), gx, gy).rgb * skyMul.x;
         vec3 b = textureGrad(skyB, vec2(fract(ub.x), ub.y), gx, gy).rgb * skyMul.y;
         vec3 c = mix(a, b, skyMix);
+        c = mix(c, vAir, 0.9 * exp(-max(d.y, 0.0) * 3.6) * (1.0 - ovc) * smoothstep(0.02, 0.3, sunDirW.y));
         // the sun's disc (painted out of the photos; drawn here so it sits exactly where the light comes from)
         float sd = dot(d, sunDirW);
         c += sunColW * smoothstep(0.99996, 0.999975, sd) * 2.2e3 * sunVis;
         c += sunColW * pow(max(sd, 0.0), 900.0) * 6.0 * sunVis;
-        if (cover > 0.0 || ovc > 0.0) c = cloudsOver(c, d, textureGrad(cloudTex, vec2(fract(uc.x), uc.y), gx, gy).rgb);
+        if (cover > 0.0 || ovc > 0.0) {
+          // (the photo's a little coarse for the window: its thin edges are teased out into finer wisps)
+          vec3 cm = textureGrad(cloudTex, vec2(fract(uc.x), uc.y), gx, gy).rgb; float thin = cm.r * (1.0 - cm.r) * 4.0;
+          if (thin > 0.02) cm.r += thin * 0.55 * (textureLod(tNoise, uc * vec2(17.0, 4.8), 0.0).a * 0.6 + textureLod(tNoise, uc * vec2(51.0, 14.4) + 0.3, 0.0).a * 0.4 - 0.5);
+          c = cloudsOver(c, d, cm); }
         // below the photo's horizon the ground hides it anyway; keep it the horizon's colour
-        if (d.y < -skyBelow) c = hazeCol(d);
+        if (d.y < -skyBelow) c = vAir;
         // fog closes the sky in; mist hides the horizon
-        if (fogK > 0.0) c = mix(c, hazeCol(d), fogK * (1.0 - smoothstep(0.0, 0.7, d.y) * (1.0 - fogK)));
-        if (mistD > 0.0) c = mix(c, mistCol, min(1.0, mistD * 120.0) * (1.0 - smoothstep(-0.02, 0.05, d.y)));
+        if (fogK > 0.0) c = mix(c, vAir, fogK * (1.0 - smoothstep(0.0, 0.7, d.y) * (1.0 - fogK)));
+        if (mistD > 0.0) c = mix(mistCol * (1.0 - hazeDark), c, exp(-mistD * 6.3 / max(d.y, 0.002)));      // (the same layer applyHaze lays over the land, so a hill fades into this)
         gl_FragColor = vec4(c, 1.0);
       }`,
   });

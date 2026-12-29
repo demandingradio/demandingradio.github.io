@@ -73,7 +73,7 @@ export function makeLight({ scene, world, SKY, sky, state, NIGHT, shadeK }) {
     Eov[0] *= 1 - 0.04 * v.rain; Eov[2] *= 1 + 0.05 * v.rain;
     SKY_U.cloudSun.value.setRGB(SS.sun[0] * vis, SS.sun[1] * vis, SS.sun[2] * vis);
     SKY_U.cloudAmb.value.setRGB(SS.sky[0], SS.sky[1], SS.sky[2]).multiplyScalar(1 / Math.PI);
-    SKY_U.ovcCol.value.setRGB(Eov[0], Eov[1], Eov[2]).multiplyScalar(1.05 / Math.PI);
+    SKY_U.ovcCol.value.setRGB(Eov[0], Eov[1], Eov[2]).multiplyScalar(1.05 / Math.PI * (1 + 0.45 * v.rain * (0.3 + 0.7 * v.thick) * ss(sunDir.y, -0.05, 0.25)));      // (rain clouds, as a camera set for the land beneath them has them)
     // the sky's light on things: the clear sky's, the overcast's, and in fog the sun's, scattered
     const skyIrr = [0, 1, 2].map((j) => SS.sky[j] * (1 - v.ovc) + Eov[j] * v.ovc + SS.sun[j] * sunY * vis * (1 - v.ovc) * v.fog * 0.45);
     // cloud shadows running over the fields; the same pattern read here, where the train is
@@ -85,6 +85,13 @@ export function makeLight({ scene, world, SKY, sky, state, NIGHT, shadeK }) {
     csHere = 1 - csAmt * ss(nHere, csTh, csTh + 0.09);
     SKY_U.csHere.value = csHere;
     SKY_U.wetK.value = wx.wet; SKY_U.snowK.value = wx.snowCover;
+
+    // in the rain, and when the sun's low, a photographer lets the sky go pale to keep the land in the picture; so does the eye. The land (not
+    // the room: that keeps its own light) gets that much more of the sky's light. By night it's as dark as it is
+    const day = ss(sunDir.y, -0.2, 0.0), low = day * (1 - ss(sunDir.y, 0.1, 0.5));
+    const lift = 1 + ((1 + (0.95 + 0.6 * v.rain) * v.ovc * day * (0.35 + 0.65 * v.thick)) * (1 + 1.1 * low) - 1) * (1 - 0.85 * wx.snowCover) * (1 - 0.6 * v.fog * (1 - v.rain));
+    // under a clear sky at the end of the day, the glow round the sun warms it
+    const glow = low * (1 - ss(sunDir.y, 0.15, 0.4)) * (1 - v.ovc) * (1 - v.fog); SKY_U.lift.value.set(lift * (1 + 0.24 * glow), lift, lift * (1 - 0.3 * glow));
 
     // direct light: the sun's measured irradiance, or moonlight at night
     const sunL = SS.lum(SS.sun);
@@ -99,6 +106,7 @@ export function makeLight({ scene, world, SKY, sky, state, NIGHT, shadeK }) {
     sun.target.position.copy(opts.anchor);
     // the sun's shadow box: tight round the compartment, wider elsewhere in the train
     if (opts.shadowR && opts.shadowR !== sc.right) { sc.left = sc.bottom = -opts.shadowR; sc.right = sc.top = opts.shadowR; sc.updateProjectionMatrix(); }
+    SKY_U.ovcCol.value.multiplyScalar(1 + 1.3 * low);         // (and a grey evening's clouds with it)
     SKY_U.sunDirW.value.copy(sunDir);
     SKY_U.sunColW.value.setRGB(SS.sun[0], SS.sun[1], SS.sun[2]).multiplyScalar(vis * sunT);
     sky.material.uniforms.sunVis.value = vis;

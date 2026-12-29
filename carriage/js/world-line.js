@@ -78,7 +78,39 @@ tReg.wrapS = THREE.RepeatWrapping;
 tReg.minFilter = tReg.magFilter = THREE.LinearFilter;
 tReg.generateMipmaps = false;
 tReg.needsUpdate = true;
-export const LINE_U = { tReg: { value: tReg }, leg: { value: 0 } };
+export const LINE_U = { tReg: { value: tReg }, leg: { value: 0 }, tHill: { value: null }, hillOf: { value: Array.from({ length: LEGS }, () => new THREE.Vector4()) } };
+
+// ---- the real hills ----
+// behind the fields of every leg stands a real place (world-hills.js): its heights every 24 m, from q0 metres into the leg, for the card and for the
+// sums here. of[leg]: h, the heights in tenths of a metre; a and b, where it begins and ends (metres into the leg: not where the sea is)
+export const HILLS = { of: [], nx: 222, nz: 255, x0: 700, q0: 1570, step: 24 };
+export function setHills(facts, packed) {
+  const { nx, nz, near, legs } = facts, n = nx * nz, all = new Uint16Array(n * LEGS * 4), half = THREE.DataUtils.toHalfFloat; let o = 0;
+  Object.assign(HILLS, { nx, nz, x0: facts.x0, q0: facts.q0, step: facts.step });
+  for (const { leg, a, b } of legs) {
+    // (kept as the change from one to the next, along and across, which packs small. After them, the photograph's own colours, for the nearest few)
+    const h = new Int16Array(packed.slice(o, o + n * 2)); o += n * 2; const c = new Uint8Array(packed, o, near * nz * 3); o += near * nz * 3;
+    for (let k = 0; k < n; k++) h[k] += (k % nx ? h[k - 1] : 0) + (k >= nx ? h[k - nx] : 0) - (k % nx && k >= nx ? h[k - nx - 1] : 0);
+    HILLS.of[leg] = { h, a, b }; LINE_U.hillOf.value[leg].set(a, b, 0, 0);
+    for (let k = 0; k < n; k++) { const t = (leg * n + k) * 4, i = k % nx, q = (Math.floor(k / nx) * near + Math.min(i, near - 1)) * 3; for (let e = 0; e < 3; e++) all[t + e] = half((c[q + e] / 255) ** 2); all[t + 3] = half(h[k] / 10); }
+  }
+  const t = new THREE.DataArrayTexture(all, nx, nz, LEGS); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; LINE_U.tHill.value = t;
+}
+// how much of the height here is real (0 to 1), and the real height. CHANGE BOTH: hillIn and ground, in HEIGHT_GLSL, are the same sums
+const NEAR0 = 850, NEAR1 = 1280, ENDS = 900;
+function realK(x, z) { const l = Math.floor(z / LEG), q = z - l * LEG, H = HILLS.of[l]; return H && x > NEAR0 && q > H.a && q < H.b ? ss(NEAR0, NEAR1, x) * ss(H.a, H.a + ENDS, q) * (1 - ss(H.b - ENDS, H.b, q)) : 0; }
+function realH(x, z) {
+  const l = Math.floor(z / LEG), { nx, nz, x0, q0, step } = HILLS, { h } = HILLS.of[l], u = Math.max(0, Math.min(nx - 1.001, (x - x0) / step)), v = Math.max(0, Math.min(nz - 1.001, (z - l * LEG - q0) / step)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * nx + i;
+  return ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + nx] * (1 - a) + h[k + nx + 1] * a) * b) / 10;
+}
+// for the card. hillIn(z): how much of a place there is here along the line, how far down its picture, and which picture
+export const HILL_GLSL = `
+uniform highp sampler2DArray tHill; uniform vec4 hillOf[${LEGS}];
+vec4 hillIn(float z){
+  float l = floor(z / ${LEG.toFixed(1)}), q = z - l * ${LEG.toFixed(1)}; l = mod(leg + l, ${LEGS.toFixed(1)}); vec4 H = hillOf[int(l + 0.5)];
+  return vec4(q > H.x && q < H.y ? smoothstep(H.x, H.x + ${ENDS.toFixed(1)}, q) * (1.0 - smoothstep(H.y - ${ENDS.toFixed(1)}, H.y, q)) : 0.0, ((q - ${HILLS.q0.toFixed(1)}) / ${HILLS.step.toFixed(1)} + 0.5) / ${HILLS.nz.toFixed(1)}, l, H.z * step(H.x + 48.0, q) * step(q, H.y - 48.0));
+}
+vec4 hillRead(float x, vec4 H){ return textureLod(tHill, vec3(((x - ${HILLS.x0.toFixed(1)}) / ${HILLS.step.toFixed(1)} + 0.5) / ${HILLS.nx.toFixed(1)}, H.y, H.z), 0.0); }`;
 
 // ---- the height of the ground ----
 // CHANGE BOTH: these sums are written twice, here for the graphics card (HEIGHT_GLSL, which shapes the land you see) and below
@@ -88,7 +120,7 @@ const W = { a: 118, b: 325, c: 902, d: 2230, e: 50, ridge: 186, big: 84, crag: 6
   pool: 1130, isle: 377 };
 const g = (n) => `(z * ${(TAU * n / LINE).toExponential(9)} + ${TAU.toFixed(8)} * fract(leg * ${(n % LEGS).toFixed(1)} / ${LEGS.toFixed(1)}))`;
 export const HEIGHT_GLSL = `
-uniform highp sampler2D tReg; uniform float leg;
+uniform highp sampler2D tReg; uniform float leg;${HILL_GLSL}
 vec4 reg(float z, float row){ return textureLod(tReg, vec2((z / ${STEP.toFixed(1)} + mod(leg, ${LEGS.toFixed(1)}) * ${(LEG / STEP).toFixed(1)} + 0.5) / ${N.toFixed(1)}, (row + 0.5) / 3.0), 0.0); }
 vec4 R0, R1, R2; float wetM;
 void land(float z){ R0 = reg(z, 0.0); R1 = reg(z, 1.0); R2 = reg(z, 2.0); }
@@ -103,7 +135,7 @@ float ground(float x, float z){
     + sin(x * 0.023 + ${g(W.c)}) * 3.5 + sin(x * 0.051 - ${g(W.d)} + 1.0) * 1.2 + sin(${g(W.e)} + 0.3) * 6.0;
   h = far * (h + 8.0) * a * R0.x * (1.0 - 0.45 * q);
   float m = smoothstep(800.0, 2400.0, x), ridge = 1.0 - abs(sin(${g(W.ridge)} + x * 0.0012));
-  h += m * R0.y * (1.0 - 0.8 * q) * (160.0 + 140.0 * sin(${g(W.big)} + x * 0.0017) + 120.0 * ridge * ridge + 50.0 * sin(${g(W.crag)} - x * 0.009) + 20.0 * sin(${g(W.tooth)} + x * 0.02));
+  h += m * R0.y * (1.0 - 0.8 * q) * (160.0 + 140.0 * sin(${g(W.big)} + x * 0.0017) + 120.0 * ridge * ridge + 24.0 * sin(${g(W.crag)} - x * 0.009) + 9.0 * sin(${g(W.tooth)} + x * 0.02));
   float w = max(max(R0.z, R0.w), max(R2.x, R2.y)); h = mix(h, max(h, 0.4 * far), w);
   float n1 = sin(${g(W.shore)}), n2 = sin(${g(W.shore2)} + 1.1), near = 46.0 + 20.0 * n1 + 9.0 * n2, wide = 560.0 + 300.0 * sin(${g(W.far)} + 0.6) + 60.0 * n1;
   float lake = R0.z * smoothstep(near, near + 34.0, x) * (1.0 - smoothstep(wide, wide + 170.0, x));
@@ -111,9 +143,14 @@ float ground(float x, float z){
   float xc = 134.0 + 58.0 * sin(${g(W.bend)}) + 22.0 * sin(${g(W.bend2)}), river = R0.w * (1.0 - smoothstep(13.0, 42.0, abs(x - xc)));
   float pool = R2.y * smoothstep(0.12, 0.5, sin(x * 0.047 + 1.5 * n1) * sin(${g(W.pool)} + x * 0.013)) * smoothstep(24.0, 40.0, x) * (1.0 - smoothstep(420.0, 620.0, x));
   wetM = max(max(lake, sea), max(river, pool)); h = mix(h, -8.5, wetM);
-  return ${GROUND.toFixed(2)} + h + 330.0 * longHill(x, z);
+  h += ${GROUND.toFixed(2)} + 330.0 * longHill(x, z);
+  // the real hills (realK and realH, above)
+  if (x > ${NEAR0.toFixed(1)}) { vec4 H = hillIn(z); if (H.x > 0.0) h = mix(h, hillRead(x, H).a, smoothstep(${NEAR0.toFixed(1)}, ${NEAR1.toFixed(1)}, x) * H.x); }
+  return h;
 }
 float terrainH(float x, float z){ land(z); return ground(x, z); }
+// (the sheet of land dips out of sight beneath the hills' own grid)
+float under(float x, float z){ return x > 1310.0 ? min((x - 1310.0) * 0.4, 260.0) * hillIn(z).w : 0.0; }
 // (what you see: the ground, or the water lying over it)
 float surface(float h){ return max(h, mix(-400.0, ${WATER.toFixed(2)}, smoothstep(0.0, 0.15, wetM))); }`;
 const R = {};
@@ -125,7 +162,7 @@ export function terrainH(x, z) {
   const far = ss(16, 150, x), a = max(0.5, min(2.5, 0.5 + x * 0.0025));
   let h = sin(x * 0.0043 + 1.3) * sin(s(W.a) + 0.7) * 22 + sin(x * 0.011 - 0.4) * sin(s(W.b) + 2.1) * 9 + sin(x * 0.023 + s(W.c)) * 3.5 + sin(x * 0.051 - s(W.d) + 1) * 1.2 + sin(s(W.e) + 0.3) * 6;
   h = far * (h + 8) * a * R.hills * (1 - 0.45 * q); const m = ss(800, 2400, x), ridge = 1 - abs(sin(s(W.ridge) + x * 0.0012));
-  h += m * R.mount * (1 - 0.8 * q) * (160 + 140 * sin(s(W.big) + x * 0.0017) + 120 * ridge * ridge + 50 * sin(s(W.crag) - x * 0.009) + 20 * sin(s(W.tooth) + x * 0.02));
+  h += m * R.mount * (1 - 0.8 * q) * (160 + 140 * sin(s(W.big) + x * 0.0017) + 120 * ridge * ridge + 24 * sin(s(W.crag) - x * 0.009) + 9 * sin(s(W.tooth) + x * 0.02));
   const w = max(R.lake, R.river, R.sea, R.marsh); h += (max(h, 0.4 * far) - h) * w;
   const n1 = sin(s(W.shore)), n2 = sin(s(W.shore2) + 1.1), near = 46 + 20 * n1 + 9 * n2, wide = 560 + 300 * sin(s(W.far) + 0.6) + 60 * n1;
   const xc = 134 + 58 * sin(s(W.bend)) + 22 * sin(s(W.bend2));
@@ -134,7 +171,7 @@ export function terrainH(x, z) {
   h += (-8.5 - h) * wet; terrainH.wet = wet;
   const hill = ss(950, 1750, x) * (1 - ss(2100, 3300, x)) * (1 - ss(250, 1050,
     abs(q0))) * (1 - 0.5 * (1 - ss(15, 95, abs(q0 + 240)))) * (0.84 + 0.1 * sin(q0 * 0.0071 + 0.8) + 0.06 * sin(q0 * 0.019 + x * 0.004));
-  return GROUND + h + 330 * hill;
+  h += GROUND + 330 * hill; const real = realK(x, z); return real ? h + (realH(x, z) - h) * real : h;
 }
 
 // ---- the fields: 96 m by 128, each with one use, the same here as on the card ----
@@ -225,18 +262,18 @@ export function* planting(ci) {
     tree(x, z, 0.85 + r() * 0.75, P.fir);
   }
   // hedges on the edges of the fields, with some grubbed out
-  const bush = (x, z) => {
-    if (r() < 0.85 && dry(x, z) !== null) put(r() < 0.92 ? 'bush' : 'tuft', x, z, 0.8 + r() * 0.7);
+  const bush = (x, z, lie) => {
+    if (r() < 0.85 && dry(x, z) !== null) { const k = r() < 0.92 ? 'bush' : 'tuft', size = 0.8 + r() * 0.7, a = r(); put(k, x, z, size, k === 'bush' ? lie + (a < 0.5 ? Math.PI : 0) + (a - 0.5) * 0.12 : a * 6.28); }
   }, hold = (a, b, s) => field(a, b, s) < country(b * STEP, Q).hedge * (1 - Q.moor);
   for (let j = 0; j < CHUNK / STEP; j++) {
     const iy = ci * (CHUNK / STEP) + j;
     for (let k = 1; k <= 7; k++) {
       yield;
-      if (hold(k, iy, 3)) for (let z = 0; z < STEP; z += 1.6 + r() * 1.6) bush(k * 96 - 40 + (r() - 0.5) * 1.5, j * STEP + z);
+      if (hold(k, iy, 3)) for (let z = 0; z < STEP; z += 1.6 + r() * 1.6) bush(k * 96 - 40 + (r() - 0.5) * 1.5, j * STEP + z, 1.5708);
     }
     for (let k = 0; k < 7; k++) {
       yield;
-      if (hold(k, iy, 4)) for (let x = Math.max(18, k * 96 - 40); x < k * 96 + 56; x += 1.6 + r() * 1.6) bush(x, Math.max(0, j * STEP + (r() - 0.5) * 1.5));
+      if (hold(k, iy, 4)) for (let x = Math.max(18, k * 96 - 40); x < k * 96 + 56; x += 1.6 + r() * 1.6) bush(x, Math.max(0, j * STEP + (r() - 0.5) * 1.5), 0);
     }
     // what's in the fields
     for (let k = 0; k < 5; k++) {
@@ -287,5 +324,19 @@ export function* planting(ci) {
     const x = 110 + r() * (P.sea > 0.6 ? 1100 : 300), z = r() * CHUNK;
     if (terrainH(x, z0 + z) < WATER - 1.5 && terrainH.wet > 0.5) put('boat', x, z, 0.8 + r() * 0.6);
   }
-  for (const k of KINDS) out[k] = new Float32Array(out[k]); return out;
+  for (const k of KINDS) out[k] = new Float32Array(out[k]);
+  yield; yield* sheet(out, z0); return out;
+}
+// everything that's drawn as a picture on a card, in one list, nearest the line first: x, z, size, turn; height, tint, which picture, a number of
+// its own. And the same for what throws a shade that can be seen. (PICTURES: their order on the sheet, world-plants.js)
+export const PICTURES = ['oak', 'oak2', 'elm', 'winter', 'spruce', 'hedge', 'thorn', 'sheep', 'cow', 'bale', 'weed'];
+function* sheet(out, z0) {
+  const all = []; let n = 0;
+  const add = (kind, pick, big = 1, sink = 0.3) => { const a = out[kind]; for (let i = 0; i < a.length; i += 5) { const f = field(Math.round(a[i] * 8), Math.round(a[i + 1] * 8), 40), p = pick(f, i / 5, a[i + 2]); if (p < 0) continue;
+    all.push([a[i], a[i + 1], a[i + 2] * big, a[i + 3], terrainH(a[i], z0 + a[i + 1]) - sink, a[i + 4], p, field(Math.round(a[i] * 8), Math.round(a[i + 1] * 8), 41)]); } };
+  add('tree0', (f) => (f < 0.6 ? 0 : 1), 0.95); yield; add('tree1', (f) => (f < 0.75 ? 2 : 0), 0.85); yield; add('tree2', () => 1, 0.95); yield; add('fir', () => 4, 0.95); yield;
+  for (let half = 0; half < 2; half++) { add('bush', (f, i) => ((i & 3) === half * 2 ? 5 : -1), 0.92, 0.12); yield; }
+  add('tuft', () => 6, 0.95, 0.15); add('sheep', () => 7, 1.05, 0.02); add('cow', () => 8, 1.05, 0.02); add('bale', () => 9, 1, 0.03); yield;
+  all.sort((a, b) => a[0] - b[0]); yield;
+  const shady = all.filter((q) => q[0] < (q[6] < 5 ? 900 : q[6] < 7 ? 420 : 260)); out.cards = new Float32Array(all.flat()); yield; out.shades = new Float32Array(shady.flat());
 }

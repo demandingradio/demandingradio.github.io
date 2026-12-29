@@ -106,7 +106,18 @@ export function makeNoise(N = 256) {
   }
   let lo = 1e9, hi = -1e9; for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   for (let i = 0; i < f.length; i++) data[i] = Math.round((f[i] - lo) / (hi - lo) * 255);
-  const tex = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType);
+  // the picture's other three channels are for the land (world-ground.js): two of plain chance numbers, and one of the same smoothed
+  // and piled up, 32 steps of it across. Read there in place of a page of sums for every dot
+  const four = new Uint8Array(N * N * 4), heap = new Float32Array(N * N); amp = 0.5333;
+  for (let P = 32; P <= N; P *= 2, amp *= 0.5) {
+    const g = new Float32Array(P * P).map(() => rnd());
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = x / N * P, fy = y / N * P, ix = Math.floor(fx), iy = Math.floor(fy), r = (ix + 1) % P, b = (iy + 1) % P; let tx = fx - ix, ty = fy - iy; tx *= tx * (3 - 2 * tx); ty *= ty * (3 - 2 * ty);
+      heap[y * N + x] += amp * ((g[iy * P + ix] * (1 - tx) + g[iy * P + r] * tx) * (1 - ty) + (g[b * P + ix] * (1 - tx) + g[b * P + r] * tx) * ty);
+    }
+  }
+  for (let i = 0; i < f.length; i++) four.set([data[i], rnd() * 256, rnd() * 256, Math.min(255, heap[i] * 255)], i * 4);
+  const tex = new THREE.DataTexture(four, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true; tex.needsUpdate = true;
   // the same bilinear read the GPU does (texel centres at (i + 0.5) / N)

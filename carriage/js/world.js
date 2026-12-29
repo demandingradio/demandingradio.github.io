@@ -18,12 +18,15 @@ import { makeGround } from './world-ground.js';
 import { makeLists } from './world-lists.js';
 import { growPlants } from './world-plants.js';
 import { buildScenery } from './world-scenery.js';
+import { loadHills, makeHills } from './world-hills.js';
 import { layTrack } from './world-track.js';
 import { makeTunnels } from './world-tunnels.js';
 import { makeLight } from './world-light.js';
 
 export { loadGround } from './world-ground.js';
-export { loadTrees } from './world-plants.js';
+import { loadTrees as loadSheet } from './world-plants.js';
+// (the real hills are fetched along with the plants, so whoever loads the world needn't know of them)
+export const loadTrees = async (base = 'trees/') => { const [sheet, hills] = await Promise.all([loadSheet(base), loadHills(base.replace(/trees\/$/, 'hills/'))]); return { ...sheet, hills }; };
 
 // renderer is only for sending the sky photos to the graphics card ahead of time: left out, each goes when it's first needed
 export function buildWorld(scene, assets, renderer = null) {
@@ -35,10 +38,10 @@ export function buildWorld(scene, assets, renderer = null) {
   SKY_U.skyA.value = SKY.tex[SKY.keys[0]]; SKY_U.skyB.value = SKY.tex[SKY.keys[1]];
 
   // the parts. Keep them in this order: it's the order they're drawn in when nothing else decides it
-  makeGround(world, GR, travel, blurLen);
+  makeGround(world, GR, travel, blurLen, PLANTS.hills.photo);
   // what show() needs to know of each: { list } its kind's list, { shade } it's shade on the ground, { track } it's the next line's
   const drawn = new Map();
-  const { list, layOut } = makeLists(state), land = { world, travel, list, drawn };
+  const { list, cards, layOut } = makeLists(state), hills = makeHills(world, PLANTS.hills, travel, drawn, renderer), land = { world, travel, list, cards, drawn, hills, walls: GR.walls };
   const { sway, impBlur, shadeK } = growPlants(PLANTS, land);
   const NIGHT = buildScenery(land);
   const { skin, own, bSlide, bBlur } = layTrack(world, GR, drawn);
@@ -52,7 +55,7 @@ export function buildWorld(scene, assets, renderer = null) {
   place(Math.floor(Math.random() * LEGS) * LEG);                // (each visit joins the line somewhere new)
   function update(dt, t, opts) {
     state.travel += opts.speed * dt; if (state.travel >= LEG && (state.inTunnel > 0.9995 || state.travel > LEG * 1.5)) backALeg();
-    layOut();
+    layOut(); hills.update(state); onFoot = opts.shadowR > 40;
     travel.value = state.travel; blurLen.value = opts.speed * 0.03;
     sway.value = SKY_U.waveT.value = t; impBlur.value = opts.speed * 0.02;
     bSlide.value = -((state.travel / 1.6) % 1); bBlur.value = opts.speed * 0.012 / 1.6;
@@ -96,17 +99,18 @@ export function buildWorld(scene, assets, renderer = null) {
   world.traverse((o) => { if (!moves.has(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
 
   // ---- only what can be seen is drawn ----
-  let falling = false, begun = false;         // rain or snow in the air; whether everything has been drawn once
+  let falling = false, begun = false, onFoot = false;         // rain or snow in the air; whether everything has been drawn once
   // Deep in a tunnel only the next line's track is left (it runs through too). A kind of thing with none about isn't drawn, nor
   // the trees' shade when the sun's too low or too dim to cast any. The first picture has everything, whatever: it's drawn behind
   // the title, and that's when the photographs of the plants go to the graphics card.
+  // onFoot: stood outside after the crash, which grows finer grass of its own, so the grass by the line goes
   function show() {
     const deep = state.inTunnel >= 0.999, cast = shadeK.value < 0.9995 || !begun;
     // (shade from the trees on one side reaches over the line to the other when the sun's behind them)
     const across = SKY_U.sunDirW.value.x > -0.05;
     for (const side of SIDES) for (const q of side.things) {
       if (q.track) q.o.visible = side.seen;
-      else if (deep || (begun && q.list && !q.list.count)) q.o.visible = false;
+      else if (deep || (q.verge && onFoot) || (begun && q.list && !q.list.count)) q.o.visible = false;
       else q.o.visible = q.shade ? cast && (side.seen || across) : side.seen;
     }
     precip.mesh.visible = falling && SIDES[0].seen; precip2.visible = falling && SIDES[1].seen;
@@ -131,5 +135,5 @@ export function buildWorld(scene, assets, renderer = null) {
     }
     show();
   }
-  return { world, sun, hemi, fog, sky, update, see, state, terrainH, place, where, list };
+  return { world, sun, hemi, fog, sky, update, see, state, terrainH, place, where, list, hillsReady: () => hills.ready(state) };
 }
