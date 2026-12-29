@@ -1,4 +1,4 @@
-// Carriage: what everybody says when you ask them for a game: [yes to chess, yes to Sleepers (the cards), they've won, they've lost]. dealings.js uses them.
+// Carriage: what everybody says when you ask them for a game: [yes to chess, yes to Forty Winks (the cards), they've won, they've lost]. dealings.js uses them.
 export const YES = {
   june: ['You’re on. I’m going to be unbearable about this. 😏', 'Go on, then. Shuffle. I want the window side of the bed riding on it. 😄', 'Oh, that was *lovely*. Again?', 'I let you. I didn’t, but let me have it.'],
   odile: ['I have twenty minutes, and I intend to use nineteen. 🙂', 'Cards, on duty? Then quickly, and we shall call it an inspection. 😌', 'You will find the timetable was against you.', 'Correct. Entirely correct. Well played.'],
@@ -10,7 +10,7 @@ export const YES = {
   nico: ['Lev’s been teaching me. I know the one where you win in four. 😁', 'YES. I’ve got the best deck on the train. I’ve got it in order. 🤩', 'I told you! I *told* you!', 'That’s not fair. It is fair. Can we go again?'],
   munro: ['I warn you, I play like an engineer. Everything holds, nothing moves. 🙂', 'I’ve a theory about this game. It’s about gradients. 🤓', 'Aye. It was all in the third move. I’ve a note of it.', 'Well, now. I’ll need to see that again on paper.'],
   enid: ['Chess? Oh, good. I was stuck on eleven across. 😌', 'I like a game that puns. Deal. 😏', 'Mate, four letters. Also “friend”. Isn’t that nice?', 'Oh, that’s *clever*. I do hate it.'],
-  finch: ['I should say I’m more of a draughts man. But all right. 🙂', 'Sleepers. Yes. I pick things up, watching people. 🙂', 'I had an idea you’d do that.', 'I didn’t see that coming, and I’m paid to.'],
+  finch: ['I should say I’m more of a draughts man. But all right. 🙂', 'Forty Winks. Yes. I pick things up, watching people. 🙂', 'I had an idea you’d do that.', 'I didn’t see that coming, and I’m paid to.'],
   tamsin: ['Quick, before Ferenc wants the glasses done. 😆', 'I’ve got my deck in my apron. Don’t tell him. 🤫', 'And *that’s* what I’d be doing with my degree.', 'Ugh. Fine. You can carry the plates.'],
   bridie: ['God help you, I only know how the horse goes. 😄', 'I will so. I found half my cards in the sheets. 😄', 'Well, would you look at that. Not a word to anyone.', 'You’ve me folded and put away.'],
   pym: ['Oh! Yes. I used to, at the bank. At lunch. 😬', 'Is it for money? No? Then yes. Yes, I’d like that. 😌', 'Goodness. I’m so sorry.', 'I’m quite used to it, thank you.'],

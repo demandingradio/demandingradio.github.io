@@ -1,4 +1,4 @@
-// Sleepers: the things in the pictures, cut out like lino. Each is drawn in a square from -50 to 50, y downwards, in four tones: 0 the ink, 1 the line's
+// Forty Winks: the things in the pictures, cut out like lino. Each is drawn in a square from -50 to 50, y downwards, in four tones: 0 the ink, 1 the line's
 // deep colour, 2 its bright one, 3 the paper. S a smooth closed shape through these points, P a straight-sided one, C a circle, O an oval, L a line.
 export const MOTIFS = {
   match: ({ P, S, L }) => { P(3, [-6, 48, 2, 48, 6, -10, -2, -10]); S(1, [-6, -4, -8, -14, 2, -22, 12, -14, 9, -4]); S(2, [0, -48, 14, -28, 16, -14, 4, -4, -10, -10, -14, -24, -4, -30]); S(3, [2, -30, 8, -18, 4, -9, -4, -12, -4, -20]); },

@@ -390,7 +390,7 @@ This one rings whenever somebody walks into the bar. Run it, get up, and leave i
 | end
 == Chess, and who's good at it
 : chessmen | a new game of chess, as a word: 64 letters for the squares, "." where it's empty and capitals for white, then whose move it is
-: standings("chess") | everybody's true rating, best first. Each is a train: name, rating, what they do. "sleepers" gives the card table's
+: standings("chess") | everybody's true rating, best first. Each is a train: name, rating, what they do. "winks" gives the card table's
 | for each p in standings("chess")
 |   say p[1], p[2]
 | end

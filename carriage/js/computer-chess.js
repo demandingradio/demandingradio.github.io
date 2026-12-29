@@ -17,5 +17,5 @@ export function chessWords({ A, fn, cmd, show, names }) {
   // the whole train and you, the best first: trains of a name, a number and who that is
   // (it has a narrow screen: what they do, without the 'the', and never cut in the middle of a word)
   const short = (s) => { s = s.replace(/^the /, ''); if (s.length <= 30) return s; s = s.slice(0, 31).replace(/\s\S*$/, ''); return s.replace(/,?( (with|in|the|and|of|a|for|who))+$/, ''); };
-  fn('standings', 1, 1, ([g]) => { const k = show(g).toLowerCase(); if (k !== 'chess' && k !== 'sleepers') throw new Error('I only keep the standings for "chess" and "sleepers"'); return A.ratings.list(k === 'chess' ? 'chess' : 'cards').map((q) => (q.id === 'you' ? ['you', q.r, ''] : [names(q.id)[0], q.r, short(names(q.id)[1])])); });
+  fn('standings', 1, 1, ([g]) => { const k = show(g).toLowerCase(); if (!['chess', 'winks', 'forty winks', 'cards', 'sleepers'].includes(k)) throw new Error('I only keep the standings for "chess" and "winks"'); return A.ratings.list(k === 'chess' ? 'chess' : 'cards').map((q) => (q.id === 'you' ? ['you', q.r, ''] : [names(q.id)[0], q.r, short(names(q.id)[1])])); });
 }

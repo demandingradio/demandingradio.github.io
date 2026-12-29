@@ -1,4 +1,4 @@
-// Sleepers: the strip between the two rows of berths: the window, with whatever's going by outside, and small beside it what comes next.
+// Forty Winks: the strip between the two rows of berths: the window, with whatever's going by outside, and small beside it what comes next.
 import { COUNTRY } from './rules.js';
 const LOOK = { fields: ['#101a2c', '#1c2c33'], tunnel: ['#070605', '#15110d'], bridge: ['#132238', '#2c3b4d'], station: ['#2b1d12', '#57391c'], fog: ['#39424a', '#67727a'], snow: ['#26344a', '#c8d6e4'], thunder: ['#17152b', '#2a2546'], moon: ['#12224a', '#23406a'], points: ['#1b1712', '#352c1f'], steam: ['#2a1410', '#6b2c18'], sea: ['#0d2a3d', '#1a5a72'], crossing: ['#2a0f12', '#3b2a1c'] };
 export function road(c, W, H, k) {

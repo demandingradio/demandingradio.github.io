@@ -14,7 +14,7 @@ const lines = {
   wardrobe: () => ['Crew uniforms on hangers.', 'A white jacket, pressed; shoes polished to a mirror.'],
   pots: () => ['Stock, simmering since the morning.', 'Bones, onions, a bay leaf. It smells wonderful.'],
   backBar: () => ['Gin, rye, an Islay malt, three vermouths, Campari, cognac.', 'Sit at the bar, or stand at it, to order.'],
-  gameShelf: () => ['Mah-jong, dominoes, a cribbage board, three packs of cards.', 'And a row of sealed packs: Sleepers, £5 each.'],
+  gameShelf: () => ['Mah-jong, dominoes, a cribbage board, three packs of cards.', 'And a row of sealed packs: Forty Winks, £5 each.'],
   towels: () => ['A warm towel, folded over your arm.', 'They come off a heated rail.'],
 };
 
@@ -88,7 +88,7 @@ export function makeItems(kit, earth, postcard, others) {
     backgammon: () => ['sit down to backgammon', () => boards.sitAt('gammon')],
     jigsaw: () => ['sit down to the jigsaw', () => boards.sitAt('jigsaw')],
     // (honesty box: it's £5 a pack)
-    gameShelf: () => ['look through the games', () => { fx.play('paper'); food.menu('The games shelf', 'an honesty box, and the same five lines on every wrapper', [['Sealed packs', [['A pack of Sleepers', 'five cards, sealed', 'pack', { price: 5 }], ['Three packs of Sleepers', 'fifteen cards', 'pack', { price: 15, many: 3 }]]]], (it) => { const n = it[3].many || 1; if (A.cards().owns()) A.cards().open(n); else { A.cards().keep(n); say(n > 1 ? 'Three sealed packs, in your pocket.' : 'A sealed pack, in your pocket.', 'ask anybody aboard to teach you'); } }, 'Mah-jong, dominoes, a cribbage board and three packs of ordinary cards are free to borrow.'); }],
+    gameShelf: () => ['look through the games', () => { fx.play('paper'); food.menu('The games shelf', 'an honesty box, and the same five lines on every wrapper', [['Sealed packs', [['A pack of Forty Winks', 'five cards, sealed', 'pack', { price: 5 }], ['Three packs of Forty Winks', 'fifteen cards', 'pack', { price: 15, many: 3 }]]]], (it) => { const n = it[3].many || 1; if (A.cards().owns()) A.cards().open(n); else { A.cards().keep(n); say(n > 1 ? 'Three sealed packs, in your pocket.' : 'A sealed pack, in your pocket.', 'ask anybody aboard to teach you'); } }, 'Mah-jong, dominoes, a cribbage board and three packs of ordinary cards are free to borrow.'); }],
     shuffle: () => ['play shuffleboard', () => boards.sitAt('shuffle')],
     weights: (k, it) => ['lift the dumbbells', () => { const b = cars[k].seats.find((s) => s.kind === 'weightBench'); if (b) A.sitDown(b); }],
     locker: (k, it) => ['open the locker', () => {

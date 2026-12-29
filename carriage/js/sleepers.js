@@ -1,8 +1,8 @@
-// Carriage: the way in to Sleepers, the card game everybody aboard plays. The game itself (sleepers/) is only fetched when it's first wanted. What's yours
+// Carriage: the way in to Forty Winks (it was Sleepers once: the files and the save keep that name), the card game everybody aboard plays. The game itself (sleepers/) is only fetched when it's first wanted. What's yours
 // is kept in localStorage 'carriage_sleepers' (don't rename it): { own: card → how many, decks: [{ name, cards }], cur, packs: unopened, beat: who → day,
-// prize: who → the day they last gave you a card, swaps, games }. Everybody's rating's in ratings.js, under 'cards'.
+// prize: who → the day they last gave you a card, swaps, games, holo: card → how many of yours are holographic, won: who → how often you've beaten them, used: card → how many games it's won in your deck, opened: how many packs (every fifth has a card you lack) }. Everybody's rating's in ratings.js, under 'cards'.
 import { WHO } from './cast-day.js';
-const SAVE = 'carriage_sleepers', NEW = () => ({ own: {}, decks: [], cur: 0, packs: 0, beat: {}, prize: {}, swaps: {}, games: 0 });
+const SAVE = 'carriage_sleepers', NEW = () => ({ own: {}, decks: [], cur: 0, packs: 0, beat: {}, prize: {}, swaps: {}, games: 0, holo: {}, won: {}, used: {}, opened: 0 });
 export function makeSleepers({ ratings, outings, purse, fx, toast, day, knows, outside, help }) {
   let s = NEW(), club = null, coming = null; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE)) }; } catch (e) { /* none yet */ }
   const put = () => { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) { /* no room: it lasts as long as the page */ } };

@@ -1,7 +1,10 @@
-// Sleepers: a card's picture, printed like lino in four inks. Behind the thing itself (motifs.js, or for somebody aboard their own face) there's a bit of
+// Forty Winks: a card's picture, printed like lino in four inks. Behind the thing itself (motifs.js, or for somebody aboard their own face) there's a bit of
 // night: hills, water, a room, a line of rails, chosen for each card once and for all. Drawn when it's wanted, and only once.
 import { CARDS } from './cards.js';
 import { MOTIFS } from './motifs.js';
+// what isn't a dream wears the colour of what it is, not of its line: a noise is red, a charm yellow, a signal green, an alarm purple
+export const TINK = { noise: ['#22080a', '#8f1d24', '#f2545c', '#ffe9e4', '#4a1014'], charm: ['#1f1803', '#8a6a10', '#f4cf4e', '#fff8d8', '#453608'], signal: ['#04180f', '#0f6b46', '#3fd596', '#e6fbef', '#0a3524'], alarm: ['#1d0620', '#7c1f86', '#e368e8', '#fbe8fc', '#3e1045'], fixture: ['#050f26', '#1d48a8', '#5f9bff', '#e7f0ff', '#0c2250'] };
+export const inkOf = (c) => TINK[c.type] || INK[c.line];
 export const INK = { E: ['#1d0c09', '#8a2a14', '#ee7a2c', '#ffe4b4', '#4a1610'], T: ['#07151e', '#1b5c78', '#58b4c2', '#e8f5ea', '#0f3345'], M: ['#17111f', '#66508a', '#caa6de', '#fff2cf', '#33264a'], I: ['#101418', '#4d5c69', '#a9bac4', '#f3eedf', '#262f37'], H: ['#0c0f0c', '#40563f', '#93b082', '#eeecd3', '#1f2b20'] };
 const roll = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = (s) => [...s].reduce((a, c) => Math.imul(a, 33) ^ c.charCodeAt(0), 5381);
@@ -28,7 +31,7 @@ function behind(g, W, H, ink, R, kind, rich) {
 const KIND = { E: [0, 2, 4, 3], T: [1, 1, 0, 3], M: [0, 3, 4, 0], I: [2, 0, 2, 4], H: [3, 4, 0, 3] }, OUTSIDE = new Set(['train', 'wagon', 'signal', 'buffer', 'bridge', 'lever', 'plough']), WET = new Set(['boat', 'whale', 'wave', 'duck', 'bather', 'lighthouse', 'swan', 'eel', 'octopus', 'bottle']), HIGH = new Set(['moth', 'bird', 'bat', 'kite', 'moon', 'sun', 'roofs', 'city', 'star']);
 let faces = null; export const useFaces = (img) => { faces = img; };            // { sheet, at: { id: [x, y] }, size }
 export function paint(g, id, W, H) {
-  const c = CARDS[id], ink = INK[c.line], R = roll(hash(id)), a = c.art; let kind = KIND[c.line][Math.floor(R() * 4)]; if (OUTSIDE.has(a)) kind = 2; else if (WET.has(a)) kind = 1; else if (HIGH.has(a) && kind === 3) kind = 0;
+  const c = CARDS[id], ink = inkOf(c), R = roll(hash(id)), a = c.art; let kind = KIND[c.line][Math.floor(R() * 4)]; if (OUTSIDE.has(a)) kind = 2; else if (WET.has(a)) kind = 1; else if (HIGH.has(a) && kind === 3) kind = 0;
   g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip(); const rich = c.rare >= 2 && c.rare < 5; behind(g, W, H, ink, R, kind, rich);
   if (a === 'face') { if (faces && faces.at[id]) { const [x, y] = faces.at[id], s = faces.size, k = H * 1.0; g.drawImage(faces.sheet, x, y, s, s, W / 2 - k / 2, H - k, k, k); } }
   else {
