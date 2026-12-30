@@ -93,7 +93,7 @@ export function buildUse(scene, train, room, A) {
     if (ui.open) { ui.key(e); A.help(); return true; }
     if (A.cases().on) return A.cases().key(e); if (A.look().on) return A.look().key(e); if (A.dark().on) return A.dark().key(e);
     if (boards.on && boards.key(e)) return true;
-    if (seatKind() === 'piano' && A.P.sit >= 1 && games.pianoKey(e, true)) { e.preventDefault(); return true; }
+    if (seatKind() === 'piano' && A.P.sit >= 1 && !(A.band() && A.band().out) && games.pianoKey(e, true)) { e.preventDefault(); return true; }
     if (e.code === 'KeyF' && food.held && !e.repeat) { food.sip(); return true; }
     if (e.code === 'KeyB' && !e.repeat && !boards.on && !talkingNow()) { if (cards().owns()) cards().album(); else A.toast('You’ve no cards yet.', 'ask anybody aboard about the card game'); return true; }
     if (A.photo() && !boards.on && A.photo().key(e)) return true;
@@ -153,7 +153,8 @@ export function buildUse(scene, train, room, A) {
     const k = seatKind();
     let h = null;
     if (k && A.P.sit >= 1) {
-      if (k === 'piano') h = '<b>A S D F G H J K L</b> white keys &nbsp; <b>W E T Y U O P</b> black &nbsp; <b>Z</b> <b>X</b> octave &nbsp; <b>Space</b> get up';
+      if (k === 'piano' && A.band() && A.band().out) h = 'they’re using it &nbsp; <b>Space</b> get up';
+      else if (k === 'piano') h = '<b>A S D F G H J K L</b> white keys &nbsp; <b>W E T Y U O P</b> black &nbsp; <b>Z</b> <b>X</b> octave &nbsp; <b>Space</b> get up';
       else if (k === 'rower') h = '<b>hold W</b> row &nbsp; <b>E</b> get off';
       else if (k === 'bike') h = '<b>hold W</b> pedal &nbsp; <b>E</b> get off';
       else if (k === 'treadmill') h = '<b>W</b> faster &nbsp; <b>S</b> slower &nbsp; <b>E</b> step off';

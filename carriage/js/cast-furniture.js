@@ -122,7 +122,7 @@ const NOTICES = [        // x, y, w, h, how crooked, the paper, its heading, its
     ['Breakfast  07:00 to 09:30', 'Luncheon  12:00 and 13:15', 'Tea in the lounge  16:30', 'Dinner  18:30 and 20:15',
       'The bar  from 11:00', 'Post counter  09:30 and 16:00', '', 'O. Maréchal, train manager']],
   [370, 34, 310, 236, 0.018, '#e6ddc6', 'THIS WEEK',
-    ['Tuesday  the jigsaw', 'Wednesday  recital, 21:00', 'Thursday  shuffleboard, 15:00', 'Friday  the long table, 19:30',
+    ['Tuesday  the jigsaw', 'Wednesday  recital, 20:00', 'Thursday  shuffleboard, 15:00', 'Friday  the long table, 19:30',
       'Saturday  dancing, from 21:00', 'Sunday  a quiet bar']],
   [60, 350, 250, 130, 0.02, '#f2edda', 'FOUND', ['one grey glove, left', 'enquire at the counter']],
   [400, 306, 260, 170, -0.02, '#dfe6e4', 'NOTICE', ['The next station', 'is as advised.']],

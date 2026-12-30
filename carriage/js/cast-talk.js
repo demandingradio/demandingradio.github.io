@@ -55,6 +55,7 @@ export function makeCastTalk(them, C, LINES, settle) {
   function hears() {
     const s = new Set(), w = ctx.getWeather(), h = ctx.getHours(), at = placeNow(); if (/rain|storm/.test(w) && !ctx.getTunnel()) s.add('rain'); if (at === 'lounge') s.add('fire'); s.add('wheels');
     // (the piano carries through one door: the dining car and the lounge hear it too)
+    const B = ctx.band && ctx.band(); if (B && B.playing && carAt(me.z) === 10) { s.add('band'); return s; }       // (the small ones: while they play, nobody else does)
     const N = C.pianist && C.pianist.who && cast.find((o) => o.id === C.pianist.who); if (N && Math.abs(carAt(N.me.z) - carAt(me.z)) <= 1) s.add('piano');
     if (oneRoom(at, 'bar')) { if (cast.some((o) => o.me.settled && ['playing', 'practising', 'accompanying', 'tuning'].includes(o.me.row[3]) && o.place() === 'piano')) s.add('piano'); else if (at === 'bar' && cast.some((o) => o.id === 'desmond' && o.place() === 'bar')) s.add('record'); } return s;
   }

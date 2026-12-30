@@ -67,8 +67,15 @@ export function makeManners({ me, p, ctx, talk, mine, settle }) {
     talk.close(); p.face.talking = false; p.face.raise = p.face.frown = 0; p.lookAt.weight = 0.6; lookAwayIn(2500); ctx.onTalk && ctx.onTalk(false);
     if (me.paused) { me.paused = false; me.walkClip = null; } else if (me.mode === 'idle' && !me.once) settle(0.6);
   }
+  // while the tiny orchestra plays (band.js) it's the piano they look at, for a good while at a time, if it's anywhere before them
+  function small(dt) {
+    const B = ctx.band && ctx.band(); if (!B || !B.playing) return false; const m = B.middle, x = m.x - me.x, z = m.z - me.z;
+    if (p.lookAt.target || me.mode !== 'idle' || x * x + z * z > 200 || Math.abs(wrap(Math.atan2(x, z) - me.yaw)) > 1.8 || Math.random() > dt * 0.12) return false;
+    p.lookAt.target = m; p.lookAt.weight = 0.7; lookAwayIn(5000 + Math.random() * 9000); return true;
+  }
   // their eyes go to you now and then, if you're near and in front of them
   function glance({ dt, P, d }) {
+    if (small(dt)) return;
     if (!p.lookAt.target && d < 3.5 && me.mode === 'idle' && Math.abs(wrap(Math.atan2(P.x - me.x, P.z - me.z) - me.yaw)) < 1.3 && Math.random() < dt * 0.25) {
       p.lookAt.target = ctx.cam.position; p.lookAt.weight = 0.8; lookAwayIn(1800 + Math.random() * 2500);
     }

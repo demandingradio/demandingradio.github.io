@@ -111,7 +111,7 @@ export function makeRealSounds(snd, around) {
     step: (run = 0) => foot(LOUD.mine * (0.9 + 0.35 * run), 1 + 0.08 * run, 0, false),
     fire(level) { hot = level; if (level > 0) hearth.R.want(); return !!hearth.R.buf; },
     update(dt, o) {
-      const { P, hours, folk, elsewhere, drowsy, hush: film = 0 } = around(), k = carAt(P.z), u = carFront(k) - P.z, going = Math.min(1, o.speed / 30), calm = elsewhere ? 0 : smooth(6, 24, o.speed), tun = clamp(o.tunnel, 0, 1);
+      const { P, hours, folk, elsewhere, drowsy, hush: film = 0, lower = 0 } = around(), k = carAt(P.z), u = carFront(k) - P.z, going = Math.min(1, o.speed / 30), calm = elsewhere ? 0 : smooth(6, 24, o.speed), tun = clamp(o.tunnel, 0, 1);
       if ((count -= dt) < 0) { count = 0.5; n = diners = inBar = inDining = 0; for (const f of folk) { if (f.asleep()) continue; const c = carAt(f.me.z), v = carFront(c) - f.me.z; if (c === k) { n++; if (v < GALLEY_U) diners++; } if (c === 9 && v < GALLEY_U) inDining++; if (c === 10) inBar++; } }
       const night = hours < 12 ? 1 - smooth(5.5, 7.5, hours) : smooth(21.5, 23.5, hours), snow = o.snow || 0, rain = o.rain || 0, cooking = k === 9 && u > GALLEY_U - 0.4;
       // the train, as this car lets it through; between two cars you're right over the wheels
@@ -131,8 +131,9 @@ export function makeRealSounds(snd, around) {
       // people: as much talk as there are people awake to make it; a few are quieter and further off than many. to(…): near enough to hear it through the door
       const quiet = lerp(1, 0.9, night) * calm, some = (m, full) => Math.max(0.3, Math.min(1.35, Math.sqrt(m / full))) * quiet, dull = (m, full) => (m < full ? -7 * (1 - m / full) : 0), to = (c) => (k === c - 1 ? 1 - smooth(0, 9, LEN - u) : k === c + 1 ? 1 - smooth(0, 9, u) : 0);
       const room = k === 9 ? diners : 0; if (k === 9 && !cooking) { dining.set(LOUD.dining * 0.6 * some(room, 30) * smooth(1, 6, room)); fD.set(ROOM.near, dull(room, 30)); } else { dining.set(LOUD.diningWall * (cooking ? 0.5 : 0.35 * to(9)) * some(inDining, 30) * smooth(2, 8, inDining)); fD.set(ROOM.wall, 0); }
-      const late = hours >= 19 || hours < 3, lively = late ? smooth(5, 9, inBar) : 0; if (k === 10) { bar.set(LOUD.bar * 0.62 * some(inBar, 25) * lively); fB.set({ low: 0, high: -3, top: 20000 }, dull(inBar, 25)); } else { bar.set(LOUD.barWall * 0.35 * to(10) * some(inBar, 25) * lively); fB.set(ROOM.wall, 0); }
-      const tk = TALK[k], few = k === 3 || k < 9 ? smooth(1, 4, n) : smooth(1, 6, n); if (tk) { lounge.set(LOUD[tk[0] === 'near' ? 'lounge' : tk[0] === 'across' ? 'loungeAcross' : 'loungeWall'] * tk[1] * some(n, 25) * few * (k === 10 ? 1 - lively : 1) * (1 - gap * 0.6) * (k < 9 ? 1 - night : 1)); fL.set(ROOM[tk[0]], dull(n, 25)); } else lounge.set(0);
+      // (lower: the tiny band's playing, and the bar keeps its voice down)
+      const late = hours >= 19 || hours < 3, lively = late ? smooth(5, 9, inBar) : 0, low = 1 - 0.78 * lower; if (k === 10) { bar.set(LOUD.bar * 0.62 * some(inBar, 25) * lively * low); fB.set({ low: 0, high: -3, top: 20000 }, dull(inBar, 25)); } else { bar.set(LOUD.barWall * 0.35 * to(10) * some(inBar, 25) * lively); fB.set(ROOM.wall, 0); }
+      const tk = TALK[k], few = k === 3 || k < 9 ? smooth(1, 4, n) : smooth(1, 6, n); if (tk) { lounge.set(LOUD[tk[0] === 'near' ? 'lounge' : tk[0] === 'across' ? 'loungeAcross' : 'loungeWall'] * tk[1] * some(n, 25) * few * (k === 10 ? (1 - lively) * low : 1) * (1 - gap * 0.6) * (k < 9 ? 1 - night : 1)); fL.set(ROOM[tk[0]], dull(n, 25)); } else lounge.set(0);
       // the galley: all go at mealtimes, steady work between them, and a little going on all night
       const meal = MEALS.some(([x, y]) => hours >= x && hours < y), busy = hours > 5.5 && hours < 22.5; galley.parts = meal ? SERVICE : CALM;
       if (cooking) { galley.set(LOUD[meal ? 'galley' : 'galleyQuiet'] * (busy ? 1 : 0.6) * quiet); fK.set({ low: 0, high: 0, top: 20000 }); } else { galley.set(k === 9 ? LOUD.galleyDoor * (busy ? 0.6 : 0.25) * quiet * lerp(0.6, 1, smooth(2, GALLEY_U, u)) : 0); fK.set({ low: -5, high: -9, top: 2600 }); }

@@ -30,7 +30,7 @@ export function buildTrain(scene, R, status, furnish) {
   status('panelling the rest of the train');
   makeMaterials(R, status);
   luggageCar(status); crewCar(status); sleeperCars(status);
-  diningCar(status); barCar(status); loungeCar(status); const tvSpot = gamesCar(status); libraryCar(status);
+  diningCar(status); const grand = barCar(status); loungeCar(status); const tvSpot = gamesCar(status); libraryCar(status);
   fitnessCar(status); spaCar(status); suiteCars(status); pictureCar(status); const scope = observatoryCar(status);
   status('coupling the carriages');
   for (const car of cars) scene.add(car.g);
@@ -85,7 +85,7 @@ export function buildTrain(scene, R, status, furnish) {
     }
     return out;
   }
-  const api = { ...extra, scope, update, solidsNear, drops, fill, pool, tv: tvSpot, movers: [], roomAt, gloom: { cinema: 0.5, darkroom: 0.1 },      // (gloom: how much of the light that's everywhere gets into them)
+  const api = { ...extra, scope, grand, update, solidsNear, drops, fill, pool, tv: tvSpot, movers: [], roomAt, gloom: { cinema: 0.5, darkroom: 0.1 },      // (gloom: how much of the light that's everywhere gets into them)
     shelves: cars.flatMap((car) => car.shelves), visible: (k) => close(k) || api.peep.has(k), close, light, peep: new Set(),
     // are the sliding doors between car k and the one behind it both shut?
     shut: (k) => {

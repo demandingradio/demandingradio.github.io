@@ -34,7 +34,7 @@ const ASKS = {
   out: (v, S) => list(v).some((o) => S.out.has(o)),                                   // what's outside the window just now (outside.js)
   alone: (v, S) => !!v === S.alone,                                                 // nobody else in this car
   has: (v, S) => list(v).every((t) => S.has(t)),                                     // it's there with them to be seen (kit.js)
-  hears: (v, S) => list(v).some((t) => S.hears.has(t)),                              // to be heard here just now: piano, rain, fire, record
+  hears: (v, S) => list(v).some((t) => S.hears.has(t)),                              // to be heard here just now: piano, band (the tiny one, band.js), rain, fire, record
   june: (v, S) => !!S.june && story(v, S.june),
   other: (v, S) => list(v).every((o) => story(o, S.other(o.who))),
   you: (v, S) => list(v).every((y) => S.you.has(y)),

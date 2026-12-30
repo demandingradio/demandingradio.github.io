@@ -65,7 +65,7 @@ export function diningCar(status) {
 export function barCar(status) {
   status('polishing the bar');
   startCar(10, 'social');
-  const P1 = 14.4;
+  const P1 = 14.4; let grand;
   const { uA } = openCar({ vdF: WAY, vdR: WAY },
     [...evenWins(1.7, P1 - 0.2, 5, 1.3), ...evenWins(P1 + 0.3, 21.3, 3, 1.4)],
     [...evenWins(1.7, P1 - 0.2, 5, 1.3), ...evenWins(P1 + 0.3, 21.3, 3, 1.4)]);
@@ -98,19 +98,27 @@ export function barCar(status) {
   for (let u = uA + 1.6; u < P1; u += 3) dome(-2.1, u, 0.6);
   // the piano lounge
   {
-    const p = new THREE.Group();
-    const s = new THREE.Shape(); s.moveTo(-0.75, 0); s.lineTo(0.75, 0); s.lineTo(0.75, 0.55);
-    s.bezierCurveTo(0.75, 1.2, 0.2, 1.1, 0.1, 1.6); s.bezierCurveTo(0.0, 1.95, -0.75, 2.0, -0.75, 1.6); s.lineTo(-0.75, 0);
-    const bg = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false, curveSegments: 12 }); bg.rotateX(Math.PI / 2); bg.translate(0, 0.98, 0);
-    put(p, bg, M.piano, 0, 0, 0);
-    const lg = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false, curveSegments: 12 }); lg.rotateX(Math.PI / 2); lg.translate(0.75, 0, 0);
-    const lid = put(p, lg, M.piano, -0.75, 1.0, 0); lid.rotation.z = 0.6;
+    // (the straight side, which the lid hangs from, is at the window, so it opens to the room, as a grand's does. It's hollow: the strings, and
+    // the tiny orchestra that comes out on them at nine, are band.js's, which fit this outline to the millimetre)
+    const p = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-0.75, 0); s.lineTo(0.75, 0); s.lineTo(0.75, 0.55);
+    s.bezierCurveTo(0.75, 1.2, 0.2, 1.1, 0.1, 1.6); s.bezierCurveTo(0.0, 1.95, -0.75, 2.0, -0.75, 1.6); s.closePath();
+    const line = s.getPoints(28).map((q) => [-q.x, q.y]), mid = [0, 1].map((i) => line.reduce((a, q) => a + q[i], 0) / line.length);
+    const inset = (d) => line.map(([x, y]) => { const a = x - mid[0], b = y - mid[1], k = 1 - d / Math.hypot(a, b); return new THREE.Vector2(mid[0] + a * k, mid[1] + b * k); });
+    const slab = (shape, h, top) => { const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, top, 0); return g; };
+    const rim = new THREE.Shape(inset(0)); rim.holes.push(new THREE.Path(inset(0.041).reverse()));
+    put(p, slab(rim, 0.3, 0.98), M.piano, 0, 0, 0); put(p, slab(new THREE.Shape(inset(0.02)), 0.05, 0.73), M.piano, 0, 0, 0);
+    // the front of the lid stays shut, over the tuning pins; the rest lifts (band.js says when)
+    pb(p, 1.5, 0.02, 0.26, M.piano, 0, 0.992, 0.12);
+    const leaf = new THREE.Shape(); [[-0.75, 0.255], ...line.filter((q) => q[1] > 0.255), [0.75, 0.255]].sort((a, b) => Math.atan2(a[1] - 0.9, a[0] + 0.1) - Math.atan2(b[1] - 0.9, b[0] + 0.1)).forEach(([x, y], i) => leaf[i ? 'lineTo' : 'moveTo'](x - 0.75, y));
+    const lid = put(p, slab(leaf, 0.02, 0.02), M.piano, 0.75, 0.982, 0); lid.userData.keep = true; lid.rotation.z = -0.6;
+    const stick = pc(p, 0.007, 0.007, 1, M.piano, -0.66, 1.2, 0.36, 8); stick.userData.keep = true;
+    grand = { x: -1.75, u: P1 + 1.2, face: F_BACK, lid, stick };
     pb(p, 1.5, 0.1, 0.32, M.piano, 0, 0.72, -0.12); pb(p, 1.36, 0.02, 0.16, M.keys, 0, 0.78, -0.14);
     for (const [x, z] of [[-0.6, -0.15], [0.6, -0.15], [-0.1, 1.5]]) pc(p, 0.04, 0.05, 0.68, M.piano, x, 0.34, z, 12);
     pb(p, 0.8, 0.06, 0.35, M.mTuft, 0, 0.5, -0.65); for (const x of [-0.35, 0.35]) pb(p, 0.05, 0.47, 0.3, M.piano, x, 0.24, -0.65);
     place(p, -1.75, P1 + 1.2, F_BACK); solid(-2.55, P1 + 0.3, -0.95, P1 + 2.4);
     seatAt('piano', -1.75, P1 + 0.52, F_BACK, { eyeY: 1.2, back: 0.08, pitch: -0.5, box: [0.8, 0.9, 0.35], stand: [-0.7, P1 + 0.5], keep: true });
-    lampSmall(-2.4, 0.98, P1 + 2.0, 0.4);
+    lampSmall(-2.36, 1.002, P1 + 1.32, 0.4);
   }
   for (const [x, u, f] of [[0.15, 17.9, F_WIN], [1.0, 17.9, F_COR], [0.15, 20.3, F_WIN], [1.0, 20.3, F_COR]]) armchair(x, u, f);
   table(0.57, 17.9, 0.5, 0.5, 0.5, M.mWalnut); table(0.57, 20.3, 0.5, 0.5, 0.5, M.mWalnut);
@@ -119,6 +127,7 @@ export function barCar(status) {
   for (const u of [5.85, 10.1]) table(-2.28, u, 0.34, 0.34, 0.5, M.mWalnut);
   floorLamp(-2.4, 18.6); floorLamp(-2.4, 20.9); for (const u of [16.0, 18.6, 21.0]) dome(-0.8, u, 0.6);
   picture(0.8, 1.45, P1 + WT / 2 + 0.01, F_BACK, 0.7, 0.5);
+  return grand;
 }
 
 // ---- 11: the lounge: three sofa groups, a fireplace, a card table, the drinks cabinet; big windows ----
