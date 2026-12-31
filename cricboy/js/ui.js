@@ -791,9 +791,9 @@
   function postItems(post) {
     const p = me(), items = [];
     for (const e of post.ev) {
-      if (e.type === 'debut') items.push({ cls: 'gold', html: e.level === 'test' ? `🧢 <b>Test debut!</b> You're Australian Test cricketer number ${p.capNo || '?'}.` : e.level === 'county' ? `🏴 <b>County debut.</b> An overseas pro in England.` : `🎉 <b>First-class debut</b> for ${esc(stateOf(p.team).name)}.` });
+      if (e.type === 'debut') items.push({ cls: 'gold', html: e.level === 'test' ? `🧢 <b>Test debut!</b> You're Australian Test cricketer number ${p.capNo || '?'}. ${esc(CB.debutLine(p, 'test'))}` : e.level === 'county' ? `🏴 <b>County debut.</b> ${esc(CB.debutLine(p, 'county'))}` : `🎉 <b>First-class debut</b> for ${esc(stateOf(p.team).name)}. ${esc(CB.debutLine(p, 'shield'))}` });
       if (e.type === 'milestone') items.push({ cls: 'gold', html: `🏅 ${esc(e.text)}` });
-      if (e.type === 'potm') items.push({ cls: 'gold', html: '⭐ Player of the match.' });
+      if (e.type === 'potm') items.push({ cls: 'gold', html: '⭐ ' + esc(CB.potmLine(p)) });
       if (e.type === 'energy') items.push({ cls: 'gold', html: '⚡ <b>' + esc(e.text) + '</b>' });
       if (e.type === 'injury') items.push({ cls: 'red', html: `🩹 Injury: ${esc(e.name)}. Out for ${e.len} game${e.len > 1 ? 's' : ''}.` });
       if (e.type === 'unlock') items.push({ cls: 'gold', party: true, html: `👑 <b>LEGACY UNLOCKED: ${esc(e.u.name)}</b><br><span class="small">${esc(e.u.desc)} Available for your next career.</span>` });

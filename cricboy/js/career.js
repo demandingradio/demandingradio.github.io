@@ -65,19 +65,7 @@
   CB.user = W => W.players[W.userId];
 
   // a scout's line on a new player: honest but vague
-  CB.scoutReport = function (p) {
-    const notes = {
-      club: ['Keen. Works hard. Tidy enough at club level.', 'Plenty of heart. The rest is a work in progress.'],
-      journeyman: ['Solid technique, nothing flashy. Could carve out a state career.', 'A worker. Will need to grind for every opportunity.'],
-      regular: ['Good habits for his age. Looks like a first-class cricketer.', 'Composed. The state coaches like what they see.'],
-      fringe: ['Something there. Ahead of most kids his age.', 'Real ability. The question is how far it goes.'],
-      test: ['Looks the part already. People are talking.', 'Rare poise. Talk of a future international.'],
-      star: ['Special. The kind of talent that comes around once a decade.', 'Hits the ball like a man. Everyone stopped to watch the nets.'],
-      great: ['Generational. Old timers say they have never seen a teenager like it.', 'The best young player anyone at the club has seen. Ever.'],
-    };
-    const l = notes[p.tier];
-    return l[(p.id + p.last.length) % l.length];
-  };
+  CB.scoutReport = p => CB.scoutLine(p);   // the words are in js/text/small-lines.js
 
   // ---------------------------------------------------------------- training
   CB.FOCUS = [
@@ -156,12 +144,7 @@
     // a coach sometimes notices
     const best = Object.entries(gains).sort((a, b) => b[1] - a[1])[0];
     let note = null;
-    if (best) {
-      const f = CB.FOCUS.find(x => x.id === best[0]);
-      const nm = f ? CB.focusLabel(f, p).name.toLowerCase() : best[0];
-      const g = best[1];
-      note = g > 1.6 ? `Coach: "Big week. Your ${nm} has clicked."` : g > 0.8 ? `Coach: "Your ${nm} is coming along nicely."` : g > 0.3 ? `Coach: "Small gains on your ${nm}. Keep at it."` : `Coach: "Not much left to find in your ${nm}."`;
-    }
+    if (best) note = `Coach: "${CB.coachLine(p, best[0], best[1], CB.userLevel(W, p))}"`;
     return { gains, combos, note };
   };
 
@@ -358,8 +341,104 @@
     const ctx = { score: `${bt} ${L.sc}/${L.wk}`, runs: c.runs, need: c.need, part: c.part, lead: c.lead, opp: M.teams[1 - ti].name, team: M.teams[ti].name,
       bowler: M.teams[c.I.fld].xi[now.bw] ? M.teams[c.I.fld].xi[now.bw].short : 'the bowler', cue };
     const opts = typeof T.options === 'function' ? T.options(p) : T.options;
-    return { kind: c.kind, inns: c.I.k, at: c.i, title: T.title, text: T.text(ctx), situation: `Innings ${c.I.k + 1} · ${ctx.score} · ${CB.oversStr(L.b)} ov`,
-      cues: cue.tags, options: opts, bonus, captain: c.kind.startsWith('capt'), side: c.kind.startsWith('capt') ? 'capt' : c.I.bat === ti ? 'bat' : c.kind.startsWith('keep') ? 'keep' : 'bowl' };
+    const w = CB.momentWords(U, p, c, cue, ctx, T.read(cue, p).id);
+    return { kind: c.kind, inns: c.I.k, at: c.i, title: w ? w.title : T.title, text: w ? w.text : T.text(ctx), why: w && w.why, situation: `Innings ${c.I.k + 1} · ${ctx.score} · ${CB.oversStr(L.b)} ov`,
+      cues: cue.tags, options: w ? opts.map((o, i) => Object.assign({}, o, { t: w.options[i] })) : opts, bonus, captain: c.kind.startsWith('capt'), side: c.kind.startsWith('capt') ? 'capt' : c.I.bat === ti ? 'bat' : c.kind.startsWith('keep') ? 'keep' : 'bowl' };
+  };
+  // ---------------------------------------------------------------- the words of a key moment
+  // The wordings are data (js/text/moments-*.js): several situations for each kind, each with its own title, text and
+  // names for the same choices. Which one is told is worked out from the match seed and the ball, never drawn from a
+  // match's or the world's random numbers, so replays stay ball-for-ball the same. The player remembers which he has had
+  // (p.momSeen), and a wording only comes back once the others that would be true have been used.
+  CB.MOMENT_TEXT = {}; CB.MOMENT_WHY = {};
+  const OWN_CAPTAIN = /\b(the|your|a) captain\b|\bvice-captain\b/i;
+  CB.addMoments = (key, list) => { CB.MOMENT_TEXT[key] = (CB.MOMENT_TEXT[key] || []).concat(list.map(e => ({ title: e[0], text: e[1], o: e[2], when: e[3] || null, others: key.startsWith('capt') ? false : OWN_CAPTAIN.test(e[1] + e[2].join(' ')) }))); };
+  CB.addWhys = m => { for (const k in m) CB.MOMENT_WHY[k] = Object.assign(CB.MOMENT_WHY[k] || {}, m[k]); };
+  const bankOf = (B, kind, p) => B[kind + (CB.isSpinner(p) ? '.s' : '.p')] ? kind + (CB.isSpinner(p) ? '.s' : '.p') : kind;
+  const surname = x => x ? String(x.short || x.name).replace(/^\S+\s/, '') : '';
+  const NUMW = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+  const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  // everything a wording may say or ask about, read from the match as it stood before the ball was bowled
+  CB.momentFacts = function (U, p, c, cue) {
+    const M = U.M, I = c.I, i = c.i, ti = U.ti, me = U.sides[ti].indexOf(p.id), log = I.log;
+    const now = log[i] || log[i - 1], L = log[i - 1] || { sc: 0, wk: 0, b: 0 };
+    const bt = M.teams[I.bat], ft = M.teams[I.fld], batting = I.bat === ti;
+    const runs = {}, balls = {}, bw = {}; let byes = 0, part = 0, lastpart = 0, firstov = 0, recent = [], ovruns = 0;
+    let dayAt = 0; for (const m of I.dayMarks || []) if (m.at <= i) dayAt = m.at;
+    let dayov = 0, wktoday = false, faced = false, spunMe = false;
+    const setAt = {}; let pb = 0;
+    for (let j = 0; j < i; j++) {
+      const x = log[j], b = bw[x.bw] = bw[x.bw] || { b: 0, r: 0, w: 0 }, legal = x.w !== 'wd' && x.w !== 'nb';
+      if (j === dayAt - 1 || j === dayAt) { setAt[x.s] = setAt[x.n] = 1; }
+      if (typeof x.w === 'number' || x.w === 'nb') { runs[x.s] = (runs[x.s] || 0) + x.r; }
+      if (x.w !== 'wd') balls[x.s] = (balls[x.s] || 0) + 1;
+      if (legal) { b.b++; if (j >= dayAt) dayov++; }
+      if (typeof x.w === 'number' || !legal) b.r += x.r + (x.w === 'nb' ? 1 : 0);
+      if (x.w === 'b') byes += x.r;
+      if (x.b <= 6) firstov = x.sc;
+      if (x.s === me && batting && CB.lastBowlerSpin(M, I, j)) spunMe = true;
+      if (x.w === 'W') { const o = I.bats[x.x.out].out; if (o && o.kind !== 7) b.w++; lastpart = part; part = 0; if (j >= dayAt) wktoday = true; recent.push({ sc: x.sc, i: x.x.out, kind: o ? o.kind : 0, bw: x.bw, j }); pb = 0; } else { part += x.r; if (legal) pb++; }
+    }
+    for (let j = i - 1; j >= 0 && Math.ceil(log[j].b / 6) === Math.ceil((L.b || 1) / 6) && log[j].bw === L.bw; j--) if (log[j].w !== 'b' && log[j].w !== 'lb') ovruns += log[j].r;
+    const at = [now.s, now.n], big = (runs[at[0]] || 0) >= (runs[at[1]] || 0) ? at : [at[1], at[0]];
+    const newest = Math.max(at[0], at[1]), gone = recent[recent.length - 1], X = i => bt.xi[i];
+    const partner = batting ? (now.s === me ? now.n : now.s) : null;
+    const bowler = ft.xi[now.bw], bs = bw[now.bw] || { b: 0, r: 0, w: 0 }, mine = bw[me] || { b: 0, r: 0, w: 0 };
+    let lw = 0; for (let j = i - 1, n = 0; j >= 0 && n < 2; j--) { const x = log[j]; if (x.bw !== now.bw || x.w === 'wd' || x.w === 'nb') { if (x.bw === now.bw) break; continue; } n++; if (x.w === 'W' && I.bats[x.x.out].out && I.bats[x.x.out].out.kind !== 7) lw++; else break; }
+    // the user's earlier innings / spells in this match
+    let f1 = null, f1out = false, f1by = null, pfw = null, pfo = 0, ourruns = null, oppruns = null;
+    for (const J of M.inns) { if (J === I) break;
+      if (J.bat === ti) { ourruns = J.runs; const b = J.bats[me]; if (b.in && f1 == null) { f1 = b.runs; f1out = !!b.out; f1by = b.out ? b.out.bowler : null; if (!b.out && !b.runs) f1 = null; } }
+      else { oppruns = J.runs; const b = J.bowl[me]; if (b.balls) { pfw = b.wk; pfo = b.balls / 6; } } }
+    // overs left today, and the session when no rain has shifted it
+    const om = (I.om || []).filter(o => o[0] <= i).pop(), inOver = om ? L.b - (log[om[0] - 1] ? log[om[0] - 1].b : 0) : 0;
+    const left = Math.max(0, Math.round((om ? om[2] : cue.oversLeft * 6) / 6 - (M.days - cue.day) * M.opd - inOver / 6)), dry = !(M.rainLost && M.rainLost[cue.day - 1]);
+    const done = M.opd - left, third = M.opd / 3, st = p.st || {};
+    const career = k => ['seconds', 'shield', 'test', 'county'].reduce((a, l) => a + ((st[l] || {})[k] || 0), 0);
+    return Object.assign({}, cue, {
+      b: L.b, pb, ov: Math.floor(L.b / 6), ov1: nth(Math.floor(L.b / 6) + 1), ageov: Math.floor(cue.age), overs: Math.round(cue.oversLeft), rr: cue.rr == null ? null : cue.rr, squats: Math.round(L.b / 10) * 10,
+      lv: U.level, home: U.cfg.home === ti, country: U.cfg.country || 'AUS', capt: !!U.captain, role: p.role, years: p.age, lastDay: cue.day === M.days, debut: !!(p._ctx && p._ctx.debut),
+      left, sess: dry ? (done < third ? 0 : done < 2 * third ? 1 : 2) : null, tolunch: dry && done < third ? Math.round(third - done) : null, dayov: dayov / 6, wktoday, setover: dayAt > 0 && !!setAt[big[0]],
+      strike: batting && now.s === me, mein: batting && at.includes(me), pos: me + 1, runs: runs[me] || 0, facedSpin: spunMe,
+      bw: now.bw, bspin: !!(bowler && bowler.bw && bowler.bw.t === 1), B: surname(bowler), bowler: bowler ? bowler.short : 'the bowler', bwk: bs.w, bo: Math.floor(bs.b / 6), bon: nth(Math.floor(bs.b / 6) + 1), onhat: lw === 2,
+      partner: partner != null ? surname(X(partner)) : '', pr: partner != null ? runs[partner] || 0 : 0,
+      g: gone ? surname(X(gone.i)) : '', gr: gone ? runs[gone.i] || 0 : 0, gb: gone ? balls[gone.i] || 0 : 0, gk: gone ? gone.kind : 0, gbow: !!gone && gone.kind !== 7 && gone.bw === now.bw, lastpart,
+      tumble: recent.filter(x => L.sc - x.sc <= 15 && L.wk > 0).length, best: Math.max(0, ...Object.keys(runs).filter(k => +k !== me).map(k => runs[k])),
+      bat: surname(X(now.s)), batr: runs[now.s] || 0, batbf: balls[now.s] || 0, batpos: now.s + 1, batpace: X(now.s).role === 'pace', non: surname(X(now.n)),
+      set: surname(X(big[0])), setr: runs[big[0]] || 0, set2: surname(X(big[1])), setr2: runs[big[1]] || 0,
+      newb: surname(X(newest)), newr: runs[newest] || 0, newbf: balls[newest] || 0, newpos: newest + 1, newst: now.s === newest, imm: L.w === 'W',
+      fw: mine.w, fr: mine.r, fo: Math.floor(mine.b / 6), fig: mine.w + '/' + mine.r, pfw, pfo, f1, f1out, f1by, ourruns, oppruns, byes, firstov, ovruns, lastw: L.w, lastr: L.r,
+      wkleft: 10 - L.wk, wkc: NUMW[L.wk] || L.wk, trail: -cue.lead, followOn: !!I.followOn && I.k === 2, sentIn: I.k === 0 && batting && !!M.toss && M.toss.winner !== ti, chose: I.k === 0 && batting && !!M.toss && M.toss.winner === ti && !U.captain,
+      to50: 50 - (runs[me] || 0), to100: 100 - (runs[me] || 0), noton: career('h100') === 0, fifties: career('f50') + career('h100'), out40s: (p.ilog || []).some(x => x[5] >= 40 && x[5] < 50 && x[7]),
+      matey: surname(M.teams[ti].xi.filter((x, j) => j !== me && !at.includes(j) && !(gone && gone.i === j))[(U.cfg.seed + i) % 8]), last: p.last, opp: M.teams[1 - ti].name.replace(' 2nd XI', ''), need: cue.need,
+    });
+  };
+  const fillFacts = (s, f) => s.replace(/\{(\w+)\}/g, (m, k) => k === 'rr' ? (Math.round(f.rr * 10) / 10) : f[k] != null ? f[k] : m).replace(/(^|[.!?] )([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  // one of the wordings that are true now, the least recently used first
+  function freshest(p, bank, ok, seed) {
+    const seen = p.momSeen = p.momSeen || {}, used = (seen[bank] || []).filter(x => x != null);
+    let pool = ok.filter(x => !used.includes(x));
+    if (!pool.length) { pool = used.filter(x => ok.includes(x)); pool = pool.slice(0, Math.max(1, Math.ceil(pool.length / 2))); }
+    const x = pool[Math.floor(CB.rng(seed)() * pool.length)];
+    seen[bank] = used.filter(y => y !== x).concat(x);
+    return x;
+  }
+  CB.momentWords = function (U, p, c, cue, ctx, id) {
+    const bk = bankOf(CB.MOMENT_TEXT, c.kind, p), bank = CB.MOMENT_TEXT[bk]; if (!bank) return null;
+    const f = CB.momentFacts(U, p, c, cue); f.score = ctx.score; if (c.part != null) f.part = c.part; if (c.lead != null) f.lead = c.lead;
+    const key = U.cfg.seed + ':' + c.I.k + ':' + c.i + ':' + c.kind, sd = (Math.imul((U.cfg.seed ^ 0x51ed270b) >>> 0, 31 + c.I.k) + c.i * 40503 + c.kind.length) >>> 0;
+    const wk = bankOf(CB.MOMENT_WHY, c.kind, p), whys = (CB.MOMENT_WHY[wk] || {})[id] || null;
+    // asking about the same ball again gives the same words
+    p.momLast = p.momLast || [];
+    let last = p.momLast.find(x => x[0] === key && bank[x[1]]);
+    if (!last) {
+      const ok = bank.map((e, i) => i).filter(i => !(bank[i].others && f.capt) && (!bank[i].when || bank[i].when(f)));
+      if (!ok.length) return null;
+      last = [key, freshest(p, bk, ok, sd), whys ? freshest(p, wk + '?' + id, whys.map((x, i) => i), sd ^ 0x2f6b) : 0];
+      p.momLast = p.momLast.concat([last]).slice(-6);
+    }
+    const e = bank[last[1]], side = p.bowls ? (CB.isSpinner(p) ? 1 : 0) : p.role === 'wk' ? 3 : 2;
+    return { title: fillFacts(e.title, f), text: fillFacts(e.text, f), options: e.o.map(o => fillFacts(Array.isArray(o) ? o[side] : o, f)), why: whys ? fillFacts(whys[last[2]] || whys[0], f) : null, i: last[1], bank: bk, facts: f };
   };
   CB.lastBowlerSpin = (M, I, i) => { const L = I.log[i]; const b = L && M.teams[I.fld].xi[L.bw]; return !!(b && b.bw && b.bw.t === 1); };
 
@@ -396,140 +475,140 @@
       options: [{ t: 'Declare now and back your bowlers', a: 'MEN', m: 'now' }, { t: 'Bat on and make it safe', a: 'CON', m: 'later' }, { t: 'Ten quick overs, then declare', a: 'ATT', m: 'push' }],
       read: c => {
         const needOv = c.helpful ? 75 : 100;
-        if (c.oversLeft < needOv) return { good: ['MEN'], bad: ['CON'], why: `About ${Math.round(c.oversLeft)} overs left: you need time to bowl them out.` };
-        if (c.oversLeft > needOv + 60) return { good: ['CON'], bad: ['MEN'], why: `${Math.round(c.oversLeft)} overs left is plenty. Bat them out of the game first.` };
-        return { good: ['ATT'], bad: [], why: 'Quick runs now, then enough time to bowl them out.' };
+        if (c.oversLeft < needOv) return { id: 'short', good: ['MEN'], bad: ['CON'], why: `About ${Math.round(c.oversLeft)} overs left: you need time to bowl them out.` };
+        if (c.oversLeft > needOv + 60) return { id: 'plenty', good: ['CON'], bad: ['MEN'], why: `${Math.round(c.oversLeft)} overs left is plenty. Bat them out of the game first.` };
+        return { id: 'push', good: ['ATT'], bad: [], why: 'Quick runs now, then enough time to bowl them out.' };
       } },
     captStand: { title: "Captain's call", text: c => `${c.score}. A ${c.part}-run stand. Every head on the field turns to you.`,
       options: p => [{ t: 'Attack: three slips and a gully', a: 'MEN', m: 'attack' }, { t: 'Spread the field and dry up the runs', a: 'CON', m: 'spread' }, p.bowls ? { t: 'Throw the ball to yourself', a: CB.isSpinner(p) ? 'CRA' : 'STK', m: 'self' } : { t: 'Move yourself to short leg', a: 'FLD', m: 'shortleg' }],
       read: (c, p) => {
         const mine = p.bowls && ((CB.isSpinner(p) && c.turn > 0.12) || (!CB.isSpinner(p) && (c.seam > 0.1 || c.age < 15)));
-        if (mine) return { good: [CB.isSpinner(p) ? 'CRA' : 'STK', 'MEN'], bad: ['CON'], why: 'The conditions suit your own bowling: back yourself.' };
-        if (c.helpful || c.age < 15) return { good: ['MEN'], bad: ['CON'], why: 'There is help for the bowlers. Attack it.' };
-        if (c.partRR > 3.5) return { good: ['CON'], bad: ['MEN'], why: 'Runs are flowing on a good deck. Squeeze them.' };
-        return { good: [], bad: [], why: 'No obvious answer on this pitch.' };
+        if (mine) return { id: 'mine', good: [CB.isSpinner(p) ? 'CRA' : 'STK', 'MEN'], bad: ['CON'], why: 'The conditions suit your own bowling: back yourself.' };
+        if (c.helpful || c.age < 15) return { id: 'help', good: ['MEN'], bad: ['CON'], why: 'There is help for the bowlers. Attack it.' };
+        if (c.partRR > 3.5) return { id: 'leak', good: ['CON'], bad: ['MEN'], why: 'Runs are flowing on a good deck. Squeeze them.' };
+        return { id: 'none', good: [], bad: [], why: 'No obvious answer on this pitch.' };
       } },
     open: { title: 'New ball', text: c => `You walk out to open. ${c.opp} have the new ball and ${c.bowler} is at the top of his mark.`,
       options: [{ t: 'Leave everything outside off', a: 'DEF' }, { t: 'Look to drive anything full', a: 'ATT' }, { t: 'Get forward, play late, soft hands', a: 'PACE' }],
-      read: c => c.seam > 0.1 ? { good: ['DEF', 'PACE'], bad: ['ATT'], why: 'It is seaming around: leave well, play late.' }
-        : c.seam < -0.08 || c.flat > 0.08 ? { good: ['ATT'], bad: [], why: 'Nothing in it for the quicks. There are runs up front.' }
-        : { good: ['PACE'], bad: ['ATT'], why: 'A bit of early movement: soft hands, nothing loose.' } },
+      read: c => c.seam > 0.1 ? { id: 'seam', good: ['DEF', 'PACE'], bad: ['ATT'], why: 'It is seaming around: leave well, play late.' }
+        : c.seam < -0.08 || c.flat > 0.08 ? { id: 'flat', good: ['ATT'], bad: [], why: 'Nothing in it for the quicks. There are runs up front.' }
+        : { id: 'bit', good: ['PACE'], bad: ['ATT'], why: 'A bit of early movement: soft hands, nothing loose.' } },
     arrive: { title: 'Walking out', text: c => `${c.score}. You're in. Fielders chirp as you take guard against ${c.bowler}.`,
       options: [{ t: 'Get off the mark early, look for singles', a: 'RUN' }, { t: 'Block, block, block. Earn the right', a: 'CON' }, { t: 'Put the bad ball away', a: 'ATT' }],
-      read: c => c.wk >= 3 && c.sc / Math.max(1, c.wk) < 30 ? { good: ['CON'], bad: ['ATT'], why: 'Wickets have been falling. Survive first.' }
-        : c.seam > 0.1 || c.age < 12 ? { good: ['CON'], bad: ['ATT'], why: 'The ball is still doing a bit. Earn the right.' }
-        : c.flat > 0.06 || (c.k === 2 && c.lead > 150) ? { good: ['ATT'], bad: [], why: 'Flat deck, and the game wants runs.' }
-        : { good: ['RUN'], bad: [], why: 'Rotate the strike and the field has to come in.' } },
+      read: c => c.wk >= 3 && c.sc / Math.max(1, c.wk) < 30 ? { id: 'fallen', good: ['CON'], bad: ['ATT'], why: 'Wickets have been falling. Survive first.' }
+        : c.seam > 0.1 || c.age < 12 ? { id: c.seam > 0.1 ? 'seam' : 'fresh', good: ['CON'], bad: ['ATT'], why: 'The ball is still doing a bit. Earn the right.' }
+        : c.flat > 0.06 || (c.k === 2 && c.lead > 150) ? { id: c.flat > 0.06 ? 'flat' : 'lead', good: ['ATT'], bad: [], why: 'Flat deck, and the game wants runs.' }
+        : { id: 'fair', good: ['RUN'], bad: [], why: 'Rotate the strike and the field has to come in.' } },
     rescue: { title: 'Rescue job', text: c => `${c.score}. Collapse on. The crowd's gone quiet. Your side needs a partnership.`,
       options: [{ t: 'Counter-punch: hit them off their length', a: 'ATT' }, { t: 'Dig in for the long haul', a: 'CON' }, { t: 'Solid technique, play straight', a: 'DEF' }],
-      read: c => c.turn > 0.12 ? { good: ['ATT'], bad: ['DEF'], why: 'On a turner a ball has your name on it. Make them pay first.' }
-        : c.seam > 0.1 || c.age < 20 ? { good: ['DEF'], bad: ['ATT'], why: 'The ball is moving. Play straight and late.' }
-        : { good: ['CON'], bad: [], why: 'The pitch is fine. It needs time, not shots.' } },
+      read: c => c.turn > 0.12 ? { id: 'turn', good: ['ATT'], bad: ['DEF'], why: 'On a turner a ball has your name on it. Make them pay first.' }
+        : c.seam > 0.1 || c.age < 20 ? { id: c.seam > 0.1 ? 'seam' : 'fresh', good: ['DEF'], bad: ['ATT'], why: 'The ball is moving. Play straight and late.' }
+        : { id: 'fair', good: ['CON'], bad: [], why: 'The pitch is fine. It needs time, not shots.' } },
     spinArrive: { title: 'Spin from the off', text: c => `${c.score}. ${c.bowler} is wheeling away with men around the bat.`,
       options: [{ t: 'Use your feet, get to the pitch', a: 'SPIN' }, { t: 'Sweep hard, put him off his length', a: 'ATT' }, { t: 'Pad it away, smother the spin', a: 'DEF' }],
-      read: c => c.turn > 0.12 ? { good: ['ATT'], bad: ['DEF'], why: 'It is ragging out of the rough. Sweep him off his length.' }
-        : c.turn < 0 ? { good: ['SPIN'], bad: [], why: 'Little turn: get down the pitch and smother it.' }
-        : { good: ['SPIN'], bad: ['DEF'], why: 'Footwork beats a spinner on a fair pitch. Pads invite the lbw.' } },
+      read: c => c.turn > 0.12 ? { id: 'turn', good: ['ATT'], bad: ['DEF'], why: 'It is ragging out of the rough. Sweep him off his length.' }
+        : c.turn < 0 ? { id: 'none', good: ['SPIN'], bad: [], why: 'Little turn: get down the pitch and smother it.' }
+        : { id: 'fair', good: ['SPIN'], bad: ['DEF'], why: 'Footwork beats a spinner on a fair pitch. Pads invite the lbw.' } },
     near50: { title: 'Knocking on fifty', text: c => `You're on ${c.runs}*. ${c.score}. A fifty is right there. The field spreads.`,
       options: [{ t: 'Keep the scoreboard ticking with singles', a: 'RUN' }, { t: "Stay patient. It'll come", a: 'CON' }, { t: 'Loft one over the infield', a: 'ATT' }],
-      read: c => (c.k === 2 && c.lead > 150) || (c.rr != null && c.rr > 4) ? { good: ['ATT'], bad: ['CON'], why: 'The game needs quick runs.' }
-        : c.wk >= 5 ? { good: ['CON'], bad: ['ATT'], why: 'Your side is five down. Stay there.' }
-        : { good: ['RUN'], bad: ['ATT'], why: 'Singles are there with the field back.' } },
+      read: c => (c.k === 2 && c.lead > 150) || (c.rr != null && c.rr > 4) ? { id: c.k === 2 && c.lead > 150 ? 'quick' : 'chase', good: ['ATT'], bad: ['CON'], why: 'The game needs quick runs.' }
+        : c.wk >= 5 ? { id: 'deep', good: ['CON'], bad: ['ATT'], why: 'Your side is five down. Stay there.' }
+        : { id: 'easy', good: ['RUN'], bad: ['ATT'], why: 'Singles are there with the field back.' } },
     near100: { title: 'The nervous nineties', text: c => `On ${c.runs}*. ${c.score}. The whole ground knows. Your heart is thumping.`,
       options: [{ t: 'Back yourself, go big', a: 'ATT' }, { t: 'Breathe. One ball at a time', a: 'MEN' }, { t: 'Nudge, nurdle and run hard', a: 'RUN' }],
-      read: c => (c.k === 2 && c.lead > 150) || (c.rr != null && c.rr > 4) ? { good: ['ATT'], bad: [], why: 'The team needs quick runs. Go and get it.' }
-        : c.wk >= 6 ? { good: ['MEN'], bad: ['ATT'], why: 'The tail is with you. Don\'t throw it away.' }
-        : { good: ['MEN'], bad: ['ATT'], why: 'Nerves are the enemy. Slow the heart rate down.' } },
+      read: c => (c.k === 2 && c.lead > 150) || (c.rr != null && c.rr > 4) ? { id: c.k === 2 && c.lead > 150 ? 'quick' : 'chase', good: ['ATT'], bad: [], why: 'The team needs quick runs. Go and get it.' }
+        : c.wk >= 6 ? { id: 'deep', good: ['MEN'], bad: ['ATT'], why: 'The tail is with you. Don\'t throw it away.' }
+        : { id: 'easy', good: ['MEN'], bad: ['ATT'], why: 'Nerves are the enemy. Slow the heart rate down.' } },
     chase: { title: 'The chase', text: c => `Chasing. ${c.need} still needed. ${c.score}. Time and wickets both matter now.`,
       options: [{ t: 'Take the attack to them', a: 'ATT' }, { t: 'Rotate strike, keep wickets in hand', a: 'RUN' }, { t: 'Shut up shop, play for time', a: 'DEF' }],
-      read: c => c.rr > 5.5 ? { good: ['DEF'], bad: ['ATT'], why: `${Math.round(c.rr * 10) / 10} an over is beyond you. Save the game.` }
-        : c.rr > 3.6 ? { good: ['ATT'], bad: ['DEF'], why: `${Math.round(c.rr * 10) / 10} an over: you have to go now.` }
-        : { good: ['RUN'], bad: ['ATT'], why: `${Math.round(c.rr * 10) / 10} an over is gettable. No risks, keep it ticking.` } },
+      read: c => c.rr > 5.5 ? { id: 'gone', good: ['DEF'], bad: ['ATT'], why: `${Math.round(c.rr * 10) / 10} an over is beyond you. Save the game.` }
+        : c.rr > 3.6 ? { id: 'go', good: ['ATT'], bad: ['DEF'], why: `${Math.round(c.rr * 10) / 10} an over: you have to go now.` }
+        : { id: 'steady', good: ['RUN'], bad: ['ATT'], why: `${Math.round(c.rr * 10) / 10} an over is gettable. No risks, keep it ticking.` } },
     overnight: { title: 'Resuming overnight', text: c => `You resume on ${c.runs}*. ${c.score}. A fresh morning and fresh bowlers.`,
       options: [{ t: 'Leave well early on', a: 'DEF' }, { t: 'Pick up where you left off', a: 'ATT' }, { t: 'Re-set: bat like you\'re on nought', a: 'CON' }],
-      read: c => c.seam > 0.08 ? { good: ['DEF'], bad: ['ATT'], why: 'The morning ball is moving. Respect the first hour.' }
-        : c.flat > 0.06 ? { good: ['ATT'], bad: [], why: 'A flat deck in the sun. Keep the momentum.' }
-        : { good: ['CON'], bad: ['ATT'], why: 'Overnight batters get out early. Start again.' } },
+      read: c => c.seam > 0.08 ? { id: 'seam', good: ['DEF'], bad: ['ATT'], why: 'The morning ball is moving. Respect the first hour.' }
+        : c.flat > 0.06 ? { id: 'flat', good: ['ATT'], bad: [], why: 'A flat deck in the sun. Keep the momentum.' }
+        : { id: 'fair', good: ['CON'], bad: ['ATT'], why: 'Overnight batters get out early. Start again.' } },
     newBallBat: { title: 'The second new ball', text: c => `${c.score}. They've taken the new ball. You're on ${c.runs}*.`,
       options: [{ t: 'See it off, soft hands', a: 'PACE' }, { t: 'Hard ball flies: cash in', a: 'ATT' }, { t: 'Get off strike, share the load', a: 'RUN' }],
-      read: c => c.seam > 0.05 ? { good: ['PACE'], bad: ['ATT'], why: 'The new ball is seaming. Survive it.' }
-        : c.flat > 0.06 ? { good: ['ATT'], bad: [], why: 'Hard ball, flat deck: it comes on nicely.' }
-        : { good: ['PACE'], bad: [], why: 'Ten careful overs and the ball is yours again.' } },
+      read: c => c.seam > 0.05 ? { id: c.age >= 15 ? 'seam2' : 'seam', good: ['PACE'], bad: ['ATT'], why: 'The new ball is seaming. Survive it.' }
+        : c.flat > 0.06 ? { id: c.age >= 15 ? 'flat2' : 'flat', good: ['ATT'], bad: [], why: 'Hard ball, flat deck: it comes on nicely.' }
+        : { id: c.age >= 15 ? 'fair2' : 'fair', good: ['PACE'], bad: [], why: 'Ten careful overs and the ball is yours again.' } },
     partnerGone: { title: 'Partner gone', text: c => `${c.score}. Your partner's gone. You're set on ${c.runs}* and there's a new batter in.`,
       options: [{ t: 'Take charge, farm the strike', a: 'RUN' }, { t: 'Keep playing your own game', a: 'CON' }, { t: 'Take the quicks, shield the new man', a: 'PACE' }],
-      read: c => c.wk >= 6 ? { good: ['RUN'], bad: ['CON'], why: 'The tail is in. Farm the strike.' }
-        : c.seam > 0.08 || c.age < 15 ? { good: ['PACE'], bad: [], why: 'Lively ball. Protect the new man from it.' }
-        : { good: ['CON'], bad: [], why: 'You are the set batter. Keep doing what works.' } },
+      read: c => c.wk >= 6 ? { id: 'tail', good: ['RUN'], bad: ['CON'], why: 'The tail is in. Farm the strike.' }
+        : c.seam > 0.08 || c.age < 15 ? { id: c.seam > 0.08 ? 'seam' : 'fresh', good: ['PACE'], bad: [], why: 'Lively ball. Protect the new man from it.' }
+        : { id: 'fair', good: ['CON'], bad: [], why: 'You are the set batter. Keep doing what works.' } },
     spinOn: { title: 'Spin on', text: c => `${c.score}. ${c.bowler} comes on. You're ${c.runs}* and the field closes in.`,
       options: [{ t: 'Use your feet', a: 'SPIN' }, { t: 'Sweep him off his length', a: 'ATT' }, { t: 'Watch him out of the hand', a: 'DEF' }],
-      read: c => c.turn > 0.12 ? { good: ['ATT'], bad: ['DEF'], why: 'Big turn: sweep and push him off his length.' }
-        : { good: ['SPIN'], bad: [], why: 'Not much turn. Get to the pitch of it.' } },
+      read: c => c.turn > 0.12 ? { id: 'turn', good: ['ATT'], bad: ['DEF'], why: 'Big turn: sweep and push him off his length.' }
+        : { id: 'fair', good: ['SPIN'], bad: [], why: 'Not much turn. Get to the pitch of it.' } },
     freshBat: { title: 'New batter', text: c => `${c.score}. Wicket! A new batter is in. Your over.`,
       options: p => CB.isSpinner(p) ? [{ t: 'Toss it up, men around the bat', a: 'CRA' }, { t: 'Rip one big first up', a: 'STK' }, { t: 'Dart it in at the stumps', a: 'ACC' }]
         : [{ t: 'Full and straight first ball', a: 'ACC' }, { t: 'Bouncer to welcome him', a: 'STK' }, { t: 'Pack the cordon, hunt the edge', a: 'CRA' }],
       read: (c, p) => CB.isSpinner(p)
-        ? (c.turn > 0.12 ? { good: ['STK'], bad: [], why: 'It is turning. A big one first up.' } : c.wk >= 7 ? { good: ['ACC'], bad: [], why: 'A tail-ender: straight ones do it.' } : { good: ['CRA'], bad: [], why: 'New batters are vulnerable in the air.' })
-        : (c.wk >= 7 ? { good: ['ACC'], bad: ['CRA'], why: 'Tail-enders miss straight ones. They rarely nick.' } : c.seam > 0.08 ? { good: ['CRA'], bad: [], why: 'It is seaming. Make the new man play.' } : { good: ['ACC'], bad: ['STK'], why: 'Make him play first ball. A bouncer lets him off.' }) },
+        ? (c.turn > 0.12 ? { id: 'turn', good: ['STK'], bad: [], why: 'It is turning. A big one first up.' } : c.wk >= 7 ? { id: 'tail', good: ['ACC'], bad: [], why: 'A tail-ender: straight ones do it.' } : { id: 'fair', good: ['CRA'], bad: [], why: 'New batters are vulnerable in the air.' })
+        : (c.wk >= 7 ? { id: 'tail', good: ['ACC'], bad: ['CRA'], why: 'Tail-enders miss straight ones. They rarely nick.' } : c.seam > 0.08 ? { id: 'seam', good: ['CRA'], bad: [], why: 'It is seaming. Make the new man play.' } : { id: 'fair', good: ['ACC'], bad: ['STK'], why: 'Make him play first ball. A bouncer lets him off.' }) },
     hattrick: { title: 'On a hat-trick', text: c => `${c.score}. Two in two. The whole ground is on its feet.`,
       options: p => [{ t: CB.isSpinner(p) ? 'Fire it at the stumps' : 'Yorker. Full and straight', a: 'ACC' }, { t: CB.isSpinner(p) ? 'Biggest leg-break you\'ve got' : 'The bouncer he won\'t expect', a: 'STK' }, { t: 'Same ball as the last two', a: 'CRA' }],
-      read: () => ({ good: ['ACC'], bad: ['STK'], why: 'Hit the stumps: bowled and lbw need no help.' }) },
+      read: () => ({ id: 'any', good: ['ACC'], bad: ['STK'], why: 'Hit the stumps: bowled and lbw need no help.' }) },
     morning: { title: 'New day', text: c => `Day ${c.cue.day}. ${c.score}. Fresh legs, fresh spell.`,
       options: p => CB.isSpinner(p) ? [{ t: 'Flight it early', a: 'CRA' }, { t: 'Rip it from ball one', a: 'STK' }, { t: 'Hold an end, tight lines', a: 'ACC' }]
         : [{ t: 'Pitch it up, look for swing', a: 'CRA' }, { t: 'Hit the deck, hard length', a: 'STK' }, { t: 'Make them play every ball', a: 'ACC' }],
       read: (c, p) => CB.isSpinner(p)
-        ? (c.turn > 0.12 ? { good: ['STK'], bad: [], why: 'Overnight dew gone, the dust is back. Spin it.' } : { good: ['ACC'], bad: [], why: 'Little turn this morning. Build pressure.' })
-        : (c.seam > 0.08 ? { good: ['CRA'], bad: ['STK'], why: 'Morning moisture: pitch it up and swing it.' } : c.seam < -0.05 ? { good: ['STK'], bad: ['CRA'], why: 'No swing about. Bang it in.' } : { good: ['ACC'], bad: [], why: 'Settle into a line and make them play.' }) },
+        ? (c.turn > 0.12 ? { id: 'turn', good: ['STK'], bad: [], why: 'Overnight dew gone, the dust is back. Spin it.' } : { id: 'fair', good: ['ACC'], bad: [], why: 'Little turn this morning. Build pressure.' })
+        : (c.seam > 0.08 ? { id: 'seam', good: ['CRA'], bad: ['STK'], why: 'Morning moisture: pitch it up and swing it.' } : c.seam < -0.05 ? { id: 'flat', good: ['STK'], bad: ['CRA'], why: 'No swing about. Bang it in.' } : { id: 'fair', good: ['ACC'], bad: [], why: 'Settle into a line and make them play.' }) },
     secondNew: { title: 'Second new ball', text: c => `${c.score}. 80 overs up. The captain takes the new ball and hands it to you.`,
       options: [{ t: 'Pitch it up and swing it', a: 'CRA' }, { t: 'Hit the deck hard', a: 'STK' }, { t: 'Tight lines, make them play', a: 'ACC' }],
-      read: c => c.seam > 0.1 ? { good: ['CRA'], bad: [], why: 'It is moving. Pitch it up.' }
-        : c.seam < -0.05 ? { good: ['STK'], bad: ['CRA'], why: 'No movement: use the hardness and bounce.' }
-        : { good: ['ACC'], bad: [], why: 'A good pitch rewards a tight line.' } },
+      read: c => c.seam > 0.1 ? { id: 'seam', good: ['CRA'], bad: [], why: 'It is moving. Pitch it up.' }
+        : c.seam < -0.05 ? { id: 'flat', good: ['STK'], bad: ['CRA'], why: 'No movement: use the hardness and bounce.' }
+        : { id: 'fair', good: ['ACC'], bad: [], why: 'A good pitch rewards a tight line.' } },
     newBall: { title: 'Taking the new ball', text: c => `${c.score}. The captain tosses you the cherry.`,
       options: [{ t: 'Pitch it up and swing it', a: 'CRA' }, { t: 'Hit the deck hard, extract bounce', a: 'STK' }, { t: 'Tight lines, make them play', a: 'ACC' }],
-      read: c => c.seam > 0.1 ? { good: ['CRA'], bad: [], why: 'It is moving. Pitch it up and let it swing.' }
-        : c.seam < -0.05 ? { good: ['STK'], bad: ['CRA'], why: 'No movement: hit the deck and make it uncomfortable.' }
-        : { good: ['ACC'], bad: [], why: 'A good pitch rewards a tight line on off stump.' } },
+      read: c => c.seam > 0.1 ? { id: 'seam', good: ['CRA'], bad: [], why: 'It is moving. Pitch it up and let it swing.' }
+        : c.seam < -0.05 ? { id: 'flat', good: ['STK'], bad: ['CRA'], why: 'No movement: hit the deck and make it uncomfortable.' }
+        : { id: 'fair', good: ['ACC'], bad: [], why: 'A good pitch rewards a tight line on off stump.' } },
     paceFirst: { title: 'First change', text: c => `${c.score}. You come on first change. The shine is going.`,
       options: [{ t: 'Bang it in, bouncer plan', a: 'STK' }, { t: 'Fourth-stump line, dry them up', a: 'ACC' }, { t: 'Wobble seam, hunt the edge', a: 'CRA' }],
-      read: c => c.seam > 0.08 ? { good: ['CRA'], bad: [], why: 'There is still something off the seam.' }
-        : c.age >= 40 ? { good: ['CRA'], bad: [], why: 'Old ball: wobble it and hunt reverse.' }
-        : c.flat > 0.06 || c.partRR > 3.5 ? { good: ['ACC'], bad: ['CRA'], why: 'Runs are flowing. Dry them up first.' }
-        : { good: ['STK'], bad: [], why: 'A flat patch. Rough them up.' } },
+      read: c => c.seam > 0.08 ? { id: 'seam', good: ['CRA'], bad: [], why: 'There is still something off the seam.' }
+        : c.age >= 40 ? { id: 'old', good: ['CRA'], bad: [], why: 'Old ball: wobble it and hunt reverse.' }
+        : c.flat > 0.06 || c.partRR > 3.5 ? { id: c.partRR > 3.5 ? 'leak' : 'flat', good: ['ACC'], bad: ['CRA'], why: 'Runs are flowing. Dry them up first.' }
+        : { id: 'dull', good: ['STK'], bad: [], why: 'A flat patch. Rough them up.' } },
     stand: { title: 'Break the stand', text: c => `${c.score}. A ${c.part}-run partnership is killing you. The captain needs something.`,
       options: [{ t: 'Short-ball barrage', a: 'STK' }, { t: 'Patience: maidens build pressure', a: 'ACC' }, { t: 'Go wider on the crease, angle it in', a: 'CRA' }],
-      read: c => c.age >= 45 ? { good: ['CRA'], bad: [], why: 'The old ball is reversing. Angle it in.' }
-        : c.partRR > 3.8 ? { good: ['ACC'], bad: ['STK'], why: 'They are scoring freely. Starve them.' }
-        : c.seam > 0.05 ? { good: ['STK'], bad: [], why: 'Pace and bounce in the deck. Test them up top.' }
-        : { good: ['ACC'], bad: [], why: 'Pressure builds wickets on a good pitch.' } },
+      read: c => c.age >= 45 ? { id: 'old', good: ['CRA'], bad: [], why: 'The old ball is reversing. Angle it in.' }
+        : c.partRR > 3.8 ? { id: 'leak', good: ['ACC'], bad: ['STK'], why: 'They are scoring freely. Starve them.' }
+        : c.seam > 0.05 ? { id: 'seam', good: ['STK'], bad: [], why: 'Pace and bounce in the deck. Test them up top.' }
+        : { id: 'fair', good: ['ACC'], bad: [], why: 'Pressure builds wickets on a good pitch.' } },
     tail: { title: 'Mopping up', text: c => `${c.score}. The tail is in. Finish this.`,
       options: [{ t: 'Yorkers, full and straight', a: 'ACC' }, { t: 'Bouncers to the tail-enders', a: 'STK' }, { t: 'Keep running in hard, bowl long', a: 'STA' }],
-      read: c => c.seam > 0.1 ? { good: ['STK'], bad: [], why: 'Lively deck: the short ball will do it.' }
-        : { good: ['ACC'], bad: ['STA'], why: 'Full and straight. Tail-enders miss straight ones.' } },
+      read: c => c.seam > 0.1 ? { id: 'seam', good: ['STK'], bad: [], why: 'Lively deck: the short ball will do it.' }
+        : { id: 'fair', good: ['ACC'], bad: ['STA'], why: 'Full and straight. Tail-enders miss straight ones.' } },
     spinFirst: { title: 'Toss it up', text: c => `${c.score}. You're on early. The batters are eyeing you up.`,
       options: [{ t: 'Flight it, buy the wicket', a: 'CRA' }, { t: 'Dart it in, keep it tight', a: 'ACC' }, { t: 'Rip it hard, look for drift', a: 'STK' }],
-      read: c => c.turn > 0.12 ? { good: ['STK'], bad: [], why: 'It is turning already. Give it a rip.' }
-        : c.turn < -0.05 ? { good: ['ACC'], bad: ['CRA'], why: 'Nothing in it for you yet. Hold an end.' }
-        : { good: ['CRA'], bad: [], why: 'A fair pitch: flight beats them in the air.' } },
+      read: c => c.turn > 0.12 ? { id: 'turn', good: ['STK'], bad: [], why: 'It is turning already. Give it a rip.' }
+        : c.turn < -0.05 ? { id: 'none', good: ['ACC'], bad: ['CRA'], why: 'Nothing in it for you yet. Hold an end.' }
+        : { id: 'fair', good: ['CRA'], bad: [], why: 'A fair pitch: flight beats them in the air.' } },
     spinWorn: { title: 'Day dust', text: c => `${c.score}. Footmarks outside off. This could be your day.`,
       options: [{ t: 'Aim at the rough, rip it', a: 'STK' }, { t: 'Vary flight and pace', a: 'CRA' }, { t: 'Bowl all day from one end', a: 'STA' }],
-      read: c => c.turn > 0.1 ? { good: ['STK'], bad: [], why: 'The rough is there to use. Hit it.' }
-        : c.rr != null && c.rr > 3.5 ? { good: ['CRA'], bad: ['STA'], why: 'They need to go after you. Tempt them.' }
-        : { good: ['CRA'], bad: [], why: 'Not much turn: beat them in the air.' } },
+      read: c => c.turn > 0.1 ? { id: 'turn', good: ['STK'], bad: [], why: 'The rough is there to use. Hit it.' }
+        : c.rr != null && c.rr > 3.5 ? { id: 'chase', good: ['CRA'], bad: ['STA'], why: 'They need to go after you. Tempt them.' }
+        : { id: 'fair', good: ['CRA'], bad: [], why: 'Not much turn: beat them in the air.' } },
     spinStand: { title: 'Holding an end', text: c => `${c.score}. A ${c.part}-run stand. The quicks are cooked. The captain throws you the ball.`,
       options: [{ t: 'Fire it in flat, bore them out', a: 'ACC' }, { t: 'Tempt the big drive', a: 'CRA' }, { t: 'More revs, more risk', a: 'STK' }],
-      read: c => c.turn > 0.12 ? { good: ['STK'], bad: [], why: 'The pitch is turning. Spin it hard.' }
-        : c.partRR > 3.5 ? { good: ['CRA'], bad: [], why: 'They are attacking. Give them the bait.' }
-        : { good: ['ACC'], bad: [], why: 'On a flat one, dry them up.' } },
+      read: c => c.turn > 0.12 ? { id: 'turn', good: ['STK'], bad: [], why: 'The pitch is turning. Spin it hard.' }
+        : c.partRR > 3.5 ? { id: 'leak', good: ['CRA'], bad: [], why: 'They are attacking. Give them the bait.' }
+        : { id: 'fair', good: ['ACC'], bad: [], why: 'On a flat one, dry them up.' } },
     keepSpin: { title: 'Standing up', text: c => `${c.score}. Standing up to the spinner, the batter's lunging. Half a chance is coming.`,
       options: [{ t: 'Stay low, move late', a: 'KEEP' }, { t: 'Chirp and build pressure', a: 'MEN' }, { t: 'Keep your energy for the long day', a: 'FIT' }],
-      read: c => c.turn > 0.1 ? { good: ['KEEP'], bad: ['FIT'], why: 'It is spitting. Every half-chance counts.' }
-        : c.day >= 3 ? { good: ['FIT'], bad: [], why: 'A long day in the field. Stay sharp late.' }
-        : { good: ['MEN'], bad: [], why: 'Little turn: build the pressure yourself.' } },
+      read: c => c.turn > 0.1 ? { id: 'turn', good: ['KEEP'], bad: ['FIT'], why: 'It is spitting. Every half-chance counts.' }
+        : c.day >= 3 ? { id: 'late', good: ['FIT'], bad: [], why: 'A long day in the field. Stay sharp late.' }
+        : { id: 'fair', good: ['MEN'], bad: [], why: 'Little turn: build the pressure yourself.' } },
     keepPace: { title: 'Behind the stumps', text: c => `${c.score}. Standing back to the quicks. A long session ahead.`,
       options: [{ t: 'Stay low, watch every ball in', a: 'KEEP' }, { t: 'Chirp and lift the bowlers', a: 'MEN' }, { t: 'Pace yourself for the day', a: 'FIT' }],
-      read: c => c.seam > 0.1 ? { good: ['KEEP'], bad: [], why: 'Edges will come. Be ready.' }
-        : c.day >= 3 || c.flat > 0.06 ? { good: ['FIT', 'MEN'], bad: [], why: 'A long grind. Energy and voice win days like this.' }
-        : { good: ['KEEP'], bad: [], why: 'Concentration behind the stumps is your job.' } },
+      read: c => c.seam > 0.1 ? { id: 'seam', good: ['KEEP'], bad: [], why: 'Edges will come. Be ready.' }
+        : c.day >= 3 || c.flat > 0.06 ? { id: c.day >= 3 ? 'late' : 'flat', good: ['FIT', 'MEN'], bad: [], why: 'A long grind. Energy and voice win days like this.' }
+        : { id: 'fair', good: ['KEEP'], bad: [], why: 'Concentration behind the stumps is your job.' } },
   };
 
   // how each call plays (wicket logit W, rotation R, boundaries B; q = more overs). The styles are trade-offs, roughly
@@ -559,7 +638,8 @@
       else if (o.m === 'self') { mom.bowl = { q: 1.5, W: bonus }; mom.opp = { W: bonus * 0.5 }; }
       else mom.opp = { W: 0.03 + bonus };
     }
-    const verdict = fit > 0 ? '✅ Great read. ' + rd.why : fit < 0 ? '⚠️ Against the grain. ' + rd.why : '👍 Fair call. ' + rd.why;
+    const why = mo.why || rd.why;
+    const verdict = fit > 0 ? '✅ Great read. ' + why : fit < 0 ? '⚠️ Against the grain. ' + why : '👍 Fair call. ' + why;
     return { mom, fit, verdict };
   };
   // the line under the moment on the result screen, from the final match
@@ -630,7 +710,7 @@
       bat: lines.bat.map(b => b.runs + (b.out ? '' : '*')).join(' & '), bowl: lines.bowl.filter(b => b.balls).map(b => b.wk + '/' + b.runs).join(' & '), final: !!U.cfg.final });
     // injury
     const inj = CB.rollInjury(p, r, overs, true);
-    if (inj) { p.inj = inj; const kind = p.bowls && !CB.isSpinner(p) && overs > 10 ? CB.INJURIES.pace : CB.INJURIES.bat; p.injName = kind[Math.floor(r() * kind.length)]; ev.push({ type: 'injury', len: inj, name: p.injName }); }
+    if (inj) { p.inj = inj; const kind = CB.injuryNames(p, p.bowls && !CB.isSpinner(p) && overs > 10, inj); p.injName = kind[Math.floor(r() * kind.length)]; ev.push({ type: 'injury', len: inj, name: p.injName }); }
     const quiet = runs < 20 && wk < 2;
     const ton = best >= 200 ? 2 : best >= 100 ? 1 : 0, five = wk >= 10 ? 2 : bestW >= 5 ? 1 : 0;
     p.lastMatch = { quiet, overs, runs, wk, ton, five };
@@ -645,7 +725,7 @@
   CB.selectionView = function (W, p) {
     const lvl = CB.userLevel(W, p);
     const words = [];
-    if (lvl === 'test') return { level: 'test', text: 'Test cricketer. Keep the runs/wickets coming to hold your spot.' };
+    if (lvl === 'test') return { level: 'test', text: CB.selectionLine(p, 'test', 'Test') };
     const st = W.states[p.team];
     const target = lvl === 'seconds' ? 'shield' : 'test';
     const pool = target === 'shield' ? st.squad : CB.STATES.flatMap(s => W.states[s.id].squad);
@@ -659,7 +739,7 @@
     const d = myV - weakest;
     const nm = target === 'shield' ? 'Shield' : 'Test';
     const my = myV, bar = weakest;
-    const text = d > 2 ? `Selectors are talking about you for the ${nm} side.` : d > -2 ? `On the fringe. One big game could get you a ${nm} call-up.` : d > -6 ? `In the frame, but there are players ahead of you for a ${nm} spot.` : `A long way from ${nm} selection. Keep piling up the numbers.`;
+    const text = CB.selectionLine(p, d > 2 ? 'talk' : d > -2 ? 'fringe' : d > -6 ? 'frame' : 'far', nm);
     return { level: lvl, text, heat: clamp((d + 8) / 12, 0, 1), my, bar, target };
   };
   function sameLane(q, p) {

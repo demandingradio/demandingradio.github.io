@@ -69,55 +69,117 @@
   CB.refresh = function (p) { const x = CB.effects(p); p.e = x.e; p.bw = x.bw; return p; };
 
   // ---------------------------------------------------------------- names
-  const N = {
-    AUS: {
-      f: 'Jack Liam Tom Josh Mitch Sam Will Ben Nathan Matt Ryan Cam Jake Harry Oliver Riley Lachlan Callum Hayden Brody Corey Dylan Ethan Fraser Gus Hamish Isaac Jordan Kane Lewis Marcus Nick Oscar Paddy Reece Seb Tyler Xavier Zac Aaron Blake Connor Darcy Elliot Flynn Harvey Jai Kurtis Logan Mason Noah Ollie Rhys Sean Toby Wade Nikhil Usman Daniel Alex Luke Bailey Caleb Declan Fergus Henry Jesse Kieran Max Nate Owen Ronan Tristan Angus Billy Charlie Dom Eli Finn Hugo Jasper Leo Mack Rory Sid Theo Wil Arjun Jayden Kai Lucas Brad Shane Travis Adam Joel Scott Tim',
-      l: 'Baxter Bennett Booth Bowden Bramley Brennan Brodie Calder Carmody Carr Cassidy Coates Connell Corbett Coulter Crane Dalton Dawes Delaney Doherty Dunne Eastwood Ellery Ferris Finlay Fitzgerald Gallagher Garnett Gillies Gorman Grady Halloran Hartigan Hassett Healey Hennessy Hogan Holloway Horan Hurley Keane Kelleher Kinsella Lacey Lawler Lennon Lowe Madden Mahony McAlister McBride McCrae McGowan McKenzie McLeod Merrick Molloy Moran Mulcahy Nolan Oakley Paxton Penrose Quinlan Redmond Rendell Ritchie Rourke Ryder Sexton Sheehan Slattery Stanton Sullivan Tierney Toohey Trengove Tully Vance Walsh Wardle Whelan Whitlock Wilde Yates Barclay Cartwright Dempsey Forsyth Galbraith Hendry Ingram Jamieson Kerr Lindsay Munro Ogilvie Pryor Rankin Strachan Tait Urquhart Varga Kovac Nguyen Petrakis Russo Moretti Singh Haddad Novak Abbott Aldridge Ashby Atherton Bannister Beckett Birch Blackwood Bligh Bourke Brack Bryce Buckley Burrows Caddy Cahill Callaghan Carlyle Chilcott Clancy Colley Conroy Cosgrove Costello Coyle Cullen Dangerfield Darby Deane Devlin Dillon Dorsett Drury Duggan Egan Elwood Fagan Fairweather Falzon Fenton Fogarty Foley Furlong Gaffney Garrity Gleeson Goss Grieve Guthrie Hackett Hammond Hanlon Harding Hawker Hayter Hogg Holt Hosking Howitt Hume Hutchins Jarvis Jessop Keogh Kidd Kirwan Lamb Larkin Leahy Lightfoot Lynch Maguire Mahoney Malone Marriott Masters McCaffrey McDermid McGrory McInnes McKinnon Meehan Merritt Milne Mitchelson Monaghan Mooney Mortimer Mulligan Nash Neville Newcombe Noonan Oates Ormsby Parkes Pascoe Pendlebury Phelan Prendergast Quayle Rafferty Reardon Riordan Roper Rowe Rudd Sadler Scanlon Shanahan Sherlock Skene Somerville Speight Spillane Stokesley Sweeney Talbot Tierney Treloar Truscott Tuckwell Upton Vickery Wakefield Waterhouse Whiteley Whitford Willoughby Wyatt Yeoman Zappia',
-    },
-    ENG: {
-      f: 'James Oliver Harry Jack George Ben Joe Alfie Charlie Freddie Ollie Will Tom Sam Dan Jamie Zak Rehan Saqib Ed Hugo Archie Rory Toby Felix Josh Matt Luke Craig Liam Rob Chris Gus Danny Tim Ross Nick Ewan Jordan Ralph',
-      l: 'Ashworth Bairstowe Barnfield Blackwell Bramhall Brightwell Clayton Cowley Croft Dawson Dexter Eccles Fairbrother Fenwick Garside Hargreaves Hepworth Holroyd Illingworth Kettleborough Lancaster Leatherbarrow Marsden Midgley Northcott Oldroyd Pennock Pickering Ramsbottom Rowbotham Sidebottom Stainton Sutcliffe Thackeray Thornton Tindall Wainwright Whitaker Woodhouse Yardley Ainsworth Brearley Cartmel Driffield Elsworth',
-    },
-    IND: {
-      f: 'Rohan Arjun Vikram Aditya Karan Siddharth Rahul Abhishek Varun Nikhil Pranav Ishan Yash Akash Mayank Ravi Suresh Dhruv Harsh Kunal Manish Naveen Pratik Rajat Sameer Tanmay Uday Vivek Aniket Devdutt Gaurav Hemant Jayant Kartik Lokesh Mohit Nitin Omkar Parth Rituraj',
-      l: 'Sharma Patel Iyer Kumar Reddy Nair Desai Joshi Kulkarni Menon Rao Pandey Mishra Thakur Yadav Chauhan Bhat Saxena Verma Shetty Pillai Bhosale Gaikwad Jadhav Naik Pawar Rathore Shinde Tiwari Trivedi Chopra Malhotra Bajwa Dubey Kamath Hegde Agarwal Banerjee Mukherjee Ghosh',
-    },
-    PAK: {
-      f: 'Ahmed Imran Usman Hassan Faisal Bilal Saad Hamza Zubair Asad Junaid Kamran Noman Saud Abdullah Haris Salman Arsalan Danish Fahad Ghulam Irfan Kashif Mubashir Nauman Omair Qasim Rizwan Sajid Tahir Umar Waqas Yasir Zeeshan Adnan Babar Fawad Shan',
-      l: 'Khan Ali Shah Iqbal Malik Butt Qureshi Raza Hussain Akhtar Masood Javed Siddiqui Aslam Tariq Chaudhry Mirza Anwar Bashir Durrani Farooq Ghauri Hafeez Jamil Karim Latif Mahmood Nadeem Rafiq Saleem Yousaf Zaman Abbasi Gondal Niazi',
-    },
-    SA: {
-      f: 'Pieter Ruan Dean Keegan Theunis Sipho Thando Wiaan Ryan Kyle Marco Jason Aiden Heinrich Tristan Dewald Gerhard Hendrik Jacques Kabelo Lizaad Lwazi Mihlali Neil Quinton Rassie Sarel Tumelo Willem Zubayr Andile Bongani Dane',
-      l: 'van der Merwe Botha Nkosi Pretorius Smit Erasmus Venter Mokoena du Toit Coetzee Jansen van Wyk Kruger Bezuidenhout Fourie Joubert Louw Malan Naidoo Nel Olivier Potgieter Roux Swart Viljoen Zondi Dlamini Mahlangu Khumalo Snyman Steenkamp',
-    },
-    NZ: {
-      f: 'Tom Will Devon Daryl Matt Blair Jacob Finn Henry Hamish Corey Scott George Ben Dean Logan Mitch Nathan Ollie Rhys Sam Taine Ajaz Ish Kieran Leo Mark',
-      l: 'Williams Robinson Phillips Young Wilson Parker Henderson Ngata Tuhiwai Barrett Coffey Duffy Elliott Fraser Gibbs Harrison Hickey Kerr Lister McCullum Neesham Ormond Paterson Rance Stewart Tickner Walker Worker Blundell Somerville',
-    },
-    SL: {
-      f: 'Dinesh Lahiru Pathum Kamindu Asitha Dhananjaya Prabath Nuwan Chamika Sadeera Oshada Ramesh Lasith Kasun Charith Dushmantha Ishan Janith Milan Nishan Praveen Ruwan Suranga Tharindu Vishwa',
-      l: 'Perera Fernando Silva Mendis Rajapaksa Gunawardena Bandara Wickramasinghe Dissanayake Kumara Rathnayake Jayawardena Karunaratne Liyanage Madushanka Nissanka Ranasinghe Samarawickrama Thirimanne Udana Weerasinghe Senanayake Amarasinghe',
-    },
-    WI: {
-      f: 'Shai Jason Kemar Joshua Roston Jermaine Tagenarine Kirk Shamar Darren Andre Dwayne Marlon Nkrumah Alick Kavem Mikyle Raymon Justin Keacy Kevlon Jomel Gudakesh Shermon Rahkeem',
-      l: 'Joseph Roach Brathwaite Chase Blackwood Bonner Charles Greaves Mayers Thomas King Phillip Hinds Athanaze Carty Seales Motie Louis Cornwall Imlach Reifer Sinclair Warrican Gabriel Lewis Alleyne Bishop Clarke',
-    },
-    BAN: {
-      f: 'Najmul Taijul Shadman Mominul Zakir Nahid Hasan Taskin Ebadot Khaled Mahmudul Nayeem Rishad Shoriful Tanzid Yasir Anamul Mosaddek Nasum Soumya Afif Jaker',
-      l: 'Hossain Islam Rahman Hasan Ahmed Miraz Das Joy Ali Karim Uddin Chowdhury Sarkar Talukder Mridha Sheikh Mia Rana Kabir Haque',
-    },
-    ZIM: {
-      f: 'Tendai Blessing Brian Craig Sean Wessly Tafadzwa Richard Victor Brandon Takudzwa Tinashe Wellington Clive Innocent Joylord Nick Prince Tanaka Trevor',
-      l: 'Chatara Muzarabani Mavuta Ervine Madhevere Nyauchi Burl Ngarava Chakabva Gumbie Kaia Marumani Masvaure Mutombodzi Ndlovu Shumba Tiripano Bennett Myers Moyo',
-    },
-  };
-  for (const k in N) { N[k].f = N[k].f.split(' '); N[k].l = N[k].l.split(/\s(?=[A-Z])/); }
-  // famous names we never want to generate by accident
-  const BANNED = new Set(['Ben Stokes', 'Joe Root', 'Mitch Starc', 'Steve Smith', 'Travis Head', 'Usman Khawaja', 'Nathan Lyon', 'Pat Cummins', 'Josh Hazlewood', 'Babar Azam', 'Shan Masood', 'Kane Williamson', 'Tom Latham', 'Daryl Mitchell', 'Ajaz Patel', 'Rohit Sharma', 'Axar Patel', 'Shreyas Iyer', 'Ishant Sharma', 'Harshal Patel', 'Ravi Bishnoi', 'Kuldeep Yadav', 'Umesh Yadav', 'Kemar Roach', 'Jason Holder', 'Shai Hope', 'Kraigg Brathwaite', 'Roston Chase', 'Dean Elgar', 'Kyle Verreynne', 'Marco Jansen', 'Keegan Petersen', 'Pathum Nissanka', 'Kamindu Mendis', 'Dinesh Chandimal', 'Prabath Jayasuriya', 'Taijul Islam', 'Mominul Haque', 'Zakir Hasan', 'Craig Ervine', 'Blessing Muzarabani', 'Sean Williams', 'Shadman Islam', 'Wessly Madhevere', 'Brandon Mavuta', 'Tendai Chatara', 'Richard Ngarava', 'Ryan Burl']);
+  // The lists are in names.js. A surname like "van der Merwe" stays in one piece.
+  const PARTICLE = /^(van|der|den|de|du|le|De|El|La|St|Te)$/;
+  const surnames = s => { const out = []; let hold = ''; for (const w of s.split(' ')) { if (!w) continue; hold += (hold ? ' ' : '') + w; if (!PARTICLE.test(w)) { out.push(hold); hold = ''; } } return out; };
+  const N = {};
+  for (const k in CB.NAMES) {
+    N[k] = CB.NAMES[k].map(g => { const l = [...new Set(surnames(g.l))]; return { f: [...new Set(g.f.split(' ').filter(Boolean))], l, w: g.w || l.length }; });
+    N[k].total = N[k].reduce((t, g) => t + g.w, 0);
+  }
+  CB.nameGroups = nat => N[nat]; // for tools/namecheck.js
+  // Real cricketers (international and well known first-class, past and present, and the usual short forms of their
+  // names) and a few other famous people whose names the lists above could otherwise make by accident.
+  // tools/namecheck.js finds them: run it with --banned after changing names.js, and paste what it prints here.
+  const BANNED = CB.BANNED_NAMES = new Set(`
+    Aamir Khan, Aamir Malik, Aaron O'Brien, Aaron Redmond, Aarya Desai, Abhijeet Kale, Abhishek Sharma, Abu Hasan, Adam Milne, Adeel Ali, Adeel Malik, Adeel Rasheed, Adil Ali,
+    Adil Amin, Adil Malik, Adil Rashid, Aditya Jain, Adnan Rasool, Adnan Raza, Afif Hossain, Ahmed Bashir, Ahmed Hussain, Ahmed Raza, Ajaz Patel, Ajinkya Naik, Ajith Pai,
+    Akash Chopra, Akeem Jordan, Akila Gunasekara, Akshaya Persaud, Alamin Hossain, Alauddin Babu, Albie Sutcliffe, Alec Fergusson, Alec Stewart, Alex Cusack, Alex Fergusson,
+    Alex Stewart, Alex Tait, Ali Khan, Ali Naqvi, Ali Raza, Ali Rizvi, Ali Shah, Ali Zafar, Alick Athanaze, Alvin Greenidge, Amar Singh, Amari Goodridge, Aminul Islam, Amir Jamal,
+    Amir Khan, Anamul Haque, Anamul Hasan, Andries Pretorius, Angus Fraser, Angus McKenzie, Angus Young, Ankit Kaushik, Ankit Kumar, Ankit Rajput, Ankit Sharma, Anthony Alleyne,
+    Anthony Bramble, Anthony Gordon, Anthony Lewis, Aqib Ilyas, Aqib Javed, Aqib Khan, Arafat Bhuiyan, Arif Ahmed, Ariful Haque, Ariful Hasan, Ariful Islam, Arindam Das,
+    Arindam Ghosh, Arjun Kapoor, Arjun Nair, Arnab Nandi, Arsalan Anwar, Arshdeep Singh, Arslan Khan, Aryan Sharma, Asad Ali, Asad Raza, Asanka Silva, Asela Gunaratne, Ashiqur Rahman,
+    Ashraful Islam, Asif Afridi, Asif Ahmed, Asif Ali, Asif Hasan, Asif Hossain, Asif Hussain, Asif Iqbal, Asif Mahmud, Asif Masud, Asif Raza, Asif Sheikh, Asim Butt, Asim Munir,
+    Asitha Fernando, Atif Aslam, Avishka Fernando, Avishka Gunawardena, Awais Zafar, Axar Patel, Ayush Pandey, Azhar Ali, Azhar Hussain, Azhar Khan, Azhar Mahmood, Babar Azam,
+    Babar Hussain, Bandile Mbatha, Basit Ali, Basit Shah, Ben Charlesworth, Ben Gannon, Ben Hutton, Ben Lister, Ben Phillips, Ben Stokes, Ben Whyte, Bertie Sutcliffe,
+    Bhanuka Rajapaksa, Bharath Reddy, Bilal Ahmed, Bilal Anwar, Bilal Khan, Billy Carr, Billy Hogg, Billy Merritt, Billy O'Rourke, Billy Somerville, Binura Fernando, Blair Tickner,
+    Blake Cullen, Blake Macdonald, Blessing Muzarabani, Bongani Zungu, Brad Hogg, Brad McNamara, Brad Parker, Brad Williams, Brad Wilson, Brad Young, Bradley Oldroyd, Brandon King,
+    Brandon Mavuta, Brett Hutton, Cam Bancroft, Cam Gannon, Cam Whyte, Campbell Furlong, Camron Cuffie, Chamara Silva, Chamika Gunasekara, Chamika Karunaratne, Chaminda Bandara,
+    Chaminda Mendis, Chandrapaul Hemraj, Charith Senanayake, Charlie Curnow, Charlie Llewellyn, Charlie Marriott, Charlie McLeod, Chris Duckworth, Chris Hartley, Christian Duckworth,
+    Christian Hartley, Connor Gallagher, Connor Williams, Conor Gallagher, Corey Collymore, Craig Ervine, Craig Goodwin, Craig Williams, Craig Wishart, Craig Young, Curtis Wilkinson,
+    Dan Kerr, Daniel Cullen, Daniel Hogg, Daniel Kerr, Daniel Lamb, Daniel Morrison, Daniel Radcliffe, Danish Aziz, Danish Khan, Danushka Gunatilaka, Daren Robinson, Daren Thomas,
+    Darnell Robinson, Darnell Thomas, Darren Robinson, Darren Thomas, Daryl Mitchell, Dave Mohammed, Dean Elgar, Dean Henderson, Deon Meyer, Dev Patel, Devon Malcolm, Devon Thomas,
+    Dewald Nel, Dhaval Kulkarni, Dhiman Ghosh, Dilhara Fernando, Dilruwan Perera, Dilshan Madushanka, Dimuth Karunaratne, Dinesh Chandimal, Dinuka Hettiarachchi, Dion Myers,
+    Dirk Viljoen, Dominic Drakes, Drew Birch, Drew McLeod, Drew Whyte, Dylan McLachlan, Ebadot Hossain, Ed Dawson, Ed Dexter, Ed Hemmings, Ed McLeod, Ed Nuttall, Ed Rainsford,
+    Ed Wainwright, Ed Young, Edmund Dawson, Edmund Dexter, Edmund Hemmings, Edmund Nuttall, Edmund Wainwright, Fahad Iqbal, Fahad Masood, Fahad Masud, Fahim Ashraf, Faisal Akram,
+    Faisal Hossain, Faisal Hussain, Faisal Iqbal, Faisal Rasheed, Faisal Rashid, Faizan Riaz, Farhad Hossain, Farhad Reza, Farhan Ahmed, Farhan Yousaf, Fawad Alam, Fawad Chaudhry,
+    Fawad Khan, Fazle Mahmud, Floyd Reifer, Franco Mostert, Francois Louw, Francois Pienaar, Frankie Mooney, Fraser Sheat, Gaurav Yadav, Gayan Wijekoon, George Duckworth,
+    George Harrison, George Parker, George Rowe, George Thornton, George Worker, Gerhard Erasmus, Gerhard Strydom, Gerhard Vosloo, Ghulam Ali, Gihan Rupasinghe, Glen Phillips,
+    Grant Elliott, Grant Hackett, Grant Paterson, Grant Stewart, Grant Sullivan, Gus McKenzie, Hafiz Shahid, Haider Ali, Hamidul Islam, Hamish Bennett, Hamish Kerr, Hamish McKenzie,
+    Hamza Abbasi, Hamza Ali, Hamza Choudhury, Hamza Khan, Hamza Sharif, Hamza Tahir, Hamza Zahoor, Haris Khan, Harkirat Bajwa, Haroon Rashid, Harpreet Singh, Harry Booth,
+    Harry Elliott, Harry Hoekstra, Harry Holt, Harry Maguire, Harry Makepeace, Harry McKay, Harry Nielsen, Harry Wilson, Harsh Dubey, Harsh Tyagi, Harshal Patel, Harun Rashid,
+    Hasan Ali, Hasan Azad, Hasan Islam, Hasan Jamil, Hasan Khan, Hasan Mahmud, Haseeb Hameed, Hassan Ali, Hassan Jamil, Hassan Khan, Hassan Mahmood, Hassan Raza, Hayden Walsh,
+    Hayden Wilde, Hendrik Kotze, Henry Foley, Henry Williams, Himanshu Rana, Hunter Hendry, Ian Colquhoun, Imran Ali, Imran Butt, Imran Dogar, Imran Hashmi, Imran Khalid, Imran Khan,
+    Imran Nazir, Imran Rafiq, Imran Randhawa, Imran Tahir, Imtiaz Ahmed, Imtiaz Ali, Imtiaz Hossain, Innocent Kaia, Iqbal Hossain, Iqbal Siddiqui, Irfan Bhatti, Irfan Khan,
+    Irfan Niazi, Irfan Pathan, Isaiah Thomas, Ishaan Malhotra, Ishant Sharma, Israr Ali, Isuru Udana, Jack Barclay, Jack Barrett, Jack Burnham, Jack Clayton, Jack Durston,
+    Jack Flavel, Jack Gleeson, Jack Hartley, Jack Holt, Jack Jarvis, Jack Kerr, Jack Kirwan, Jack Lennon, Jack Lindsay, Jack Macrae, Jack Maguire, Jack Mooney, Jack Newcombe,
+    Jack Nitschke, Jack Parker, Jack Ryder, Jack Sinclair, Jack Sullivan, Jack Tattersall, Jack Walker, Jack Wardle, Jack Whyte, Jack Wilson, Jack Young, Jaco Pretorius, Jaco van Zyl,
+    Jacob Duffy, Jacob Fraser, Jacques Potgieter, Jacques Snyman, Jaker Ali, Jaker Hossain, James Coombes, James Faulkner, James Kettleborough, James Tomlinson, James Whitaker,
+    James Yardley, Jamie Coombes, Jamie Faulkner, Jamie Harrison, Jamie Henderson, Jamie Kettleborough, Jamie Neesham, Jamie Ormond, Jamie Stewart, Jamie Tomlinson, Jamie Whitaker,
+    Jamie Whittaker, Jamie Yardley, Jan Serfontein, Janith Liyanage, Jared McKay, Jarrod Bourke, Jas Singh, Jasdeep Singh, Jaskaran Singh, Jason Campbell, Jason Haynes, Jason Holder,
+    Jason Robinson, Jason Smit, Jawad Akhtar, Jay Gohil, Jayant Yadav, Jayden Seales, Jeewan Mendis, Jermaine Blackwood, Jesse Ryder, Jock McKenzie, Joe Dawes, Joe Parker,
+    Joe Phillips, Joe Root, Joe Walker, Joe Willoughby, Joel Madden, Johan Botha, Johan Louw, Johan Myburgh, Jomel Warrican, Jonty Barclay, Jonty Barrett, Jonty Burnham,
+    Jonty Clayton, Jonty Durston, Jonty Flavel, Jonty Gleeson, Jonty Hartley, Jonty Holt, Jonty Jarvis, Jonty Kerr, Jonty Kirwan, Jonty Lennon, Jonty Lindsay, Jonty Macrae,
+    Jonty Maguire, Jonty Mooney, Jonty Newcombe, Jonty Parker, Jonty Ryder, Jonty Sinclair, Jonty Sullivan, Jonty Tattersall, Jonty Walker, Jonty Wardle, Jonty Whyte, Jonty Wilson,
+    Jonty Young, Jordan Dawson, Jordan Henderson, Josh Bakker, Josh Hazlewood, Josh Inglis, Josh Lyttle, Joshua Bishop, Joshua Haynes, Joshua James, Joshua Nicholas, Joshua Thomas,
+    Joylord Gumbie, Junaid Ali, Junaid Khan, Junaid Siddique, Junaid Siddiqui, Junaid Zia, Junior Sinclair, Justin Athanaze, Justin Bishop, Justin Greaves, Justin Marshall, Kabir Ali,
+    Kabir Khan, Kalana Perera, Kamal Hossain, Kamindu Mendis, Kamran Hussain, Kamran Khan, Kamran Younis, Kamrul Hasan, Kamrul Islam, Kane Williamson, Kapil Sharma, Karan Goel,
+    Karan Patel, Karan Sharma, Kartik Sharma, Kartik Tyagi, Kashif Ali, Kashif Bhatti, Kashif Raza, Kaushal Silva, Keacy Carty, Kedar Jadhav, Keegan Oates, Keegan Petersen,
+    Kemar Roach, Kenroy Peters, Keon Joseph, Khaled Ahmed, Khaled Mahmud, Khaya Majola, Khurram Khan, Kieran Elliott, Kieran Pollard, Kirk McKenzie, Koushik Ghosh, Kraigg Brathwaite,
+    Kuldeep Yadav, Kurt Paterson, Kusal Mendis, Kusal Perera, Kyle Smit, Kyle Verreynne, Lachie Aitken, Lachlan Aitken, Lahiru Gamage, Lahiru Jayakody, Lahiru Kumara,
+    Lahiru Madushanka, Lahiru Samarakoon, Lahiru Thirimanne, Lakshan Jayasinghe, Lakshan Rodrigo, Lakshay Garg, Lenny O'Brien, Lenny Pascoe, Leo Hutton, Leo O'Brien, Leo Pascoe,
+    Lewis Tomlinson, Liam Dawson, Liam Gallagher, Liam Guthrie, Liam Naylor, Liton Das, Lizaad Williams, Louie Tomlinson, Louis Botha, Louis Delport, Louis Oosthuizen,
+    Louis Tomlinson, Louis Vorster, Lourens Erasmus, Lovemore Moyo, Luke Butterworth, Luke Parker, Madhav Kaushik, Mahbub Alam, Mahbub Rahman, Mahfuz Ahmed, Mahmudul Hasan,
+    Mahmudul Joy, Mainul Islam, Majid Khan, Mal Jarvis, Mal Nash, Mal Turnbull, Malinda Pushpakumara, Manan Sharma, Manish Malhotra, Manish Pandey, Marco Jansen, Marco Marais,
+    Marco Smit, Marco Vermeulen, Marcus Alleyne, Marcus Cosgrove, Marcus Dekker, Marcus Jansen, Marcus McGowan, Marius Jonker, Marius Joubert, Mark Chadwick, Mark Petrie,
+    Mark Robinson, Marlon James, Marnus Labuschagne, Maruf Mridha, Mason Crane, Masud Anwar, Matt Elliott, Matt Henderson, Matt Parker, Matt Pryor, Matt Sinclair, Matt Walker,
+    Max Sorensen, Max Walker, Mayank Agarwal, Mayank Dagar, Mayank Mishra, Mayank Rawat, Mayank Yadav, Mehedi Hasan, Mehedi Miraz, Mehedi Rana, Mikyle Louis, Milan Rathnayake,
+    Miles Hammond, Milton Shumba, Mitch Pearce, Mitch Renwick, Mitch Starc, Mizanur Rahman, Moeen Akhtar, Moeen Ali, Moeen Ashraf, Moeen Khan, Mohit Ahlawat, Mohit Awasthi,
+    Mohit Sharma, Mohsin Khan, Mominul Haque, Mominul Islam, Monty Bowden, Mosaddek Hossain, Muhammad Hasnain, Muhammad Moosa, Murray Bennett, Murray Chapple, Nadeem Abbasi,
+    Nadeem Ghauri, Nadeem Khan, Nadeem Malik, Nadeem Shahid, Nadim Khan, Nadim Shahid, Naeem Ahmed, Naeem Ashraf, Naeem Hasan, Naeem Islam, Naeem Sheikh, Nahid Islam, Nahid Rana,
+    Naim Ahmed, Naim Ashraf, Naim Hasan, Naim Islam, Naim Sheikh, Najmul Hasan, Najmul Hossain, Najmul Islam, Nasir Ahmed, Nasir Hossain, Nasum Ahmed, Nate Buckley, Nate Reardon,
+    Nathan Buckley, Nathan Lyon, Nathan Reardon, Nathaniel Buckley, Nathaniel Sealy, Nauman Ali, Navjot Sidhu, Nayeem Ahmed, Nayeem Ashraf, Nayeem Hasan, Nayeem Islam, Nayeem Sheikh,
+    Nazmul Hasan, Nazmul Hossain, Nazmul Islam, Ned Dawson, Ned Dexter, Ned Hemmings, Ned McLeod, Ned Nuttall, Ned Rainsford, Ned Wainwright, Neil Ferreira, Neil Fynn, Neil Smit,
+    Nicholas Browne, Nicholas James, Nicholas Knight, Nick Harrison, Nick Larkin, Nick Phillips, Nick Whyte, Nico Kruger, Nigel Benn, Nigel McKenzie, Nigel Rock, Nikhil Chopra,
+    Nilesh Kulkarni, Nilesh Modi, Nimesh Gunasinghe, Nipun Karunanayake, Nisal Fernando, Nishan Fernando, Nishan Peiris, Nkosana Mpofu, Nkrumah Bonner, Noman Ali, Nurul Abedin,
+    Nurul Hasan, Nurul Islam, Oliver Robinson, Ollie Robinson, Omar Amin, Omar Khan, Omar Masud, Omar Nazir, Omar Rashid, Omar Sharif, Orlando Peters, Oscar Wilde, Oshada Fernando,
+    Oshane Boyce, Oshane Thomas, Paddy Dangerfield, Parthiv Patel, Parvez Emon, Parvez Hossain, Parvez Sultan, Pat Cummins, Pat Dangerfield, Pathum Kumara, Pathum Nissanka,
+    Patrick Chinamasa, Pieter Botha, Pieter Malan, Pieter Pretorius, Pieter Strydom, Pinak Ghosh, Piyush Joshi, Prabath Jayasuriya, Prabath Nissanka, Pranav Kumar, Prateek Jain,
+    Prince Masvaure, Pubudu Dassanayake, Qasim Akram, Qasim Sheikh, Rabiul Haque, Rabiul Islam, Rafiqul Alam, Raheel Shah, Rahkeem Cornwall, Rahul Sharma, Rahul Shukla, Raihan Uddin,
+    Rajat Bhatia, Rajat Verma, Rakib Hasan, Rakibul Hasan, Ramesh Mendis, Rashed Khan, Rassie Erasmus, Ravi Bishnoi, Ravi Chauhan, Ravi Singh, Ravi Yadav, Raymon Reifer, Reece Walsh,
+    Reece Young, Rehan Ahmed, Rhys Darby, Ricardo Clarke, Ricardo Gabriel, Ricardo Reid, Ricardo Richardson, Ricardo Robinson, Richard Ngarava, Rick Gleeson, Rick Hammond,
+    Rishad Hossain, Rituraj Gaikwad, Rizwan Cheema, Rizwan Haider, Rizwan Hussain, Rob Croft, Rob Kerr, Rob Nicol, Rob Stewart, Rob Waddell, Rob Williams, Robbie Croft, Robbie Kerr,
+    Robbie Nicol, Robbie Stewart, Robbie Waddell, Robbie Williams, Robiul Haque, Robiul Islam, Rohan Banerjee, Rohan Nurse, Rohit Sharma, Romario Shepherd, Ronaldo Cato, Rory McIlroy,
+    Roshan Mahanama, Roshan Silva, Roston Chase, Ruan Combrinck, Ruan Patel, Ruan Pienaar, Ruan Terblanche, Ruan Venter, Rubel Hossain, Rutvik Gaikwad, Ryan Burl, Ryan Campbell,
+    Ryan Combrinck, Ryan Duffy, Ryan Harrison, Ryan Hinds, Ryan Hurley, Ryan Nurse, Ryan Patel, Ryan Pienaar, Ryan Pringle, Ryan Terblanche, Ryan Venter, Ryan Watson, Saad Ali,
+    Saad Altaf, Saad Baig, Saad Khan, Saad Masood, Saad Zafar, Sabbir Hossain, Sabbir Rahman, Sachith Pathirana, Sadeera Samarawickrama, Saiful Islam, Saifullah Bangash, Sajid Ali,
+    Sajid Khan, Sajid Mahmood, Sakib Hasan, Sakib Khan, Salman Afridi, Salman Ali, Salman Butt, Salman Hossain, Salman Hussain, Salman Khan, Salman Rahman, Salman Shah, Sam Elliott,
+    Sam Gannon, Sam Walsh, Sam Warburton, Sam Young, Sameer Minhas, Sameer Rizvi, Sandeep Warrier, Sandun Dias, Sandun Weerakkody, Sanjeev Sharma, Saurabh Kumar, Saurabh Rawat,
+    Saurabh Tiwari, Sayan Ghosh, Schalk Burger, Scott Barrett, Scott Pendlebury, Sean Abbott, Sean Ervine, Sean Tait, Sean Williams, Seth Rance, Shadab Khan, Shadman Islam,
+    Shafiek Abrahams, Shafiqul Ahmed, Shafiqul Islam, Shahbaz Nadeem, Shahbaz Sharif, Shahin Afridi, Shahriar Hossain, Shai Hope, Shakil Ahmed, Shakil Ansari, Shakil Hossain,
+    Shakil Khan, Shamar Joseph, Shamar Springer, Shamim Hossain, Shamim Patwary, Shan Masood, Shane Abbott, Shane Tait, Shane Watson, Shaun Ervine, Shaun Harwood, Shaun Williams,
+    Shaun Young, Shehan Madushanka, Shermon Lewis, Sherwin Campbell, Shivam Chauhan, Shivam Malhotra, Shivam Sharma, Shoaib Akhtar, Shoaib Bashir, Shoaib Khan, Shoaib Malik,
+    Shoriful Islam, Shreyas Iyer, Shubham Sharma, Siam Ahmed, Sibusiso Vilakazi, Sid Bourke, Siddharth Kaul, Siddharth Malhotra, Siddharth Trivedi, Siddharth Yadav, Simba Makoni,
+    Siya Vilakazi, Siyabonga Vilakazi, Sizwe Dhlomo, Sizwe Masondo, Smit Patel, Sohail Akhtar, Sohail Khan, Sohail Tanveer, Stefan Flemming, Stefan Jacobs, Stefan James, Stefan King,
+    Stefan Liburd, Stefan Marshall, Stefan Myburgh, Stefan Peters, Stefan Pienaar, Stefan Small, Stefan Smit, Stephan Jacobs, Stephan Myburgh, Stephan Pienaar, Stephan Smit,
+    Stephen Croft, Steve Smith, Stu Williams, Sudip Chatterjee, Tadiwa Marumani, Tahir Khan, Tahir Mughal, Taijul Islam, Taimoor Khan, Taimoor Sultan, Tamim Rahman, Tanmay Agarwal,
+    Tanmay Mishra, Tanmay Srivastava, Tanvir Ahmed, Tanvir Islam, Tanzid Hasan, Tareq Aziz, Tareq Rahman, Tariqul Islam, Taskin Ahmed, Taurai Muzarabani, Tayyab Tahir, Ted McLeod,
+    Ted Rainsford, Ted Young, Teddy Dawson, Teddy Dexter, Teddy Hemmings, Teddy Nuttall, Teddy Wainwright, Tejas Patel, Tejinder Singh, Tendai Chatara, Terrance Hinds, Terrance Warde,
+    Thabo Mokoena, Tharindu Mendis, Tharindu Rathnayake, Themba Zwane, Theo Wyllie, Thisara Perera, Tim Cahill, Tim Horan, Tim Nielsen, Tim O'Brien, Tim Phillips, Tim Robinson,
+    Tinotenda Mutombodzi, Tom Armitage, Tom Blundell, Tom Burrows, Tom Cartwright, Tom Cullen, Tom Hartley, Tom Hogan, Tom Horan, Tom Kendall, Tom Latham, Tom Mackintosh,
+    Tom Rutledge, Tom Walsh, Travis Head, Trent Copeland, Trevon Griffith, Tyrone Theophile, Uday Kaul, Umar Amin, Umar Khan, Umar Masood, Umar Nazir, Umar Rasheed, Umar Rashid,
+    Umar Sharif, Umar Waheed, Umesh Yadav, Usman Ali, Usman Arshad, Usman Khan, Usman Khawaja, Usman Qureshi, Usman Saeed, Usman Tariq, Vaibhav Arora, Varun Chopra, Victor Nyauchi,
+    Vijay Raju, Vikas Mishra, Vikram Banerjee, Vikram Solanki, Vince Hogg, Vishwa Fernando, Wahab Dar, Wahab Riaz, Wally Hammond, Waqas Maqsood, Wes Durston, Wessly Madhevere,
+    Wil Carr, Wil Hogg, Wil Merritt, Wil O'Rourke, Wil Somerville, Will Bragg, Will Carr, Will Hogg, Will Kendall, Will Lockwood, Will Merritt, Will O'Rourke, Will Parker,
+    Will Skelton, Will Somerville, Will Williams, Will Young, Winston Peters, Winston Reid, Xavier Doherty, Xavier Marshall, Yash Dayal, Yash Dubey, Yash Thakur, Yasir Ali,
+    Yasir Hameed, Yasir Hamid, Yasir Khan, Yasir Shah, Yusuf Pathan, Zahid Ahmed, Zahid Hasan, Zahid Javed, Zahid Mahmood, Zahid Mahmud, Zain Malik, Zakir Hasan, Zakir Hossain,
+    Zakir Khan, Zeeshan Ashraf, Zeeshan Malik, Zeeshan Maqsood, Ziaul Haque, Zohaib Khan, Zubair Hussain, Zubair Khan`.trim().split(/,\s+/));
   CB.genName = function (r, nat, avoid) {
     const P = N[nat] || N.AUS;
     for (let i = 0; i < 40; i++) {
-      const f = P.f[Math.floor(r() * P.f.length)], l = P.l[Math.floor(r() * P.l.length)];
+      let x = r() * P.total, g = P[0];
+      for (const q of P) { g = q; if (x < q.w) break; x -= q.w; }
+      const l = g.l[Math.min(g.l.length - 1, Math.floor(x / g.w * g.l.length))], f = g.f[Math.floor(r() * g.f.length)];
       if (BANNED.has(f + ' ' + l) || (avoid && avoid.has(l) && i < 35)) continue;
       if (avoid) avoid.add(l);
       return { first: f, last: l };
