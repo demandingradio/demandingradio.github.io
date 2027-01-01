@@ -1,0 +1,2 @@
+// Outback: everywhere that isn’t the paddocks, the shed or the road: Mullock, its rooms, the homestead (js/house) and the chair on the verandah. No drawing in the files without draw- in their names. P.makePlaces gives back T; T.tick(dt, keys) moves it on, what happens goes in T.ev.
+P.makePlaces = (S, R, LR) => P.build('town', ['state', 'arrive', 'talk', 'selling', 'fund', 'press', 'house', 'step', 'job'], { S, R, LR }).T;

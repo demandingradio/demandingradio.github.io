@@ -1,0 +1,2 @@
+// Outback: inside the shed. The day’s pack is in the pen, you walk up to one and press the button, and what comes off goes on the table. When they’re all done it goes through the press (or the loom, or the churn) and out to the ute. No drawing in the files without draw- in their names. P.makeShed gives back H; H.tick(dt, keys) moves it on, what happens goes in H.ev.
+P.makeShed = (S, A) => P.build('shed', ['state', 'upClose', 'work', 'packing', 'step'], { S, A }).H;
