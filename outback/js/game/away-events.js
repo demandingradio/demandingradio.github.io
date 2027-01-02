@@ -16,13 +16,13 @@ P.parts.game.awayEvents = (game) => {
     },
     sheet: () => snd.sheet(),
     handed: (e) => {
-      snd.ching();
+      snd.deal();
       G.pop = 0.6;
       S.tally.town += e.v;
       keepT();
     },
     bought: (e) => {
-      snd.money(1);
+      snd.deal();
       S.tally.spent += S.step_[e.i].cost;
     },
     cheer: () => {
@@ -93,6 +93,7 @@ P.parts.game.awayEvents = (game) => {
           },
         },
       ]);
+      G.menu.shop = 1; // (the ones that answer when you press them: js/ui/feel.js)
     },
     sellto: (e) => game.openSell(e.id),
     polish: (e) => {
@@ -165,19 +166,21 @@ P.parts.game.awayEvents = (game) => {
       S.money += e.v;
       S.earned += e.v;
       S.tally.odd += e.v;
-      snd.ching();
+      snd.deal();
     },
     gem: (e) => {
       S.money += e.v;
       S.earned += e.v;
       S.tally.gems += e.v;
-      snd.ching();
+      snd.deal();
       G.pop = 0.5;
     },
     fuel: () => {
       if (S.fuel > 0.96) G.note = { s: 'She’s full.', t: 2.5 };
-      else if (S.money < 1) G.note = { s: 'Val looks at your empty hands, and puts the nozzle back. “After you’ve sold something, love.”', t: 5 };
-      else if (T.ute[0] === 462) {
+      else if (S.money < 1) {
+        snd.nope();
+        G.note = { s: 'Val looks at your empty hands, and puts the nozzle back. “After you’ve sold something, love.”', t: 5 };
+      } else if (T.ute[0] === 462) {
         T.fill = { t: 0, v: 0, go: 0 };
       } else
         goTo(() => {
@@ -190,7 +193,7 @@ P.parts.game.awayEvents = (game) => {
     spend: (e) => {
       S.money -= e.v;
       S.tally.spent += e.v;
-      snd.money(1);
+      snd.deal();
     },
     // money in the tin for the bridge, and what that’s paid for, if it was the last of it
     fund: (e) => {
@@ -235,7 +238,7 @@ P.parts.game.awayEvents = (game) => {
       })[e.f](),
     dance: () => snd.whistle('up'),
     cracker: () => snd.crack(),
-    paid: () => snd.money(1),
+    paid: () => snd.deal(),
     over: (e) => {
       snd.money(1);
       card([{ s: e.e.name, c: ui.RED }, { s: e.e.end }]);

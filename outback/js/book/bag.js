@@ -11,6 +11,7 @@ P.parts.book.bag = (diary) => {
     };
 
   B.sel = 0;
+  B.had = []; // the buttons it had, last time there were any
   B.sell = null; // who you’re selling to: { id, done: [what’s gone] }
 
   // what’s in it, in order: what you hold, what you’ve picked up, what’s on the ute
@@ -83,18 +84,19 @@ P.parts.book.bag = (diary) => {
     return 'held';
   };
 
-  const slot = (g, x, y, z, on, first) => {
-    box(g, x, y, z, z, on ? '#c43a20' : '#a8744a');
-    box(g, x + 1, y + 1, z - 2, z - 2, first ? '#f4d9a4' : '#ecca94');
+  // (h: a bit less than z while it’s being pressed. over: the mouse is on it)
+  const slot = (g, x, y, z, h, on, first, over) => {
+    box(g, x, y, z, h, on ? '#c43a20' : '#a8744a');
+    box(g, x + 1, y + 1, z - 2, h - 2, over ? '#fff0c8' : first ? '#f4d9a4' : '#ecca94');
     box(g, x + 1, y + 1, z - 2, 2, '#c99a62');
-    box(g, x + 1, y + 1, 2, z - 2, '#d3a870');
-    box(g, x + 3, y + z - 2, z - 4, 1, '#fff0cc');
+    box(g, x + 1, y + 1, 2, h - 2, '#d3a870');
+    box(g, x + 3, y + h - 2, z - 4, 1, '#fff0cc');
     if (on) {
       for (const [a, b, c, d] of [
         [-1, -1, z + 2, 2],
-        [-1, z - 1, z + 2, 2],
-        [-1, -1, 2, z + 2],
-        [z - 1, -1, 2, z + 2],
+        [-1, h - 1, z + 2, 2],
+        [-1, -1, 2, h + 2],
+        [z - 1, -1, 2, h + 2],
       ])
         box(g, x + a, y + b, c, d, '#c43a20');
       box(g, x - 1, y - 1, z + 2, 1, '#ff8a5c');
@@ -124,9 +126,12 @@ P.parts.book.bag = (diary) => {
   };
 
   // a button to sell with: { all, x, y, w, h }
-  const button = (g, s, x, y, all, b) => {
-    const w = ui.wide(s) + 14,
-      h = 18,
+  const button = (g, s, x0, y0, all, b) => {
+    const { dx, dy } = ui.give('sell' + all),
+      x = x0 + dx,
+      y = y0 + dy,
+      w = ui.wide(s) + 14,
+      h = 18 - dy,
       [mx, my] = X.mouse(),
       on = mx >= x && mx < x + w && my >= y && my < y + h;
     box(g, x + 1, y + 2, w, h, 'rgba(70,24,16,.3)');
@@ -134,8 +139,8 @@ P.parts.book.bag = (diary) => {
     box(g, x + 1, y + 1, w - 2, h - 2, all ? (on ? '#8fcf66' : '#6fae4b') : on ? '#ffe9b0' : '#f0cf92');
     box(g, x + 1, y + 1, w - 2, 1, all ? '#c9efa0' : '#fff6dc');
     box(g, x + 1, y + h - 3, w - 2, 2, all ? '#4c8434' : '#cf9f5c');
-    ui.ink(g, s, x + 7, y + 4, all ? '#17340f' : '#5b2c1a', b);
-    return { all, x, y, w, h };
+    ui.ink(g, s, x + 7, y + 4 - (dy >> 1), all ? '#17340f' : '#5b2c1a', b);
+    return { all, s, x: x0, y: y0, w, h: 18 };
   };
 
   // you and the dog, out in front of the place
@@ -169,18 +174,19 @@ P.parts.book.bag = (diary) => {
           B.last = X.mouse().join();
         }
         for (let i = 0; i < COLS * ROWS; i++) {
-          const X0 = sx + (i % COLS) * z,
+          const { dx, dy } = ui.give('slot' + i),
+            X0 = sx + (i % COLS) * z + dx,
             r = (i / COLS) | 0,
             Y0 = y + r * z + (r ? 5 : 0),
             q = L[i],
             want = !V || (q && V.some((v) => v.k === q.k));
-          slot(g, X0, Y0, z - 2, i === B.sel, !r);
+          slot(g, X0, Y0 + dy, z - 2, z - 2 - dy, i === B.sel, !r, i === o);
           if (!q) continue;
           g.globalAlpha = want ? 1 : 0.28;
           const im = A.icon[q.icon],
             p = (z - 2 - im.width) >> 1;
           if (q.grey) g.filter = 'grayscale(1)';
-          g.drawImage(im, X0 + p, Y0 + p);
+          g.drawImage(im, X0 + p, Y0 + p + (dy >> 1));
           g.filter = 'none';
           if (q.big)
             for (const [a, c] of [
@@ -206,11 +212,10 @@ P.parts.book.bag = (diary) => {
           const nod = B.sales.some((s) => s.paid && s.t < 0.5) ? 2 : 0; // pleased with it
           g.drawImage(im, 0, 0, im.width, im.height - nod, x + 6, low + 10 + nod, im.width, im.height - nod);
           B.face = { x: x + 28, y: low + 32 };
-          const tin = X.cash(Math.round(B.shown)),
-            hop = B.shown !== S.money ? Math.round(Math.sin(B.shown) * 1.4) : 0;
+          const tin = X.cash(B.shown);
           words(g, [[who(id), RED], ['You’ve got']], x + 63, low + 6, left - 66, b, 2);
-          ui.ink(g, tin, x + 63, low + 33 + hop, B.shown !== S.money ? '#2f7a3a' : INK, b);
-          B.tin = { x: x + 63 + (ui.wide(tin) >> 1), y: low + 37 };
+          ui.ink(g, tin, x + 63, low + 46, B.shown !== S.money ? '#2f7a3a' : INK, b);
+          B.tin = { x: x + 63 + (ui.wide(tin) >> 1), y: low + 50, end: x + 63 + ui.wide(tin) };
         } else {
           you(g, x, low + 3, 52, 58);
           words(g, [['Perseverance', RED], [`${X.cash(S.money)} in the tin`], [`${X.cash(S.earned)} all up`, FAINT]], x + 60, low + 5, left - 62, b, 5);
@@ -247,6 +252,9 @@ P.parts.book.bag = (diary) => {
         else if (B.sell && !V.length) M.push([B.sell.done.length ? 'That’s the lot. E when you’re done.' : 'Nothing they’d want.', FAINT]);
         else M.push([B.sell ? 'Point at something to see what it fetches.' : B.sel < 0 ? 'Down, for what’s in your bag.' : 'Nothing in there yet.', FAINT]);
         words(g, M, x + left + 10, low + 5, w - left - 12, b, 6);
+        // a button you’ve just pressed stays to be squished, though there’s nothing left for it to sell
+        if (B.buttons.length) B.had = B.buttons;
+        for (const q of B.had) if (ui.pressed('sell' + q.all) && !B.buttons.some((a) => a.all === q.all)) button(g, q.s, q.x, q.y, q.all, b);
       },
     },
   ];

@@ -1,6 +1,6 @@
 // Outback: the loop: a step, a picture, the words over it. Pausing, and stopping when nobody’s looking.
 P.parts.game.loop = (game) => {
-  const { advance, D, dj, fit, g, G, greet, H, HD, live, loud, LRD, LW, mus, Q, RD, S, small, snd, stars, T, title, TRAIN, words, Z } = game;
+  const { advance, book, D, dj, fit, g, G, greet, H, HD, list, live, loud, LRD, LW, mus, Q, RD, S, small, snd, stars, T, title, TRAIN, ui, words, Z } = game;
 
   let last = 0,
     acc = 0,
@@ -52,6 +52,7 @@ P.parts.game.loop = (game) => {
     if (!G.jig) {
       words(dt);
       advance();
+      if (!G.menu && !book.on && G.gone && G.gone.shop && ui.pressed(G.gone.items[G.gone.i])) list(G.gone);
     }
     game.jigsaw.draw();
     if (G.wipe) {

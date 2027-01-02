@@ -1,7 +1,7 @@
 // Outback: the numbers and names worth having in one place. (What animals, tools and jobs cost and earn is in js/data.)
 globalThis.P = globalThis.P || {};
 // shown on the title
-P.VERSION = '0.11.0';
+P.VERSION = '0.12.0';
 // what the game keeps in the browser, and under what name. Changing farm loses everybody's farm. Never the names Perseverance uses (perseverance-…): on the website they'd share one drawer
 P.STORE = {
   farm: 'outback-farm', // the whole save

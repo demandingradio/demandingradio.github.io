@@ -44,7 +44,7 @@ P.parts.game.mouse = (game) => {
       if (n && n.sell !== undefined) game.slotPress(n.sell);
       else if (n && n.slot !== undefined) {
         book.sel = n.slot;
-        game.slotPress(!right);
+        game.slotPress(!right, 1);
       } else if (n === 'out') shutBook();
       return;
     }
@@ -92,6 +92,7 @@ P.parts.game.mouse = (game) => {
         book.turn(n);
         snd.paper();
       } else if (n) {
+        game.ui.press('tab' + n);
         book.to(n);
         snd.paper();
       }

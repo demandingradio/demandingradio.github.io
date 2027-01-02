@@ -29,7 +29,8 @@ P.parts.rooms.counters = (insides) => {
 
   const spend = (v, f) => {
     if (S.money < v) {
-      line('You haven’t got that on you. It’ll keep.', 'tock');
+      line('You haven’t got that on you. It’ll keep.');
+      go('snd', { s: 'nope' });
       return;
     }
     go('spend', { v });
@@ -160,7 +161,8 @@ P.parts.rooms.counters = (insides) => {
   T.pull = () => {
     if (T.pokie && T.pokie.t < 2.2) return;
     if (S.money < 1) {
-      line('It wants a dollar. So do you.', 'tock');
+      line('It wants a dollar. So do you.');
+      go('snd', { s: 'nope' });
       return;
     }
     go('spend', { v: 1 });

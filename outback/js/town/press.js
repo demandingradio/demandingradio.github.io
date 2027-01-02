@@ -72,7 +72,10 @@ P.parts.town.press = (town) => {
       S.ordered = 1;
       T.ev.push({ k: 'paid' });
       say('nance', ['Done. Leave the sandwich on the step.']);
-    } else say('nance', ['Not today, by the look of it. It’ll keep. The catalogue’s from 1986.']);
+    } else {
+      T.ev.push({ k: 'snd', s: 'nope' });
+      say('nance', ['Not today, by the look of it. It’ll keep. The catalogue’s from 1986.']);
+    }
   }
 
   T.press = press;

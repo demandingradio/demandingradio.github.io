@@ -43,7 +43,9 @@ P.parts.book.pagesTurning = (diary) => {
     B.last = X.mouse().join();
     B.sales = [];
     B.buttons = [];
+    B.had = [];
     B.shown = S.money;
+    B.purse = null;
     B.t = 0;
     B.at = '';
     B.go = n || null;
@@ -94,17 +96,22 @@ P.parts.book.pagesTurning = (diary) => {
   // the tabs behind the page, then (front) the open one joined on to it
   const tabs = (g, x, y, front) => {
     const w = Math.floor((B.w - 12) / TABS.length),
-      here = B.here();
+      here = B.here(),
+      [mx, my] = X.mouse();
     if (!front) B.tabs = [];
     TABS.forEach((n, i) => {
       const on = n === here,
         X0 = x + 6 + i * w,
         up = on ? 20 : 17,
-        b = { x: X0, y: y - up, w: w - 1, h: up + 4 };
+        b = { x: X0, y: y - up, w: w - 1, h: up + 4 },
+        over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < y;
       if (!front) B.tabs.push({ n, ...b });
       if (on !== !!front) return;
+      const { dy } = ui.give('tab' + n);
+      b.y += dy;
+      b.h -= dy;
       ui.frame(g, b.x, b.y, b.w, b.h, 2);
-      g.fillStyle = on ? '#fbeecb' : '#e3bd84';
+      g.fillStyle = on ? '#fbeecb' : over ? '#f0d09c' : '#e3bd84';
       g.fillRect(b.x + 2, b.y + 2, b.w - 4, b.h - (on ? 0 : 4));
       if (!on) {
         g.fillStyle = 'rgba(90,40,30,.18)';

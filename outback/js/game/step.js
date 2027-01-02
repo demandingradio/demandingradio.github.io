@@ -1,6 +1,6 @@
 // Outback: one step of the whole game, a sixtieth of a second (live), and the sounds of the paddocks.
 P.parts.game.step = (game) => {
-  const { away, book, D, down, finish, first, fits, G, give, goTo, H, hand, hush, map, mouse, near, note, onStation, pan, S, sky, slumber, snd, T, tell } =
+  const { away, book, D, down, finish, first, fits, G, give, goTo, H, hand, hush, map, mouse, near, note, onStation, pan, S, sky, slumber, snd, T, tell, ui } =
     game;
 
   function live(dt) {
@@ -70,17 +70,14 @@ P.parts.game.step = (game) => {
     if (G.pat) G.pat = Math.max(0, G.pat - dt);
     {
       const was = G.shown;
-      G.shown += (S.money - G.shown) * Math.min(1, dt * 5);
-      if (Math.abs(S.money - G.shown) < 1) G.shown = S.money;
+      ui.count(G, S.money, dt);
       if (S.money > was + 1) {
-        G.cash = 0.4;
         G.ct = (G.ct || 0) - dt;
         if (G.ct < 0) {
           G.ct = 0.07;
           snd.tick((2 + Math.random() * 3) | 0);
         }
       }
-      G.cash = Math.max(0, G.cash - dt);
     }
     if (T.at) {
       away(dt);

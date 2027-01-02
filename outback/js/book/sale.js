@@ -1,6 +1,6 @@
 // Outback: the moment something’s sold: it goes over to them, the money comes back, and your tin counts up. Only how it looks and when; what’s paid is T.sell’s business.
 P.parts.book.sale = (diary) => {
-  const { A, B, S, ui, X } = diary,
+  const { A, B, S, ui } = diary,
     FLY = 0.24, // seconds to go across
     COINS = 14;
 
@@ -41,9 +41,9 @@ P.parts.book.sale = (diary) => {
       }
     }
     B.sales = B.sales.filter((s) => s.t < 2);
-    if (B.sell && B.shown !== S.money && B.sales.every((s) => s.t > FLY + 0.2)) {
-      B.shown += (S.money - B.shown) * Math.min(1, dt * 7);
-      if (Math.abs(S.money - B.shown) < 1) B.shown = S.money;
+    // (not till it’s on the counter)
+    if (B.sell) ui.count(B, B.sales.every((s) => s.paid) || !B.purse ? S.money : B.purse.to, dt);
+    if (B.sell && B.shown !== S.money && B.sales.every((s) => s.paid)) {
       beat -= dt;
       if (beat < 0 && !out) {
         beat = 0.06;
@@ -61,30 +61,6 @@ P.parts.book.sale = (diary) => {
     box(g, l, y - 2, w, 5, '#e2a83c');
     box(g, l, y - 2, Math.max(1, w - 2), 2, '#ffe9a0');
   };
-
-  // the figure, twice as big as any other writing in the book
-  const figures = {},
-    figure = (s) => {
-      if (figures[s]) return figures[s];
-      const w = ui.wide(s) + 2,
-        [c, g] = A.can(w, 13),
-        was = ui.watch;
-      ui.watch = false;
-      for (const [a, b] of [
-        [0, 1],
-        [2, 1],
-        [1, 0],
-        [1, 2],
-        [0, 0],
-        [2, 2],
-        [0, 2],
-        [2, 0],
-      ])
-        ui.ink(g, s, a, b, '#fff6dc', null);
-      ui.ink(g, s, 1, 1, '#2f7a3a', null);
-      ui.watch = was;
-      return (figures[s] = c);
-    };
 
   // over the top of everything else in the book
   B.drawSales = (g) => {
@@ -121,18 +97,7 @@ P.parts.book.sale = (diary) => {
           Math.floor(t * 16 + i),
         );
       }
-      const im = figure('+' + X.cash(s.v)),
-        k = t < 0.08 ? 3 : 2,
-        up = Math.min(1, t * 3);
-      g.globalAlpha = Math.min(1, (1.76 - t) * 4);
-      g.drawImage(
-        im,
-        Math.round(Math.max(B.box.x + 6, F.x - (im.width * k) / 2)),
-        Math.round(F.y - 30 - up * 16 - (im.height * k) / 2),
-        im.width * k,
-        im.height * k,
-      );
-      g.globalAlpha = 1;
     }
+    ui.rise(g, B, T1.end, T1.y - 4, 1);
   };
 };

@@ -56,6 +56,7 @@ P.parts.game.controls = (game) => {
     const M = G.menu,
       n = M.items.length,
       q = M.items[M.i];
+    if (M.shop && a) ui.press(q);
     if (m === 'u' || m === 'd') {
       M.i = (M.i + (m === 'd' ? 1 : -1) + n) % n;
       snd.swap();
@@ -64,7 +65,9 @@ P.parts.game.controls = (game) => {
       snd.tick(3);
     } else if (a && M.t > 0.15 && q.f) {
       snd.tick(5);
+      G.gone = M; // (still there for a blink, to be squished or shaken)
       q.f();
+      if (M.shop && T.ev.some((e) => e.s === 'nope')) ui.press(q, 1);
     }
   };
 
@@ -98,15 +101,19 @@ P.parts.game.controls = (game) => {
       if (k === 'count') snd.tick((2 + Math.random() * 3) | 0);
       if (k !== 'paid') return;
       for (const e of T.ev.splice(0)) if (game.onAway[e.k]) game.onAway[e.k](e);
-      snd.money(1);
       G.shown = S.money; // (it’s counted up already)
     },
-    // a press on a slot
-    slotPress = (all) => {
+    // a press on a slot, or (selling) on one of the buttons, or the key that does the same
+    slotPress = (all, slot) => {
+      const k = 'slot' + book.sel;
+      ui.press(book.sell && !slot ? 'sell' + (all ? 1 : 0) : k);
       const v = book.pressSlot(all);
       if (v === 'held') snd.swap();
       else if (v) snd.paper();
-      else if (!v) snd.tock();
+      else if (book.sell) {
+        ui.press(k, 1);
+        snd.nope();
+      } else snd.tock();
     },
     openMap = () => {
       if (G.mode !== 'play' || busy() || G.card || T.talk || S.fish || G.menu || H.up || T.tour) return;

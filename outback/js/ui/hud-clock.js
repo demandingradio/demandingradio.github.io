@@ -11,7 +11,7 @@ P.parts.hud.hudClock = (topbar) => {
   });
 
   // a small one for indoors: the season, the time and the weather
-  const strip = (g, vw) => {
+  const strip = (g, vw, o) => {
     const w = 92,
       h = 24,
       x = vw - w - 5,
@@ -28,7 +28,19 @@ P.parts.hud.hudClock = (topbar) => {
     leafIcon(g, s, x + 7, y + 7);
     ui.ink(g, time(S.clock.h), x + 23, y + 8, S.clock.h > 21 ? ui.RED : ui.INK, bx);
     g.drawImage(now(), x + w - 20, y + 5);
-    return bx;
+    if (!o.shop) return bx;
+    // in a shop, what you’ve got on you as well, beside the two buttons
+    const w2 = ui.wide(o.cash) + 27,
+      x2 = vw - 54 - w2,
+      b2 = { x: x2, y: 32, w: w2, h: 20 };
+    box(g, x2 + 2, 35, w2, 20, 'rgba(40,14,16,.32)');
+    ui.frame(g, x2, 32, w2, 20, 3);
+    ui.inlay(g, x2 + 4, 36, w2 - 8, 12);
+    if (ui.watch) ui.log.push({ page: 1, ...b2 });
+    g.drawImage(A.icon.coin, x2 + 5, 35, 14, 14);
+    ui.ink(g, o.cash, x2 + 20, 38, ui.RED, b2);
+    ui.rise(g, o.purse, x2 - 5, 47);
+    return { ...bx, x: Math.min(x, x2) };
   };
 
   const now = () => {
@@ -38,7 +50,7 @@ P.parts.hud.hudClock = (topbar) => {
   };
 
   H.clock = (g, vw, o) => {
-    if (o.small) return strip(g, vw);
+    if (o.small) return strip(g, vw, o);
     const w = 104,
       h = 62,
       x = vw - w - 5,
@@ -88,7 +100,8 @@ P.parts.hud.hudClock = (topbar) => {
     ui.inlay(g, x + 4, y + 45, w - 8, 13);
     g.drawImage(A.icon.coin, x + 6, y + 44, 14, 14);
     const m = o.cash;
-    ui.ink(g, m, x + w - 7 - ui.wide(m), y + 47 - (o.pop ? Math.round(Math.abs(Math.sin(o.pop * 12)) * 2) : 0), ui.RED, bx);
+    ui.ink(g, m, x + w - 7 - ui.wide(m), y + 47, ui.RED, bx);
+    ui.rise(g, o.purse, x - 5, y + 56);
     return bx;
   };
 

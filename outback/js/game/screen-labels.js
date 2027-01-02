@@ -71,18 +71,20 @@ P.parts.game.screenLabels = (game) => {
         h: () => 16,
         f: (g1, x, y, w, box) => {
           const s = typeof q.s === 'function' ? q.s() : q.s,
-            on1 = i === M.i;
+            on1 = i === M.i,
+            { dx, dy } = ui.give(q);
           at1[i] = { x: x - 4, y: y - 2, w: w + 8, h: 17 };
+          x += dx;
           if (on1) {
             g1.fillStyle = '#c9783f';
-            g1.fillRect(x - 5, y - 3, w + 10, 17);
-            g1.fillStyle = '#ffe2a0';
-            g1.fillRect(x - 4, y - 2, w + 8, 15);
+            g1.fillRect(x - 5, y - 3 + dy, w + 10, 17 - dy);
+            g1.fillStyle = M.shop && on(at1[i]) ? '#fff0c8' : '#ffe2a0';
+            g1.fillRect(x - 4, y - 2 + dy, w + 8, 15 - dy);
             g1.fillStyle = '#b4452f';
             const b = Math.round(Math.sin(performance.now() / 130));
             for (let j = 0; j < 4; j++) g1.fillRect(x + j + b, y + 2 + j, 1, 7 - j * 2);
           }
-          ui.ink(g1, s, x + 9, y + 1, on1 ? '#b4452f' : ui.INK, box);
+          ui.ink(g1, s, x + 9, y + 1 + (dy >> 1), on1 ? '#b4452f' : ui.INK, box);
           if (on1 && q.lr) for (const d of [0, 1]) for (let j = 0; j < 4; j++) g1.fillRect(d ? x + w - 1 - j : x + w - 14 + j, y + 5 - j, 1, j * 2 + 1);
         },
       })),
@@ -184,7 +186,7 @@ P.parts.game.screenLabels = (game) => {
   // the top of the screen: the clock on the right, the job on the left
   const heads = (L, icon, p, bare) => {
       game.taken = [];
-      const q = hud.clock(g, game.vw, { cash: cash(G.shown), pop: G.cash, small: small() });
+      const q = hud.clock(g, game.vw, { cash: cash(G.shown), purse: G, small: small(), shop: T.at === 'room' && !T.room.car });
       game.taken.push(q);
       if (!bare) game.taken.push(hud.buttons(g, game.vw, mouse, small()));
       if (L) game.taken.push(hud.job(g, game.vw, L, icon, p, G.pop, q.x));
