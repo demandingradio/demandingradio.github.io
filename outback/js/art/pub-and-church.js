@@ -1,15 +1,16 @@
 // Outback: more furniture: the pub’s poker machine, kegs and pool table, and the church’s pulpit, font, candles, pillars and flowers. Drawn like the rest: see furniture.js.
 P.parts.artCountry.pubAndChurch = (art) => {
   const { A, OUT } = art,
-    { solid, INK } = A,
+    { INK } = A,
+    { piece } = A.ROOM,
     { F, table, leg, OAK, DARK, CLOTH, LINEN, STEEL, GRASS, BLUE, IRON } = A.furnKit;
 
   Object.assign(F, {
     // one arm, three reels. The reels and the arm are drawn over it, as they move
     pokie: () =>
-      solid(30, 54, (s) => {
-        s.crate(1, 22, 24, 6, 25, DARK, { slats: 0 });
-        s.crate(3, 9, 20, 5, 14, CLOTH, { slats: 0 });
+      piece(30, 54, (s) => {
+        s.chest(1, 22, 24, 6, 25, DARK);
+        s.chest(3, 9, 20, 5, 14, CLOTH);
         // the lit sign on top, rounded
         for (let j = 0; j < 9; j++) {
           const w = j < 3 ? 6 + j * 2 : 11;
@@ -22,7 +23,7 @@ P.parts.artCountry.pubAndChurch = (art) => {
         for (let i = 0; i < 18; i++) for (let j = 0; j < 9; j++) s.lit(4 + i, 29 + j, BLUE, 0.7 - j * 0.03 - (i > 15 ? 0.2 : 0), 0.1);
         s.box(17, 31, 1, 4, OUT);
         s.ball(8, 33, 2, 2, CLOTH, 0);
-        s.crate(4, 40, 18, 4, 4, STEEL, { slats: 0 });
+        s.chest(4, 40, 18, 4, 4, STEEL);
         for (let i = 0; i < 14; i++) s.box(6 + i, 41, 1, 2, '#3a3038');
         for (const x of [10, 11, 15]) s.lit(x, 42, INK.gold, 0.95, 0);
         for (let j = 48; j < 53; j++) for (let i = 2; i < 24; i++) s.dim(i, j, 0.2);
@@ -30,7 +31,7 @@ P.parts.artCountry.pubAndChurch = (art) => {
         s.drum(26, 29, 2, 6, STEEL, { ry: 1 });
       }),
     kegs: () =>
-      solid(40, 38, (s) => {
+      piece(40, 38, (s) => {
         s.drum(20, 20, 8, 17, STEEL, { ry: 3, hoops: [4, 12] });
         s.drum(10, 36, 8, 17, STEEL, { ry: 3, hoops: [4, 12] });
         s.drum(29, 37, 8, 17, STEEL, { ry: 3, hoops: [4, 12] });
@@ -42,9 +43,9 @@ P.parts.artCountry.pubAndChurch = (art) => {
           s.drum(x, y + 1, 2, 2, INK.gold, { ry: 1 });
       }),
     pool: () =>
-      solid(82, 46, (s) => {
+      piece(82, 46, (s) => {
         for (const x of [4, 70]) leg(s, x, 30, 45, DARK, 7);
-        s.crate(0, 0, 81, 27, 9, OAK, { slats: 0 });
+        s.chest(0, 0, 81, 27, 9, OAK);
         for (let j = 0; j < 20; j++) for (let i = 0; i < 73; i++) s.lit(4 + i, 3 + j, GRASS, j < 2 || i < 2 ? 0.16 : 0.62 - (i / 73) * 0.12, 0.12);
         for (const [x, y] of [
           [4, 3],
@@ -72,23 +73,23 @@ P.parts.artCountry.pubAndChurch = (art) => {
         for (let i = 2; i < 79; i++) s.dim(i, 36, 0.3);
       }),
     pulpit: () =>
-      solid(32, 58, (s) => {
+      piece(32, 58, (s) => {
         // two steps up the side, the box you stand in, and the book on its slope
-        s.crate(22, 44, 9, 5, 8, OAK, { slats: 0 });
-        s.crate(23, 36, 7, 5, 14, OAK, { slats: 0 });
-        s.crate(0, 16, 23, 9, 31, OAK, { slats: 0 });
+        s.chest(22, 44, 9, 5, 8, OAK);
+        s.chest(23, 36, 7, 5, 14, OAK);
+        s.chest(0, 16, 23, 9, 31, OAK);
         s.box(3, 18, 17, 6, '#4a2c24');
         for (const x of [2, 9, 16])
           for (let j = 0; j < 20; j++) for (let i = 0; i < 5; i++) s.lit(x + i, 30 + j, OAK, (j < 2 ? 0.14 : j === 19 ? 0.9 : 0.42) - (i > 3 ? 0.16 : 0), 0.05);
         for (let i = 0; i < 11; i++) for (let j = 0; j < 15; j++) s.lit(6 + i, 22 + j, CLOTH, (j < 3 ? 0.9 : 0.6) - (i > 8 ? 0.2 : 0), 0.1);
         for (let j = 0; j < 8; j++) s.lit(11, 27 + j, INK.gold, 0.9, 0);
         for (let i = 0; i < 5; i++) s.lit(9 + i, 29, INK.gold, 0.9, 0);
-        s.crate(4, 10, 15, 6, 2, OAK, { slats: 0 });
+        s.chest(4, 10, 15, 6, 2, OAK);
         for (let i = 0; i < 13; i++)
           for (let j = 0; j < 5; j++) s.lit(5 + i, 10 + j, LINEN, i === 6 ? 0.1 : (i < 6 ? 0.98 : 0.8) - (j % 2 && i % 6 > 1 ? 0.3 : 0), 0);
       }),
     font: () =>
-      solid(28, 38, (s) => {
+      piece(28, 38, (s) => {
         s.drum(14, 37, 10, 4, INK.stone, { ry: 3.4 });
         s.drum(14, 33, 4, 14, INK.stone, { ry: 1.6 });
         s.drum(14, 21, 12, 11, INK.stone, { ry: 4.4, inside: INK.glass, hoops: [3] });
@@ -99,7 +100,7 @@ P.parts.artCountry.pubAndChurch = (art) => {
           s.lit(x, y, LINEN, 0.95, 0);
       }),
     candles: () =>
-      solid(24, 44, (s) => {
+      piece(24, 44, (s) => {
         // an iron stand, three branches, and what’s run down them
         for (const [x, y] of [
           [5, 43],
@@ -119,16 +120,16 @@ P.parts.artCountry.pubAndChurch = (art) => {
         }
       }),
     pillar: () =>
-      solid(22, 112, (s) => {
-        s.crate(2, 96, 18, 6, 9, INK.stone, { slats: 0 });
+      piece(22, 112, (s) => {
+        s.chest(2, 96, 18, 6, 9, INK.stone);
         s.drum(11, 100, 6, 86, INK.stone, { ry: 2 });
         for (let j = 18; j < 96; j++) if (j % 13 === 5) for (let i = 5; i < 17; i++) s.dim(i, j, 0.2);
         s.drum(11, 97, 8, 5, INK.stone, { ry: 2.4 });
         s.drum(11, 20, 8, 5, INK.stone, { ry: 2 });
-        s.crate(0, 4, 21, 4, 8, INK.stone, { slats: 0 });
+        s.chest(0, 4, 21, 4, 8, INK.stone);
       }),
     flowers: () =>
-      solid(20, 34, (s) => {
+      piece(20, 34, (s) => {
         s.drum(10, 33, 5, 13, BLUE, { ry: 2, bulge: 1 });
         for (const [x, y] of [
           [4, 14],
@@ -150,7 +151,7 @@ P.parts.artCountry.pubAndChurch = (art) => {
       }),
     // one long bench and a table with the remains of lunch on it
     lunch: () =>
-      solid(46, 32, (s) => {
+      piece(46, 32, (s) => {
         table(s, 0, 4, 45, 12, 31, OAK, { thick: 3, legs: 4 });
         s.drum(10, 10, 5, 1, LINEN, { ry: 2 });
         s.box(8, 8, 5, 2, '#a5714a');

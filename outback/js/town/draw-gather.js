@@ -156,8 +156,22 @@ P.parts.townDraw.gather = (picture) => {
     }
   }
 
+  // somebody here’s got something to say
+  const bubble = (x0, y0, t) => {
+    const x = Math.round(x0) - 6,
+      y = Math.round(y0) + (Math.sin(picture.time * 3 + t) > 0.5 ? 1 : 0);
+    box(pen, x, y, 13, 9, OUT);
+    box(pen, x + 1, y + 1, 11, 7, '#fff6e0');
+    for (const k of [3, 6, 9]) box(pen, x + k, y + 4, 1, 1, '#4a2f2a');
+    box(pen, x + 5, y + 9, 3, 1, OUT);
+  };
+
   // people, the dog and you go on the list
   function gatherPeople({ seen, Q, me, f }) {
+    // the same over the door, if they’re inside
+    if (!T.talk)
+      for (const k of new Set(T.newsy().map((p) => p.room)))
+        for (const L of T.LOTS) if (L.k === k && seen(L.door)) Q.push([L.y + 1, () => pen.shade || bubble(L.door, L.y - 58, L.x)]);
     for (const p of T.people)
       if (!p.room && seen(p.x))
         Q.push([
@@ -166,14 +180,7 @@ P.parts.townDraw.gather = (picture) => {
             const d = T.dance && T.dance.q === p;
             drawP(pen, p.id, p.x, p.y, p.face, d ? Math.floor(me.step / 9) & 3 : f && f.k === 'dance' && Math.sin(picture.time * 6 + p.t) > 0.4 ? 2 : 1);
             const F = T.rec(p.id);
-            if (!pen.shade && !T.talk && !T.big() && !(f && !f.over) && T.ready(F)) {
-              const x = Math.round(p.x) - 6,
-                y = Math.round(p.y) - 42 + (Math.sin(picture.time * 3 + p.t) > 0.5 ? 1 : 0);
-              box(pen, x, y, 13, 9, OUT);
-              box(pen, x + 1, y + 1, 11, 7, '#fff6e0');
-              for (const k of [3, 6, 9]) box(pen, x + k, y + 4, 1, 1, '#4a2f2a');
-              box(pen, x + 5, y + 9, 3, 1, OUT);
-            }
+            if (!pen.shade && !T.talk && !T.big() && !(f && !f.over) && T.ready(F)) bubble(p.x, p.y - 42, p.t);
           },
         ]);
     const q = T.dog;

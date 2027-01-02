@@ -49,7 +49,7 @@ P.parts.town.arrive = (town) => {
             room = w;
             [x, y, f0] = T.ROOMS[w].who[p.id];
             gap = 26;
-            if (/stav/.test(p.id)) gap = 0;
+            if (/stav|ferris/.test(p.id)) gap = 0;
           } else if ((late || (S.days + i * 3) % 5 === 0) && !/kids/.test(p.id) && pub < 6) {
             room = 'pub';
             [x, y] = PUBROOM[pub++];

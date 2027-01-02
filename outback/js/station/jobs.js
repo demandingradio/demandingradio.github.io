@@ -42,7 +42,8 @@ P.parts.station.jobs = (station) => {
   S.walk = (dt, inp) => station.walk(dt, inp);
 
   const RAMP = [1009, 408],
-    AT = { shear: [1051, 408], load: [985, 524] },
+    AT = { shear: [1010, 410], // the foot of the steps, in front of the middle door
+      load: [985, 524] },
     worth = () => S.load.reduce((a, q) => a + q.v, 0);
 
   function look() {
@@ -134,6 +135,9 @@ P.parts.station.jobs = (station) => {
     if (S.visit && !S.visit.done && (S.visit.when !== 'eve' || S.eve) && hyp(S.visit.x - me.x, (S.visit.y - me.y) * 1.2) < 34 && !order.length)
       best = { k: 'visit', x: S.visit.x, y: S.visit.y };
     if (S.guide && S.guide.t && hyp(S.guide.x - me.x, (S.guide.y - me.y) * 1.2) < 34) best = { k: 'guide', x: S.guide.x, y: S.guide.y };
+    // the shed’s yours: you can walk in whenever you like, work or no work
+    if (!best && !S.tour && !S.carry && !order.length && hyp(AT.shear[0] - me.x, (AT.shear[1] - me.y) * 1.2) < 34)
+      best = { k: 'shear', x: AT.shear[0], y: AT.shear[1] };
     if (!best && ((P.TOOLS || [])[S.tool] || [])[0] === 'axe' && !S.carry) {
       let d0 = 34;
       for (const L of [things, young])
@@ -146,6 +150,7 @@ P.parts.station.jobs = (station) => {
           }
         }
     }
+    if (!best && me.wire && me.climb <= 0) best = { k: 'climb', ...me.wire, x: me.x, y: me.y };
     S.act = best;
   }
 

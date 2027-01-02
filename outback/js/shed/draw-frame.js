@@ -296,8 +296,9 @@ P.parts.shedDraw.frame = (picture) => {
     }
     // sun through the joins in the iron, and what's floating in it
     if (dim < 1) {
+      // (with the new light the sun lies on the boards, and nothing soft goes over the top: INTERIORS.md)
       g.globalCompositeOperation = 'lighter';
-      for (const x of JOINS)
+      for (const x of fine ? [] : JOINS)
         for (let y = 8; y < 165; y++) {
           const w = 3 + (y - 8) * 0.13;
           g.fillStyle = `rgba(255,196,120,${(0.055 * (1 - dim) * (1 - y / 230)).toFixed(3)})`;
@@ -315,6 +316,7 @@ P.parts.shedDraw.frame = (picture) => {
     g.restore();
     if (fine) return void LK.edge(g, vw, vh, 0.3);
     LK.indoors(g, vw, vh, [X, Y, W, HH, FL], S.clock.h, picture.time, {
+      crisp: 1,
       win: [],
       lamps: [
         [H.STAND[0], 74, 104, 1.1],

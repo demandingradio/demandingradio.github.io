@@ -12,7 +12,12 @@ P.parts.town.selling = (town) => {
     for (const i of new Set(S.load.map((q) => q.i)))
       if (S.step_[i].o.to === id) {
         const M = S.load.filter((q) => q.i === i);
-        L.push({ k: 'load' + i, n: M.length, each: M[0].v, all: M.reduce((a, q) => a + q.v, 0) });
+        L.push({
+          k: 'load' + i,
+          n: M.reduce((a, q) => a + S.parcels(q), 0),
+          each: Math.round(M[0].v / S.parcels(M[0])),
+          all: M.reduce((a, q) => a + q.v, 0),
+        });
       }
     for (const k in FINDS) if (FINDS[k] === id && S.bag[k]) L.push({ k, n: S.bag[k], each: P.FINDS[k][2], all: S.bag[k] * P.FINDS[k][2] });
     if (id === 'lou') {

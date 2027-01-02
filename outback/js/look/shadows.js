@@ -38,6 +38,12 @@ P.parts.look.shadows = (light) => {
       g.setTransform(1, 0, 0, 1, 0, 0);
       return;
     }
+    if (im.plan) {
+      // something big that turns round: the ground it covers, again and again, further off for every bit higher
+      const q = im.plan;
+      for (let z = 0; z <= q.high; z += 2) g.drawImage(sil(q.im), Math.round(x - q.x + l * z), Math.round(y - q.y + s * z));
+      return;
+    }
     if (im.width > 90) y -= 5;
     g.setTransform(1, 0, -l, -s, X + l * H, y + 1 + s * H);
     g.drawImage(sil(im), 0, 0);

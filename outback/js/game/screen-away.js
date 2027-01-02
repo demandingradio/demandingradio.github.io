@@ -165,7 +165,9 @@ P.parts.game.screenAway = (game) => {
       return;
     }
     if (a) {
-      if (a.y !== undefined && /door|out|exit/.test(a.k)) press1(does(a), me.x - cx, me.y - cy - 34);
+      // (what’s in front of you stays in sight: for the door behind you and the poker machine, the button’s at your feet)
+      if (a.k === 'hot' || (a.k === 'out' && T.at === 'room' && !T.room.car)) press1(does(a), me.x - cx, me.y - cy + 30);
+      else if (a.y !== undefined && /door|out|exit/.test(a.k)) press1(does(a), me.x - cx, me.y - cy - 34);
       else if (a.k === 'fund') press1(does(a), a.x - cx, a.y - cy);
       else press1(does(a), (a.p ? a.p.x : me.x) - cx, Math.min(a.p ? a.p.y : me.y, me.y) - cy - 36);
     } else if (T.tour && T.t < 60 && !me.step) press1('walk', me.x - cx, me.y - cy - 38, ['W', 'A', 'S', 'D'], 72);
@@ -213,7 +215,7 @@ P.parts.game.screenAway = (game) => {
     }
     const J = H.job(),
       h = S.hand;
-    heads(J, h.packed ? 'ute' : P.ITEM[S.idx()], h.packed ? 1 : H.pack ? H.pack.boxes / S.goods : h.done / h.n, 1);
+    heads(J, h.packed && !S.sold ? 'ute' : H.idle ? 'home' : P.ITEM[S.idx()], H.idle ? null : h.packed ? 1 : H.pack ? H.pack.boxes / S.goods : h.done / h.n, 1);
     if (T.talk) {
       talk();
       return;

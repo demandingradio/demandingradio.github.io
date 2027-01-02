@@ -41,7 +41,8 @@ P.parts.game.mouse = (game) => {
     const right = e.button === 2;
     if (book.on && book.sell) {
       const n = book.hit(mouse.x, mouse.y);
-      if (n && n.slot !== undefined) {
+      if (n && n.sell !== undefined) game.slotPress(n.sell);
+      else if (n && n.slot !== undefined) {
         book.sel = n.slot;
         game.slotPress(!right);
       } else if (n === 'out') shutBook();

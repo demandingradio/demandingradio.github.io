@@ -72,11 +72,24 @@ P.parts.roadDraw.gather = (picture) => {
         const x = F.x + b.x,
           y = F.y + b.y;
         if (!seen(x, y - b.z, 20)) continue;
-        if (F.up) Q.push([y + 300, A.galah.fly[Math.floor(picture.time * 9 + b.a) & 1][Math.cos(b.a) < 0 ? 1 : 0], x, y - b.z, 3]);
-        else Q.push([y, A.galah[Math.sin(picture.time * 1.5 + b.a) > 0.2 ? 'peck' : 'stand'][b.f], x, y]);
+        const im = F.k === 'crow' ? A.wild.crow : A.galah;
+        if (F.up) Q.push([y + 300, im.fly[Math.floor(picture.time * 9 + b.a) & 1][Math.cos(b.a) < 0 ? 1 : 0], x, y - b.z, 3]);
+        else Q.push([y, im[Math.sin(picture.time * 1.5 + b.a) > 0.2 ? 'peck' : 'stand'][b.f], x, y]);
       }
+    // an eagle’s too high up to throw its shadow where things on the ground do: that’s put down here, by itself
+    for (const e of R.eagles) {
+      const im = A.wild.eagle[((Math.round((e.dir / (Math.PI * 2)) * 16) % 16) + 16) % 16];
+      if (seen(e.x + 30, e.y, 40)) SH.g.drawImage(LK.sil(im), Math.round(e.x + 30 - D.cx - im.width / 2), Math.round(e.y - D.cy - im.height / 2));
+      if (seen(e.x, e.y - e.z, 40)) Q.push([e.y + 400, im, e.x, e.y - e.z + im.height / 2, 3]);
+    }
     if (!D.bare) {
-      const im = (R.auto ? truck : uteIm(Math.min(3, (S.load || []).length), 1))[turned(R.a)];
+      const im = (R.auto ? truck : uteIm(
+              Math.min(
+                3,
+                (S.load || []).reduce((a, q) => a + S.parcels(q), 0),
+              ),
+              1,
+            ))[turned(R.a)];
       Q.push([R.y + 8, im, R.x, R.y + 21 - picture.shake, 2]);
     }
   }

@@ -29,7 +29,7 @@ P.parts.book.bag = (diary) => {
         icon: P.ITEM[i],
         name: cap(S.step_[i].o.load.replace(/^the /, '')),
         s: 'On the ute.',
-        n: M.length,
+        n: M.reduce((a, q) => a + S.parcels(q), 0),
         all: M.reduce((a, q) => a + q.v, 0),
         ute: 1,
       });
@@ -72,7 +72,10 @@ P.parts.book.bag = (diary) => {
     if (!q) return 0;
     if (B.sell) {
       const v = T.sell(B.sell.id, q.k, all);
-      if (v) B.sell.done.push(q.k);
+      if (v) {
+        B.sell.done.push(q.k);
+        B.sale(q, v);
+      }
       return v;
     }
     if (q.tool === undefined) return 0;
@@ -120,6 +123,21 @@ P.parts.book.bag = (diary) => {
       }
   };
 
+  // a button to sell with: { all, x, y, w, h }
+  const button = (g, s, x, y, all, b) => {
+    const w = ui.wide(s) + 14,
+      h = 18,
+      [mx, my] = X.mouse(),
+      on = mx >= x && mx < x + w && my >= y && my < y + h;
+    box(g, x + 1, y + 2, w, h, 'rgba(70,24,16,.3)');
+    box(g, x, y, w, h, '#4a2a22');
+    box(g, x + 1, y + 1, w - 2, h - 2, all ? (on ? '#8fcf66' : '#6fae4b') : on ? '#ffe9b0' : '#f0cf92');
+    box(g, x + 1, y + 1, w - 2, 1, all ? '#c9efa0' : '#fff6dc');
+    box(g, x + 1, y + h - 3, w - 2, 2, all ? '#4c8434' : '#cf9f5c');
+    ui.ink(g, s, x + 7, y + 4, all ? '#17340f' : '#5b2c1a', b);
+    return { all, x, y, w, h };
+  };
+
   // you and the dog, out in front of the place
   const you = (g, x, y, w, h) => {
     ui.frame(g, x, y, w, h, 2);
@@ -145,7 +163,8 @@ P.parts.book.bag = (diary) => {
           V = B.sell && T.wares(B.sell.id);
         B.slots = { x: sx, y, z };
         const o = B.slotAt(...X.mouse());
-        if (o >= 0 && X.mouse().join() !== B.last) {
+        // (selling, only what they’d want lights up under the mouse, so you can get from it down to the button)
+        if (o >= 0 && X.mouse().join() !== B.last && (!V || (L[o] && V.some((a) => a.k === L[o].k)))) {
           B.sel = o;
           B.last = X.mouse().join();
         }
@@ -184,20 +203,33 @@ P.parts.book.bag = (diary) => {
             im = A.faces[id === 'kids' ? 'kit' : id];
           ui.frame(g, x, low + 3, 56, 58, 3);
           ui.inlay(g, x + 4, low + 7, 48, 50);
-          g.drawImage(im, x + 6, low + 10);
-          words(g, [[who(id), RED], [`You’ve got ${X.cash(S.money)}`]], x + 63, low + 6, left - 66, b, 4);
+          const nod = B.sales.some((s) => s.paid && s.t < 0.5) ? 2 : 0; // pleased with it
+          g.drawImage(im, 0, 0, im.width, im.height - nod, x + 6, low + 10 + nod, im.width, im.height - nod);
+          B.face = { x: x + 28, y: low + 32 };
+          const tin = X.cash(Math.round(B.shown)),
+            hop = B.shown !== S.money ? Math.round(Math.sin(B.shown) * 1.4) : 0;
+          words(g, [[who(id), RED], ['You’ve got']], x + 63, low + 6, left - 66, b, 2);
+          ui.ink(g, tin, x + 63, low + 33 + hop, B.shown !== S.money ? '#2f7a3a' : INK, b);
+          B.tin = { x: x + 63 + (ui.wide(tin) >> 1), y: low + 37 };
         } else {
           you(g, x, low + 3, 52, 58);
           words(g, [['Perseverance', RED], [`${X.cash(S.money)} in the tin`], [`${X.cash(S.earned)} all up`, FAINT]], x + 60, low + 5, left - 62, b, 5);
         }
-        const M = [];
+        const M = [],
+          fresh = B.sell && B.sales.length > 0; // just sold something
+        B.buttons = [];
         if (q) {
           M.push([q.n > 1 ? `${q.name}, ${q.n}` : q.name, RED]);
           if (B.sell && v) {
-            M.push([
-              v.n > 1 ? `${who(B.sell.id)} pays ${X.cash(v.each)} for one, or ${X.cash(v.all)} for all ${v.n}.` : `${who(B.sell.id)} pays ${X.cash(v.all)}.`,
-            ]);
-            M.push([v.n > 1 ? 'Left click sells the lot. Right click sells one.' : 'Click to sell it.', FAINT]);
+            const w1 = w - left - 12,
+              X1 = x + left + 10,
+              lot = `Sell ${v.n > 2 ? `all ${v.n}` : v.n > 1 ? 'both' : 'it'}, ${X.cash(v.all)}`,
+              one = v.n > 1 ? `Sell one, ${X.cash(v.each)}` : null,
+              side = !one || ui.wide(lot) + ui.wide(one) + 34 <= w1;
+            if (side) M.push([fresh ? `“${B.says}”` : `${who(B.sell.id)} pays ${X.cash(v.each)}${v.n > 1 ? ' for each' : ' for it'}.`]);
+            const Y1 = low + (side ? 33 : 18);
+            B.buttons.push(button(g, lot, X1, Y1, 1, b));
+            if (one) B.buttons.push(button(g, one, side ? X1 + ui.wide(lot) + 20 : X1, side ? Y1 : Y1 + 21, 0, b));
           } else {
             const to = T.buyer(q.k);
             if (B.sell)
@@ -211,7 +243,9 @@ P.parts.book.bag = (diary) => {
               if (to) M.push([`${who(to)} pays ${q.each && q.n > 1 ? X.cash(q.each) + ' each' : X.cash(q.all || q.each)}.`, FAINT]);
             }
           }
-        } else M.push([B.sell ? 'Point at something to see what it fetches.' : B.sel < 0 ? 'Down, for what’s in your bag.' : 'Nothing in there yet.', FAINT]);
+        } else if (fresh) M.push([`“${B.says}”`], ['Sold.', FAINT]);
+        else if (B.sell && !V.length) M.push([B.sell.done.length ? 'That’s the lot. E when you’re done.' : 'Nothing they’d want.', FAINT]);
+        else M.push([B.sell ? 'Point at something to see what it fetches.' : B.sel < 0 ? 'Down, for what’s in your bag.' : 'Nothing in there yet.', FAINT]);
         words(g, M, x + left + 10, low + 5, w - left - 12, b, 6);
       },
     },

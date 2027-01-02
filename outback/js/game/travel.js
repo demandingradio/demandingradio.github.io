@@ -15,7 +15,7 @@ P.parts.game.travel = (game) => {
       me.vx = me.vy = 0;
       if (/town|drive|longwater/.test(w)) Object.assign(me, { x: 985, y: 552, face: 2 });
       if (w === 'house' || w === 'sit') Object.assign(me, { x: w === 'sit' ? 1142 : 1108, y: 646, face: 2 });
-      if (w === 'shed') Object.assign(me, { x: S.hand.packed ? 1074 : 1051, y: 420, face: 2 });
+      if (w === 'shed') Object.assign(me, { x: 1010, y: 420, face: 2 });
       S.dogs.forEach((d, i) => {
         d.x = me.x + 16 + i * 11;
         d.y = me.y + 6;
@@ -182,7 +182,7 @@ P.parts.game.travel = (game) => {
       snd.door();
       goTo(() => {
         T.go('shed');
-        H.go();
+        H.go(S.hand.packed || !(S.clear || S.job.k === 'shear') ? 1 : 0);
       });
     } else if (e.to === 'drive') {
       setOff();

@@ -134,10 +134,7 @@ P.parts.roadDraw.ute = (picture) => {
     utes = {},
     uteIm = (l, d) => utes[l + '' + d] || (utes[l + '' + d] = uteModel(l, d)),
     turned = (a) => ((Math.round((a / (Math.PI * 2)) * 32) % 32) + 32) % 32;
-
   uteIm(0, 1);
-
-  D.truckIm = truck;
 
   const carIm = {};
 

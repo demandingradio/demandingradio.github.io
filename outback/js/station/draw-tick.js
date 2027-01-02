@@ -36,7 +36,7 @@ P.parts.stationDraw.tick = (picture) => {
         const q = SPOTS.filter((s) => hyp(s[0] - F.x, s[1] - F.y) > 200 && hyp(s[0] - S.me.x, s[1] - S.me.y) > 170);
         const s = q[(Math.random() * q.length) | 0] || SPOTS[0];
         const d = Math.abs(F.x - S.me.x);
-        if (d < vw) for (let i = 0; i < 4; i++) setTimeout(() => snd.galah((F.x - S.me.x) / vw, 1 - (d / vw) * 0.7), i * 170);
+        if (d < vw) for (let i = 0; i < 4; i++) setTimeout(() => snd.galah((F.x - S.me.x) / vw, 0.5 - (d / vw) * 0.35), i * 170);
         F.x = s[0];
         F.y = s[1];
         F.away = 1;

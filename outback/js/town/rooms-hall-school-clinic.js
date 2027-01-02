@@ -62,7 +62,7 @@ P.parts.rooms.roomsHallSchoolClinic = (insides) => {
       h: 146,
       wall: 'pink',
       floor: 'board',
-      who: { ferris: [166, 90, 2] },
+      who: { ferris: [132, 98, 2] }, // beside the radio, not behind it: it’s taller than she is
       items: [
         ['black', 118, 44],
         ['bigmap', 48, 42],

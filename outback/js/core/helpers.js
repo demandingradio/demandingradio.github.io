@@ -95,15 +95,10 @@ P.coat = (kind, ...list) => {
 // a list of pictures that each get drawn the first time somebody asks for them, so there can be a great many without the game being slow to open
 P.whenAsked = (defs) => {
   const out = {};
-  for (const k of Object.keys(defs))
-    Object.defineProperty(out, k, {
-      enumerable: true,
-      configurable: true,
-      get() {
-        const value = defs[k]();
-        Object.defineProperty(out, k, { value, enumerable: true });
-        return value;
-      },
-    });
+  for (const k of Object.keys(defs)) {
+    // (kept here, not on the list: the list’s been copied into A in places, and the copy has to remember as well)
+    let value;
+    Object.defineProperty(out, k, { enumerable: true, configurable: true, get: () => (value ??= defs[k]()) });
+  }
   return out;
 };

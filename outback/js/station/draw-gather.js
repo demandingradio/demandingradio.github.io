@@ -38,9 +38,10 @@ P.parts.stationDraw.gather = (picture) => {
     };
     if (S.guide) folk(S.guide, 'vern');
     if (S.extra) folk(S.extra, S.extra.id);
-    if (S.truck && A.truckIm) {
-      sh(S.truck.x, S.truck.y - 3, 24, 10);
-      L0.push([S.truck.y, 7, [A.truckIm[S.truck.a || 0], S.truck.x, 13]]);
+    if (S.truck) {
+      sh(S.truck.x, S.truck.y - 10, 54, 26);
+      const im = A.vernTruck(S.truck.a || 0);
+      L0.push([S.truck.y, 7, [im, S.truck.x, im.low - 17]]); // (side on, its near wheels are that far in front of its middle)
     }
     if (S.visit && !S.visit.gone && (S.visit.when === 'any' || (S.visit.when === 'morn' ? !S.eve : S.eve)) && !S.tour) {
       const V = S.visit;

@@ -41,6 +41,7 @@ P.parts.game.step = (game) => {
       game.tap = game.lef = game.tl = game.tr = 0;
       snd.engine(-1);
       if (G.mode === 'play') sky.tick(dt);
+      if (book.on) game.bagTick(dt);
       return;
     }
     sky.tick(dt);
@@ -109,7 +110,7 @@ P.parts.game.step = (game) => {
     }
     game.since += dt;
     const a0 = S.act,
-      mine = game.lef && fits(a0),
+      mine = game.lef && (fits(a0) || (a0 && a0.k === 'climb')), // (either button gets you over a fence)
       act = game.tap || mine || (game.held && game.since > 0.38 && a0 && ((a0.k === 'bunch' && !a0.kind) || a0.k === 'chop'));
     if (act) game.since = game.tap || game.lef ? 0 : 0.1;
     const t0 = game.tap || game.lef;

@@ -1,6 +1,6 @@
 // Outback: one step of the drive (R.tick).
 P.parts.road.step = (trip) => {
-  const { at, beasts, block, caps, clamp, DIR, GRIP, H, HOME, hyp, ID, lines, main, PLACES, press, R, S, shove, surface, TOP, TOWN, W, wheel, wrap } = trip;
+  const { at, beasts, birds, block, caps, cars, clamp, DIR, GRIP, H, HOME, hyp, ID, lines, main, PLACES, press, R, S, shove, surface, TOP, TOWN, W, wheel, wrap } = trip;
 
   // how far there is to go, along the ground
   R.toHome = () => (DIR > 0 ? R.x : W - R.x);
@@ -86,47 +86,13 @@ P.parts.road.step = (trip) => {
           if (m < 30) R.v = Math.min(R.v, 70);
         }
     beasts(dt);
-    for (const F of R.birds) {
-      if (!F.up && hyp(F.x - R.x, F.y - R.y) < 96) {
-        F.up = 0.01;
-        R.ev.push({ k: 'birds', x: F.x, y: F.y });
-      }
-      if (F.up) {
-        F.up += dt;
-        for (const b of F.b) {
-          const t = Math.max(0, F.up - b.v * 0.4);
-          b.z = Math.min(120, t * 74);
-          b.x += Math.cos(b.a) * t * 80 * dt + 30 * dt;
-          b.y += Math.sin(b.a) * t * 46 * dt;
-        }
-      }
-    }
+    birds(dt);
     if (R.devil) {
       R.devil.a += dt * 0.3;
       R.devil.x += Math.cos(R.devil.a) * 26 * dt;
       R.devil.y += Math.sin(R.devil.a * 1.7) * 18 * dt;
     }
-    const V = R.vern;
-    if (V) {
-      V.i -= 21 * dt;
-      const q = main[Math.max(0, V.i | 0)],
-        q2 = main[Math.max(0, (V.i | 0) - 5)],
-        f = V.i % 1;
-      V.a = Math.atan2(q2[1] - q[1], q2[0] - q[0]);
-      V.x = q[0] + ((q2[0] - q[0]) / 5) * (1 - f) + Math.sin(V.a) * -9;
-      V.y = q[1] + ((q2[1] - q[1]) / 5) * (1 - f) + Math.cos(V.a) * 9;
-      const d = hyp(V.x - R.x, V.y - R.y);
-      if (d < 90 && !V.waved) {
-        V.waved = 1;
-        R.ev.push({ k: 'vern' });
-      }
-      if (d < 26) {
-        const u = d + 0.01;
-        R.x += ((R.x - V.x) / u) * 60 * dt;
-        R.y += ((R.y - V.y) / u) * 60 * dt;
-      }
-      if (V.i < 12) R.vern = null;
-    }
+    cars(dt);
     for (const c of caps)
       if (!(S.caps || {})[c.i] && hyp(c.x - R.x, c.y - R.y) < 24) {
         S.caps = S.caps || {};

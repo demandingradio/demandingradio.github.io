@@ -105,7 +105,7 @@ P.parts.artMore.solid = (art) => {
     const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && a0[y * w + x];
     if (!s.bare)
       for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) if (!on(x, y) && (on(x, y + 1) || on(x - 1, y) || on(x + 1, y) || (s.under && on(x, y - 1)))) s.dot(x, y, OUT);
+        for (let x = 0; x < w; x++) if (!on(x, y) && (on(x, y + 1) || on(x - 1, y) || on(x + 1, y) || (s.under && on(x, y - 1)))) s.dot(x, y, s.line || OUT);
     g.putImageData(im, 0, 0);
     c.windows = s.windows.map(([x, y, a, b]) => [x, y + up, a, b]); // what lights up at night
     if (up) c.up = up;
@@ -115,5 +115,6 @@ P.parts.artMore.solid = (art) => {
     return c;
   };
 
+  solid.tools = tools; // (for the insides: interior-kit.js adds to them)
   Object.assign(art, { solid, tools, INK, shades });
 };

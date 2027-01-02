@@ -98,32 +98,63 @@ P.parts.shedDraw.room = (picture) => {
         for (let i = 0; i < 4; i++) box(g, x + i * 2, y, 1, 6, '#e6d8c0');
         for (let i = 0; i < 9; i++) box(g, x - 1 + i, y + 5 - (i >> 1), 1, 1, '#e6d8c0');
       }
-    // hooks, a coat, a hat, the wireless on its shelf, and a stencil
-    box(g, 222, 24, 40, 3, OUT);
-    box(g, 222, 24, 40, 1, '#c9a27a');
+    // its walls from above, all round: the same timber as every other building’s
+    const ring = A.ROOM.shell({ w: W, h: HH, wall: 'raw', floor: 'board', rail: [20, 30], logs: 1 }),
+      M = A.ROOM.M;
+    for (const [x, y, w, h] of [
+      [-10, -12, W + 20, 12],
+      [-10, 0, 10, HH],
+      [W, 0, 10, HH],
+      [-10, HH, W + 20, 12],
+    ])
+      g.drawImage(ring, x + M, y + M, w, h, x, y, w, h);
+    // hooks, a coat, a hat, the wireless on its shelf, and a tin
+    g.drawImage(A.hang('ledge', 40), 221, 23);
     box(g, 226, 12, 20, 12, OUT);
     box(g, 227, 13, 18, 10, '#a5583c');
+    box(g, 227, 13, 18, 1, '#f2b893');
+    box(g, 227, 14, 1, 9, '#d08a66');
+    box(g, 244, 14, 1, 9, '#6b332a');
+    box(g, 228, 22, 17, 1, '#6b332a');
     box(g, 229, 15, 8, 6, '#5b3a30');
+    for (let i = 0; i < 4; i++) box(g, 229 + i * 2, 15, 1, 6, '#a5784e');
     box(g, 239, 15, 4, 2, '#ffd77a');
-    box(g, 240, 19, 2, 2, '#e2b85a');
+    box(g, 239, 19, 2, 2, '#e2b85a');
+    box(g, 242, 19, 2, 2, '#e2b85a');
     box(g, 250, 15, 7, 9, OUT);
     box(g, 251, 16, 5, 7, '#4f7c6a');
+    box(g, 251, 17, 1, 6, '#8fb8a4');
+    box(g, 255, 17, 1, 6, '#2c4a44');
     box(g, 251, 16, 5, 1, '#fff6e0');
-    box(g, 110, 20, 14, 5, OUT);
-    box(g, 111, 21, 12, 3, '#a4733f');
-    box(g, 113, 17, 8, 5, OUT);
-    box(g, 114, 18, 6, 3, '#c08d52');
-    box(g, 131, 18, 10, 24, OUT);
-    box(g, 132, 19, 8, 22, '#4d5a6b');
-    box(g, 133, 19, 2, 22, '#6b7a8c');
+    // the hat, and the coat under its own hook: a collar, folds, a sleeve
+    g.drawImage(A.hang('hat', 1), 110, 13);
+    box(g, 130, 17, 12, 26, OUT);
+    for (const [x, c] of [
+      [131, '#8d9db0'],
+      [132, '#6b7a8c'],
+      [134, '#4d5a6b'],
+      [137, '#38424f'],
+      [138, '#6b7a8c'],
+      [140, '#38424f'],
+    ])
+      box(g, x, 18, 1 + (x === 132 || x === 138 ? 1 : x === 134 ? 2 : 0), 24, c);
+    box(g, 134, 17, 4, 2, '#8d9db0');
+    box(g, 131, 41, 10, 1, '#38424f');
+    for (const y of [23, 28, 33]) box(g, 136, y, 1, 1, '#e2b85a');
     // the overhead gear: a shaft along the beam and a cord down to each stand
     box(g, 118, 10, 134, 4, OUT);
-    box(g, 118, 11, 134, 2, '#b9bdbc');
+    box(g, 118, 11, 134, 1, '#dfe2de');
+    box(g, 118, 12, 134, 1, '#74787f');
     for (const x of [H.STAND[0], H.MATE[0]]) {
       box(g, x - 8, 8, 16, 11, OUT);
       box(g, x - 7, 9, 14, 9, '#5c8a7a');
       box(g, x - 7, 9, 14, 3, '#8fb8a4');
+      box(g, x - 7, 9, 14, 1, '#cfe6d2');
+      box(g, x + 6, 12, 1, 6, '#2c4a44');
+      box(g, x - 7, 17, 14, 1, '#2c4a44');
+      box(g, x - 3, 11, 6, 6, OUT);
       box(g, x - 2, 12, 4, 4, '#e2b85a');
+      box(g, x + 1, 13, 1, 3, '#a8752c');
     }
     box(g, H.DOOR[0] - 16, HH - 3, 32, 13, OUT);
     box(g, H.DOOR[0] - 14, HH - 2, 28, 12, '#e8a878');
@@ -173,8 +204,13 @@ P.parts.shedDraw.room = (picture) => {
       box(g, x - 20, y - 79, 40, 6, '#e09a74');
       box(g, x - 20, y - 79, 1, 6, '#f2b893');
       box(g, x + 17, y - 79, 3, 6, '#b9705a');
+      box(g, x + 17, y - 72, 2, 72, '#6b332a');
+      box(g, x - 20, y - 79, 40, 1, '#f2b893');
+      box(g, x - 20, y - 74, 40, 1, '#8f4a3a');
       box(g, x - 19, y - 73, 38, 8, '#a55a46');
       box(g, x - 19, y - 66, 38, 1, '#6b332a');
+      // its bolts
+      for (const u of [-17, 15]) for (const v of [70, 50, 30, 10]) (box(g, x + u, y - v, 2, 2, '#74787f'), box(g, x + u, y - v, 1, 1, '#dfe2de'));
       box(g, x - 13, y - 65, 26, 67, '#2a1a1e');
       box(g, x - 2, y - 65, 4, plate, '#c9ccca');
       for (let i = 0; i < plate; i += 3) box(g, x - 2, y - 65 + i, 4, 1, '#74787f');
@@ -188,9 +224,11 @@ P.parts.shedDraw.room = (picture) => {
       }
       box(g, x - 14, y - 22, 28, 24, OUT);
       box(g, x - 13, y - 21, 26, 4, '#ecc48c');
+      box(g, x - 13, y - 21, 26, 1, '#fbdca4');
       box(g, x - 13, y - 17, 26, 18, '#a87853');
       box(g, x + 10, y - 17, 3, 18, '#865a3f');
-      for (let i = 0; i < 3; i++) box(g, x - 13, y - 12 + i * 6, 26, 1, '#64402e');
+      for (let i = 0; i < 3; i++) (box(g, x - 13, y - 12 + i * 6, 26, 1, '#64402e'), box(g, x - 13, y - 11 + i * 6, 23, 1, '#cf9f66'));
+      for (let i = 0; i < 7; i++) box(g, x - 11 + hash(i, 61) * 17, y - 15 + i * 2 + (i > 3 ? 1 : 0), 4, 1, '#865a3f');
       ui.ink(g, 'P', x - 2, y - 13, '#ecc48c', { x: 0, y: 0, w: 999, h: 999 });
       const a = -0.9 + (j > 0.5 ? 1 - j : j) * 2 * 1.6;
       for (let i = 0; i < 26; i++) {
@@ -203,12 +241,19 @@ P.parts.shedDraw.room = (picture) => {
       box(g, x - 24, y - 50, 48, 50, OUT);
       box(g, x - 24, y - 57, 48, 7, OUT);
       box(g, x - 23, y - 56, 46, 6, '#ecc48c');
+      box(g, x - 23, y - 56, 46, 1, '#fbdca4');
+      box(g, x - 23, y - 51, 46, 1, '#a5714a');
+      for (let i = 0; i < 6; i++) box(g, x - 20 + i * 7 + hash(i, 62) * 3, y - 54 + (i % 3), 5, 1, '#cf9f66');
       box(g, x - 22, y - 50, 44, 8, '#a5714a');
+      box(g, x - 22, y - 50, 44, 2, '#64402e');
+      for (let i = 0; i < 5; i++) box(g, x - 19 + i * 8, y - 47 + (i % 2) * 2, 6, 1, '#86603f');
       box(g, x - 22, y - 43, 44, 1, '#5b3a2c');
       for (let i = 0; i < 20; i++) box(g, x - 20 + i * 2, y - 42, 1, 36, '#efe2c8');
       const h = Math.round(30 * Math.min(1, (n + (q && q.ph === 'pop' ? 1 : 0)) / M.n));
       for (let i = 0; i < h; i++) box(g, x - 20, y - 8 - i, 40, 1, ['#c9543c', '#c9543c', '#fff6e0', '#3f7fae', '#3f7fae', '#e2b85a'][i % 6]);
       box(g, x - 23, y - 8, 46, 6, '#94704e');
+      box(g, x - 23, y - 8, 46, 1, '#ecc48c');
+      box(g, x - 23, y - 3, 46, 1, '#64402e');
       for (const u of [-24, 20]) {
         box(g, x + u, y - 52, 5, 54, OUT);
         box(g, x + u + 1, y - 51, 3, 52, '#a5784e');
@@ -229,7 +274,12 @@ P.parts.shedDraw.room = (picture) => {
         box(g, x - w - 1, y - 34 + i, w * 2 + 2, 1, OUT);
         for (let u = -w; u < w; u++) box(g, x + u, y - 34 + i, 1, 1, u % 6 === 0 ? '#7d5638' : u < -w * 0.4 ? '#d9a878' : '#b98a5c');
       }
-      for (const v of [26, 8]) box(g, x - 15, y - v, 30, 3, '#8d9198');
+      for (const v of [26, 8]) {
+        const w = (11 + (34 - v) * 0.16) | 0;
+        box(g, x - w - 1, y - v, w * 2 + 2, 3, '#8d9198');
+        box(g, x - w, y - v, w, 1, '#dfe2de');
+        box(g, x - w - 1, y - v + 2, w * 2 + 2, 1, '#55565e');
+      }
       oval(g, x, y - 34, 12, 4, OUT);
       oval(g, x, y - 34, 11, 3, '#ecc48c');
       oval(g, x, y - 34, 9, 2, full ? '#fffaf0' : '#43291f');
@@ -240,7 +290,9 @@ P.parts.shedDraw.room = (picture) => {
       oval(g, x, y - 22, 25, 15, OUT);
       oval(g, x, y - 22, 23, 14, '#4a464e');
       oval(g, x - 8, y - 24, 9, 8, '#66626c');
-      oval(g, x, y - 32, 23, 6, OUT);
+      for (let i = 0; i < 5; i++) box(g, x - 17 + i * 8, y - 17 + (i === 0 || i === 4 ? -2 : 0), 2, 2, '#66626c');
+      oval(g, x, y - 32, 23, 6, '#8d9198');
+      oval(g, x, y - 31, 23, 6, OUT);
       oval(g, x, y - 32, 21, 5, full ? '#f7ecd8' : '#2a262c');
       if (full)
         for (let i = 0; i < 5; i++) {

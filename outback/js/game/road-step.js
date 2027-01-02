@@ -29,8 +29,11 @@ P.parts.game.roadStep = (game) => {
         setTimeout(() => snd.cheer(), 1700);
         mus.play('finale', { again: true });
         note('opened', 9);
-      } else if (e.k === 'birds') for (let i = 0; i < 4; i++) setTimeout(() => snd.galah(p, 0.6), i * 150);
-      else if (e.k === 'shy') {
+      } else if (e.k === 'birds') {
+        // half as loud as they were, and not as many of them at it
+        // (crows go up without a word, till there’s a real recording of one)
+        if (e.b === 'galah') for (let i = 0; i < 3; i++) setTimeout(() => snd.galah(p, 0.3), i * 170);
+      } else if (e.k === 'shy') {
         if (performance.now() - shyT > 420) {
           shyT = performance.now();
           ({

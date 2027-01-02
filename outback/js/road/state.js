@@ -25,6 +25,7 @@ P.parts.road.state = (trip) => {
     wheel: 0,
     lost: 0,
     birds: [],
+    eagles: [],
     devil: null,
     hoot: 0,
     km: 0,

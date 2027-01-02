@@ -179,7 +179,8 @@ P.parts.station.press = (station) => {
       S.rest = 0;
       ev.push({ k: 'stow', n: S.aboard, of: S.goods });
       if (S.aboard >= S.goods) station.sell();
-    } else if (a.k === 'dig') {
+    } else if (a.k === 'climb') station.climb(a.fence, a.to);
+    else if (a.k === 'dig') {
       a.g.done = 1;
       S.rest = 0;
       ev.push({ k: 'dug', g: a.g });

@@ -3,7 +3,7 @@ P.makeLongRoad = (S) => {
   const trip = P.build('longroad', ['route', 'scenery'], { S });
   P.build('road', ['state'], trip);
   P.build('longroad', ['surface'], trip);
-  P.build('road', ['herds'], trip);
+  P.build('road', ['herds', 'birds', 'cars'], trip);
   P.build('longroad', ['meet'], trip);
   P.build('road', ['begin', 'steering', 'step'], trip);
   return P.build('longroad', ['handle'], trip).R;

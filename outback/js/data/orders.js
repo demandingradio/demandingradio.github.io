@@ -239,6 +239,15 @@ P.STEPS[7].buy = 'Buy the camels a cart';
 P.STEPS[14].buy = 'Buy an emu hatcher';
 P.STEPS[16].buy = 'Buy Clarrie’s maps';
 P.STEPS[19].buy = 'Enter Duchess for Finest Fleece';
+// and what they say, straight off, as the money goes across
+P.SOLD = {
+  doug: ['Done. Count it if you like.', 'Beauty. Here you are.', 'Sold. Don’t spend it at the pub.'],
+  bev: ['Lovely. Here you are.', 'Done, and worth every cent.', 'Sold. You’ll have a drink?'],
+  lou: ['Oh, that’s a good one. Done.', 'Sold. Mind the tea.', 'Here. Before I change my mind.'],
+  nance: ['Sold. I’ll write it down.', 'Done. To the cent.'],
+  kids: ['POSY: It’s all in ten cents!', 'KIT: Sold! Can we say sold?'],
+  any: ['Done. Here you are.', 'Sold. Pleasure.', 'That’ll do nicely.'],
+};
 // what they say when you walk up with something they’d pay for. (Anybody not here says one of the last lot.)
 P.GREET = {
   doug: ['What have you got for me? Put it up here. Not on the ledger.', 'Righto. Let’s have a look at it.', 'I’ve got the chequebook out. Don’t rush me.'],

@@ -133,7 +133,7 @@ P.parts.rooms.roomsEdgeOfTown = (insides) => {
       w: 226,
       h: 142,
       wall: 'green',
-      floor: 'tile',
+      floor: 'check',
       who: { val: [160, 80, 2] },
       items: [
         ['window', 34, 38],

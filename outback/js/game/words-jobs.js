@@ -82,6 +82,7 @@ P.parts.game.wordsJobs = (game) => {
       shut: 'shut the gates',
       roo: 'spotlight',
       haul: 'tag it, and pick it up',
+      climb: 'climb over',
       drive: S.seen.town && !S.tour ? 'take the ute' : 'drive into Mullock',
       door: 'go inside',
       sit: 'sit down a while',

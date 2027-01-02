@@ -22,9 +22,9 @@ P.parts.shedDraw.materials = (picture) => {
     COLOURS = {
       steel: '#b9bdbc #c9ccca #74787f #8d9198 #d9dbd8 #a9adb2 #6b7078 #dfe2de #55565e #777a80 #999b9d #b9bab6 #d6d5cb',
       castIron: '#4a464e #66626c #2a262c',
-      enamel: '#a9624a #8f4a3a #d08a66 #e09a74 #f2b893 #b9705a #a55a46 #6b332a #5c8a7a #8fb8a4 #a5583c #4f7c6a',
-      brass: '#e2b85a',
-      cloth: '#4d5a6b #6b7a8c #c9543c #3f7fae #fff6e0',
+      enamel: '#a9624a #8f4a3a #d08a66 #e09a74 #f2b893 #b9705a #a55a46 #6b332a #5c8a7a #8fb8a4 #a5583c #4f7c6a #2c4a44 #cfe6d2',
+      brass: '#e2b85a #a8752c',
+      cloth: '#4d5a6b #6b7a8c #38424f #8d9db0 #c9543c #3f7fae #fff6e0',
       wool: '#eadcc0 #fffaec #cdb58f',
     },
     of = new Map();
@@ -178,8 +178,9 @@ P.parts.shedDraw.materials = (picture) => {
               else if ((b === 3 || b === 71) && (s === 2 || s === 5)) put([98, 70, 54], 1, 0.6, 0.45, 0.4);
               else
                 put(
-                  [184, 141, 96],
-                  tone,
+                  [186, 134, 86],
+                  // lit along its top edge, darker towards the next one, with the grain running down it
+                  tone * (s === 0 ? 1.2 : s === 1 ? 1.06 : s > 4 ? 0.82 : 1) * (g1 > 0.3 ? 0.78 : g1 < -0.4 ? 1.1 : 1),
                   0.5 + hash(n, 5) * 0.05 + g1 * 0.05 * (1 - k * 0.6) - (s === 0 || s === 6 ? 0.06 : 0),
                   clamp(0.8 - k * 0.54 + g1 * 0.12, 0.2, 0.9),
                   0,
@@ -195,16 +196,16 @@ P.parts.shedDraw.materials = (picture) => {
               if (is(CHALK)) put([250, 240, 220], 1, 0.6, 0.95, 0);
               else if (is(RUST)) put([128, 88, 66], 0.96 + sp * 0.14, high - 0.01, 0.92, 0.1);
               else if (x % 12 === 1 && (y === 12 || y === 36)) put([170, 166, 160], 1, high + 0.16, 0.35, 1);
-              else put([146, 138, 130], 0.92 + hash(sheet, 2) * 0.12 + sp * 0.12, high, 0.4 + sp * 0.12 + hash(sheet, 7) * 0.08, 0.72);
+              else put([146, 138, 130], (x % 6 < 1 ? 1.16 : x % 6 > 3 ? 0.8 : 1) * 0.92 + hash(sheet, 2) * 0.12 + sp * 0.12, high, 0.4 + sp * 0.12 + hash(sheet, 7) * 0.08, 0.72);
             } else if (inside && y >= FL - 23 && y < FL && is(PLANK)) {
               const s = (y - FL + 23) % 5,
                 r = ((y - FL + 23) / 5) | 0,
                 g1 = grain(x, y, 40);
               if (s === 4) put([70, 47, 35], 1, 0.3, 0.9, 0);
-              else put([154, 114, 82], 0.92 + hash(r, 11) * 0.14 + g1 * 0.24, 0.52 + g1 * 0.07 - (s === 0 || s === 3 ? 0.05 : 0), 0.8 + g1 * 0.1, 0);
+              else put([154, 106, 74], (0.92 + hash(r, 11) * 0.14 + g1 * 0.24) * (s === 0 ? 1.28 : s === 3 ? 0.76 : g1 > 0.3 ? 0.76 : 1), 0.52 + g1 * 0.07 - (s === 0 || s === 3 ? 0.05 : 0), 0.8 + g1 * 0.1, 0);
             } else if (inside && y < FL && y >= 0 && (is(POST) || is(BEAM))) {
               const g1 = y < 8 ? grain(x, y, 60) : grain(y, x, 60);
-              put([150, 103, 68], 0.92 + g1 * 0.26, (y < 8 ? 0.84 - Math.abs(y - 3) * 0.03 : 0.74) + g1 * 0.06, 0.72 + g1 * 0.1, 0);
+              put([150, 100, 64], (0.92 + g1 * 0.26) * (is([POST[1], BEAM[1]]) ? 1.34 : g1 > 0.28 ? 0.72 : 0.94), (y < 8 ? 0.84 - Math.abs(y - 3) * 0.03 : 0.74) + g1 * 0.06, 0.72 + g1 * 0.1, 0);
             } else {
               // everything else, by its colour: the shelf, the coat, the gear along the beam, the dark between things
               const c = hex(d[o], d[o + 1], d[o + 2]),

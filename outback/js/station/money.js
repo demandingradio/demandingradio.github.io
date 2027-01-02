@@ -18,7 +18,7 @@ P.parts.station.money = (station) => {
       o = others();
     S.sold = 1;
     S.rest = 0;
-    S.load.push({ i: idx(), v: e + o });
+    S.load.push({ i: idx(), v: e + o, b: S.goods });
     S.tally.made += e + o;
     if (!S.done) S.land = Math.min(1, S.land + 1 / 36);
     ev.push({ k: 'sell', pays: e + o, others: o });
@@ -47,13 +47,26 @@ P.parts.station.money = (station) => {
     });
   };
 
+  // how many there are in a load: two bales to a shearing, one crate of anything else
+  S.parcels = (q) => q.b ?? (St[q.i].k ? 1 : 2);
+
   // in town: hand something over, or put your name to the next lot of animals
-  // (i, n: only so many of the one sort)
+  // (i, n: only so many bales or crates of the one sort)
   S.paid = (id, i, n = 99) => {
-    let v = 0,
-      L = S.load.filter((q) => St[q.i].o.to === id && (i === undefined || q.i === i)).slice(0, n);
-    for (const q of L) v += q.v;
-    S.load = S.load.filter((q) => !L.includes(q));
+    let v = 0;
+    const L = [];
+    for (const q of S.load) {
+      if (n < 1 || St[q.i].o.to !== id || (i !== undefined && q.i !== i)) continue;
+      const has = S.parcels(q),
+        k = Math.min(has, n),
+        part = k === has ? q.v : Math.round((q.v * k) / has);
+      v += part;
+      q.v -= part;
+      q.b = has - k;
+      n -= k;
+      L.push(q);
+    }
+    S.load = S.load.filter((q) => S.parcels(q) > 0);
     S.money += v;
     S.earned += v;
     return { v, i: L.length ? L.at(-1).i : -1, L };

@@ -3,7 +3,9 @@ P.parts.station.you = (station) => {
   const { BOT, clamp, dam, ev, gate, GC, GH, GY, hyp, L, mark, me, order, R, S, solid, TOP, walls, YL, YR } = station;
 
   const wall = (a, b, m) => {
-    for (const [cx, foot, w, d] of walls) {
+    const V = S.truck, // Vern’s, when it’s standing still side on
+      parked = V && V.a === 16 && !V.dust ? [[V.x, V.y, 112, 24]] : [];
+    for (const [cx, foot, w, d] of [...walls, ...parked]) {
       const l = cx - w / 2 - m,
         r = cx + w / 2 + m,
         t = foot - d - m * 0.5,
@@ -21,7 +23,18 @@ P.parts.station.you = (station) => {
   };
 
   // ---------- you ----------
+  // over the wire: this fence, and which way
+  const climb = (F1, to) => {
+    me.lean = 0;
+    me.climb = 0.45;
+    me.over = to;
+    me.fence = F1;
+    me.wire = null;
+    ev.push({ k: 'wire' });
+  };
+
   function walk(dt, inp) {
+    me.wire = null;
     if (S.fish) {
       me.vx = me.vy = me.moved = 0;
       return;
@@ -57,20 +70,15 @@ P.parts.station.you = (station) => {
           else {
             const to = me.x < F1 ? 1 : -1;
             nx = F1 - to * 8;
-            if (dx * to > 0.5 && !order.length) {
-              me.lean += dt;
-              if (me.lean > 0.22) {
-                me.lean = 0;
-                me.climb = 0.45;
-                me.over = to;
-                me.fence = F1;
-                ev.push({ k: 'wire' });
-              }
+            // running at it takes you over. Walking, it stops you, and the button’s there if you meant it
+            if (!order.length) {
+              me.wire = { fence: F1, to };
+              if (dx * to > 0.5 && inp.run && (me.lean += dt) > 0.22) climb(F1, to);
             }
           }
         }
       }
-    if (!dx) me.lean = 0;
+    if (!dx || !inp.run) me.lean = 0;
     let round = null; // the tree, tank or dam you're pushing against
     for (const t of solid) {
       const ox = nx - t.x,
@@ -106,5 +114,5 @@ P.parts.station.you = (station) => {
     mark();
   }
 
-  Object.assign(station, { wall, walk });
+  Object.assign(station, { wall, walk, climb });
 };

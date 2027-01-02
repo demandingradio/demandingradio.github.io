@@ -5,6 +5,30 @@ P.parts.look.indoors = (light) => {
   // ---------- indoors. R: the room, [x, y, w, h] on the screen, and where its floor starts. L.win: [x, y, w], the foot of each window. L.lamps: [x, y, r, how bright, colour] ----------
   K.INSUN = { lean: 0.22, long: 0.13, day: 1, low: 0 };
 
+  // the sun through each window, lying on the floor: four panes of it, in flat steps with hard edges. Drawn before anything stands there, so it’s on the boards and never over the furniture
+  K.sunlit = (g, win, F, h) => {
+    const day = (1 - K.dusk(h)) * (1 - K.dull() * 0.85),
+      low = K.sun(h, K.dull()).low;
+    if (day < 0.1) return;
+    g.globalCompositeOperation = 'lighter';
+    for (const [x, y, w] of win) {
+      if (!w) continue;
+      const lean = clamp((h - 12) / 6, -1, 1) * -0.55,
+        half = Math.round(w * 0.5);
+      for (let j = 0; j < 38; j++) {
+        if (j > 17 && j < 21) continue; // the bar across
+        const k = (0.2 + low * 0.1) * day * (j < 18 ? 1 : 0.72),
+          x0 = Math.round(x + lean * (j + 12)) - half,
+          y0 = Math.max(F + 6, y + 28) + j;
+        g.fillStyle = `rgba(255,${low > 0.3 ? 176 : 206},${low > 0.3 ? 96 : 136},${k.toFixed(3)})`;
+        g.fillRect(x0, y0, half - 1, 1);
+        g.fillRect(x0 + half + 2, y0, half - 1, 1);
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+  };
+
+  // L.crisp: nothing soft laid over the top of things (INTERIORS.md, rule 6). Their own sun goes down first, with K.sunlit
   K.indoors = (g, vw, vh, [X, Y, W, H, F], h, time, L) => {
     const wet = K.dull(),
       dusk = K.dusk(h),
@@ -84,7 +108,7 @@ P.parts.look.indoors = (light) => {
           y0 = Math.max(F + 4, y + 26),
           n = 40;
         if (k < 0.01 || !w) continue;
-        for (let j = 0; j < n; j++) {
+        for (let j = 0; j < n && !L.crisp; j++) {
           const t = j / n,
             a = k * (1 - t * 0.75);
           if (j > n * 0.44 && j < n * 0.52) continue;
@@ -94,7 +118,7 @@ P.parts.look.indoors = (light) => {
           g.fillRect(Math.round(x0), Y + y0 + j, Math.round(Q * 0.46), 1);
           g.fillRect(Math.round(x0 + Q * 0.54), Y + y0 + j, Math.round(Q * 0.46), 1);
         }
-        for (let j = 0; j < 46; j++) {
+        for (let j = 0; j < 46 && !L.crisp; j++) {
           g.fillStyle = `rgba(255,214,150,${(k * 0.16).toFixed(3)})`;
           g.fillRect(Math.round(X + x - w / 2 + ((sl * j) / 46) * 0.6), Y + y - 14 + j, w, 1);
         }
@@ -111,7 +135,7 @@ P.parts.look.indoors = (light) => {
       L.after(g);
       g.translate(-X, -Y);
     }
-    for (const [x, y, r, k, c] of L.lamps || []) pool(g, X + x, Y + y, r * 0.8, c || '255,160,70', k * 0.2 * mix(0.35, 1, dusk) * fl, 0.85);
+    if (!L.crisp) for (const [x, y, r, k, c] of L.lamps || []) pool(g, X + x, Y + y, r * 0.8, c || '255,160,70', k * 0.2 * mix(0.35, 1, dusk) * fl, 0.85);
     g.restore();
     g.globalCompositeOperation = 'source-over';
     K.edge(g, vw, vh, 0.3);

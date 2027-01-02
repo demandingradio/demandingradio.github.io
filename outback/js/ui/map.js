@@ -213,6 +213,16 @@ P.makeMap = function (S, T, R, A, ui, LR) {
     };
     for (const [L, x, y] of all) if (say[L.k]) label(g, say[L.k], x, y + 2, b);
     if (T.at === 'town' || T.at === 'room') {
+      // who’s got news: a little speech bubble over the place they’re in, or over them
+      for (const p of T.newsy()) {
+        const L = p.room && T.LOTS.find((q) => q.k === p.room),
+          x = Math.round(X(L ? L.x + L.w / 2 : p.x)) - 4,
+          y = Math.round(Y(L ? L.y : p.y)) - (L ? 19 : 10);
+        box(g, x - 1, y - 1, 11, 8, OUT);
+        box(g, x, y, 9, 6, '#fffaf0');
+        for (const i of [2, 4, 6]) box(g, x + i, y + 2, 1, 2, '#b4452f');
+        box(g, x + 3, y + 7, 3, 1, OUT);
+      }
       const n = T.next && T.next();
       if (n && T.at === 'town') flag(g, X(n.x), Y(n.y));
       const L = T.at === 'room' && T.LOTS.find((q) => q.k === T.room.k),

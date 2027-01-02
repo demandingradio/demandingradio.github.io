@@ -256,6 +256,7 @@ P.parts.longroadDraw.ground = (picture) => {
   }
 
   D.reset = () => {
+    picture.warm = [picture.A.rooRoad, picture.A.wild.crow, picture.A.wild.eagle]; // (drawn now, while it’s dark, and not the moment you meet one)
     D.set = 0;
     picture.dust.length = 0;
   };

@@ -1,6 +1,6 @@
 // Outback: opening it, turning the pages, and drawing it.
 P.parts.book.pagesTurning = (diary) => {
-  const { B, CH, FAINT, INK, pic, T, ui, X } = diary;
+  const { B, CH, FAINT, INK, pic, S, T, ui, X } = diary;
 
   // the tabs along the top, each with its title. The last isn’t a page: it opens the map
   const names = Object.keys(CH),
@@ -41,6 +41,9 @@ P.parts.book.pagesTurning = (diary) => {
         )
       : 0;
     B.last = X.mouse().join();
+    B.sales = [];
+    B.buttons = [];
+    B.shown = S.money;
     B.t = 0;
     B.at = '';
     B.go = n || null;
@@ -63,6 +66,8 @@ P.parts.book.pagesTurning = (diary) => {
       t = !B.sell && B.tabs && B.tabs.find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     if (t) return t.n;
     if (!b || x < b.x || y < b.y || x > b.x + b.w || y > b.y + b.h || (x > b.x + b.w - 70 && y > b.y + b.h - 16)) return 'out';
+    const p = B.sell && B.buttons.find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+    if (p) return { sell: p.all };
     if (B.here() === 'Bag') return B.slotAt(x, y) >= 0 ? { slot: B.slotAt(x, y) } : null;
     if (B.here() === 'Help' && y > b.y + b.h - 40) return 'set';
     return x < b.x + b.w * 0.4 ? -1 : 1;
@@ -145,6 +150,7 @@ P.parts.book.pagesTurning = (diary) => {
     const here = B.here() === 'Bag',
       s = B.sell ? 'E: done' : 'E shuts it';
     ui.ink(g, s, x + B.w - 14 - ui.wide(s), here ? y + 9 : y + B.h - 13, FAINT, box);
+    B.drawSales(g);
     return box;
   };
 };

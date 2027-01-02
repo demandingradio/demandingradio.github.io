@@ -2,8 +2,11 @@
 P.parts.artTown.lambGoatHorse = (art) => {
   const { easel, legs, tone } = art;
 
+  // drawn a step at a time, each step both ways round. Handed over the other way about, like the sheep: [which way it faces][which step]
+  const facing = (steps) => [0, 1].map((d) => steps.map((s) => s[d]));
+
   // ---------- small beasts and useful objects ----------
-  const lamb = [0, 1].map((f) => {
+  const lambs = [0, 1].map((f) => {
     const e = easel(12, 10),
       W = ['#fffaf0', '#f1e3cf', '#cfb39c'];
     legs(e, [3, 7], 6, 9, 1, '#cfae96', '#a98a78', f ? 0 : 1, 0.5);
@@ -15,7 +18,7 @@ P.parts.artTown.lambGoatHorse = (art) => {
       .done('#6b4a40');
   });
 
-  const goat = [0, 1].map((f) => {
+  const goats = [0, 1].map((f) => {
     const e = easel(20, 17),
       C = ['#e4d8c4', '#c3b39c', '#94826e'];
     legs(e, [4, 6, 12, 14], 10, 16, 1, C[1], C[2], f ? 0 : 1);
@@ -54,5 +57,5 @@ P.parts.artTown.lambGoatHorse = (art) => {
     }),
   );
 
-  Object.assign(art, { lamb, goat, horse });
+  Object.assign(art, { lamb: facing(lambs), goat: facing(goats), horse });
 };

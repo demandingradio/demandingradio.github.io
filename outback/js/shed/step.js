@@ -150,7 +150,7 @@ P.parts.shed.step = (shed) => {
       done = S.hand.done >= S.hand.n && !H.fly.length;
     let a = null,
       bd = K() === 0 ? 27 : 36;
-    if (!S.hand.packed)
+    if (!S.hand.packed && !H.idle)
       for (const q of H.pen) {
         if (q.i === S.DUCHESS && (H.pen.length > 1 || busy())) continue;
         const d = hyp(q.x - me.x, (q.y - me.y) * 1.1);
@@ -161,7 +161,7 @@ P.parts.shed.step = (shed) => {
       }
     if (a) {
       /* one in front of you */
-    } else if (done && !S.hand.packed && near(MACH, 52)) a = { k: 'press', x: MACH[0], y: MACH[1] };
+    } else if (done && !S.hand.packed && !H.idle && near(MACH, 52)) a = { k: 'press', x: MACH[0], y: MACH[1] };
     else if (near(DOOR, 20)) a = { k: 'out', x: DOOR[0], y: DOOR[1] };
     H.act = a;
     if (k.act) press();
@@ -170,7 +170,8 @@ P.parts.shed.step = (shed) => {
   // where the arrow points
   H.next = () => {
     if (H.up || H.pack || H.work) return null;
-    if (S.hand.packed) return DOOR;
+    if (S.hand.packed && !S.sold) return DOOR;
+    if (H.idle) return null;
     if (H.pen.length) {
       const L = H.pen.filter((q) => q.i !== S.DUCHESS || H.pen.length === 1);
       let b = L[0];

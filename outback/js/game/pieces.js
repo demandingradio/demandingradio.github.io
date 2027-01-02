@@ -44,7 +44,6 @@ P.parts.game.pieces = (game) => {
 
   D.rain = RD.rain = LRD.rain = Z.rain;
 
-  A.truckIm = RD.truckIm;
 
   Z.drive = (q, w, h) => {
     const V = roadDraw();

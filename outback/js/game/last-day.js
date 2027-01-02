@@ -46,7 +46,7 @@ P.makeLastDay = function (S, T, R, X) {
       T.ev.length = 0;
       X.fresh();
       S.tour = 9;
-      S.truck = { x: 1124, y: 722, a: 17 };
+      S.truck = { x: 1124, y: 722, a: 16 };
       S.guide = { x: 1152, y: 674, tx: 1152, ty: 674, face: 0, step: 0, go: 0 };
       S.extra = { id: 'ash', x: 1174, y: 684, face: 1, step: 0, go: 0 };
       Object.assign(S.me, { x: 1096, y: 680, face: 0 });

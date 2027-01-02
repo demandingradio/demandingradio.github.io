@@ -92,10 +92,20 @@ P.parts.game.controls = (game) => {
       book.open('Bag', id);
       snd.open();
     },
+    // something’s just gone across the counter: the rest of the game stands still while your bag’s open, so what comes of a sale is seen to here
+    bagTick = (dt) => {
+      const k = book.tick(dt);
+      if (k === 'count') snd.tick((2 + Math.random() * 3) | 0);
+      if (k !== 'paid') return;
+      for (const e of T.ev.splice(0)) if (game.onAway[e.k]) game.onAway[e.k](e);
+      snd.money(1);
+      G.shown = S.money; // (it’s counted up already)
+    },
     // a press on a slot
     slotPress = (all) => {
       const v = book.pressSlot(all);
       if (v === 'held') snd.swap();
+      else if (v) snd.paper();
       else if (!v) snd.tock();
     },
     openMap = () => {
@@ -182,6 +192,7 @@ P.parts.game.controls = (game) => {
     openMap,
     openSell,
     slotPress,
+    bagTick,
     setTool,
     tooling,
     adv,

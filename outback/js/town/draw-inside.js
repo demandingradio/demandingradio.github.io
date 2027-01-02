@@ -8,8 +8,8 @@ P.parts.roomsDraw.inside = (picture) => {
     // and what’s over their heads
     OVER = /^(ceil|truss)$/;
 
-  // how much each kind of floor shines
-  const SHINE = { board: 0.55, dark: 0.75, tile: 0.85, conc: 0.28, dirt: 0 },
+  // how much each kind of floor shines. Next to nothing: these are old boards with a lot of boots over them, and any more looks wet
+  const SHINE = { board: 0.05, dark: 0.07, tile: 0.18, check: 0.18, conc: 0.03, dirt: 0 },
     PANES = ['201,84,60', '226,150,90', '108,171,208', '127,163,92', '143,122,184', '255,224,138'];
 
   // what gives off a light of its own, besides the lamps: [x, y, how far, how bright, colour]
@@ -54,8 +54,16 @@ P.parts.roomsDraw.inside = (picture) => {
     g.save();
     g.translate(X0, Y0);
     g.drawImage(shell(r.k, r), -14, -14);
-    const o = { view: V.sky(30, 24, wet ? V.WETD : dark ? V.DUSK : ['#8fc3d0', '#a9d3d6', '#c9e2d6'], 'room' + (dark ? 1 : 0) + (wet ? 1 : 0)) },
+    const o = { out: dark ? 'dark' : wet ? 'wet' : 'day' },
       Q = [];
+    // where the sun gets in: [x, y, how wide]. (The church’s coloured glass has its own: F.colours)
+    const win = r.dug ? [] : r.items.filter(([k]) => /window|glass/.test(k)).map(([k, x, y]) => [x, y, { glass: 30, glass2: 14 }[k] || 28]);
+    LK.sunlit(
+      g,
+      win.filter(([, , w]) => w === 28),
+      64,
+      h,
+    );
     box(g, r.w / 2 - 12, r.h + 2, 24, 5, dark ? '#6b4668' : '#f0c08a');
     for (const [k, x, y, w] of r.items) {
       if (!F[k]) continue;
@@ -105,7 +113,8 @@ P.parts.roomsDraw.inside = (picture) => {
       glow: glowing(r, h, LK),
       // the sun through the church’s big window, lying on the floor: its colours go on again once it’s lit, so they’re light and not paint
       after: (g) => r.items.forEach((q) => q[0] === 'colours' && F.colours(g, q[1], q[2])),
-      win: r.dug ? [] : r.items.filter(([k]) => /window|glass/.test(k)).map(([k, x, y]) => [x, y, k === 'glass' ? 30 : k === 'glass2' ? 14 : 28]),
+      crisp: 1,
+      win,
       lamps: [
         [r.w * 0.3, 62, 96, 0.85],
         [r.w * 0.72, 62, 96, 0.85],

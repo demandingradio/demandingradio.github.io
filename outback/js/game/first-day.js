@@ -42,9 +42,9 @@ P.makeFirstDay = function (S, T, R, X) {
       S.me.y = Math.min(S.BOT - 12, S.truck.y);
       if (steer(dt)) {
         S.riding = 0;
-        Object.assign(S.me, { x: 1040, y: 690, face: 0, vx: 0, vy: 0 });
+        Object.assign(S.me, { x: 1066, y: 710, face: 0, vx: 0, vy: 0 });
         S.trail();
-        S.guide = { x: 1034, y: 672, tx: 1078, ty: 664, face: 0, step: 0, go: 0 };
+        S.guide = { x: 1070, y: 680, tx: 1084, ty: 666, face: 0, step: 0, go: 0 };
         T.say('vern', P.TOUR.arrive, () => {
           F.to(1108, 640);
           S.guide.in = 1;
@@ -67,7 +67,7 @@ P.makeFirstDay = function (S, T, R, X) {
           [991, 800],
           [991, 980],
         ];
-        Object.assign(S.truck, { dir: Math.PI * 1.06, v: 0 });
+        Object.assign(S.truck, { dir: Math.PI, v: 0 });
         X.start && X.start();
       }
     } else if (leaving === 2) {
@@ -141,7 +141,7 @@ P.makeFirstDay = function (S, T, R, X) {
   // Vern in the yard, and his truck
   F.yard = (fresh) => {
     T.tour = null;
-    S.truck = { x: 1010, y: 694, a: 17 };
+    S.truck = { x: 1010, y: 694, a: 16 };
     S.guide = { x: 1078, y: 664, tx: 1078, ty: 664, face: 0, step: 0, go: 0 };
     if (fresh) {
       S.tour = 2;

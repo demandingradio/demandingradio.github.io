@@ -27,13 +27,37 @@ P.parts.town.job = (town) => {
     if (f && !f.over) return [f.job, `${f.hits} of ${f.n}`];
     if (T.room && T.room.car)
       return [T.room.name, T.room.car === 2 ? 'at the front of the train' : T.room.car === 19 ? 'at the very back of the train' : `car ${T.room.no} of 19`];
-    const n = T.people.filter((p) => ready(rec(p.id))).length;
+    const L = T.newsy(),
+      n = L.length;
     if (T.field.near()) {
       const c = S.bag.small ? S.bag.small.n : 0;
       return ['The opal field', c ? `${c} chip${c > 1 ? 's' : ''} in your pocket` : 'dig anywhere you like'];
     }
-    return [T.at === 'room' ? T.room.name : 'Mullock', n ? `${n} ${n > 1 ? 'people have' : 'person has'} news` : 'the ute’s where you left it'];
+    return [T.at === 'room' ? T.room.name : 'Mullock', n > 2 ? `${n} people have news` : n ? news(L) : 'the ute’s where you left it'];
   };
+
+  // who’s got something new to say. Two or fewer, and it says who, and where you’ll find them
+  T.newsy = () => (T.big() || (T.fete && !T.fete.over) ? [] : T.people.filter((p) => ready(rec(p.id))));
+
+  const WHERE = {
+      store: 'at the store',
+      agent: 'at Doug’s',
+      pub: 'at the pub',
+      school: 'at the school',
+      clinic: 'at the clinic',
+      church: 'at the church',
+      gems: 'at the gem shop',
+      petrol: 'at the petrol',
+      garage: 'at the garage',
+      hall: 'at the hall',
+    },
+    news = (L) => {
+      const a = L.map((p) => (p.id === 'kids' ? 'Kit and Posy' : rec(p.id).name)),
+        one = L.every((p) => p.room === L[0].room) && (!L[0].room || !T.room || T.room.k !== L[0].room);
+      return `${a.join(a[0] === 'Kit and Posy' || a[1] === 'Kit and Posy' ? ', and ' : ' and ')} ${
+        L.length > 1 || L[0].id === 'kids' ? 'have' : 'has'
+      } news${one ? ', ' + (WHERE[L[0].room] || 'out in the street') : ''}`;
+    };
 
   // the nearest thing worth walking to, for the arrow
   // filling up: hold the button, and watch the needle

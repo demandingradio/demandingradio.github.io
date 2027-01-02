@@ -60,28 +60,37 @@ P.parts.shed.state = (shed) => {
   // what the mate on the next stand gets through, so you're not at it all night. (Never more than two in five.)
   const mateFor = () => (K() ? null : S.tour ? 'vern' : S.days >= 14 && S.step < 19 ? 'ronnie' : null);
 
-  H.go = () => {
+  // in the pen, in rows
+  const stand = (L) =>
+    L.map((i, n) => ({
+      i,
+      x: PEN[0] + 12 + (n % 4) * 21,
+      y: PEN[1] + 16 + ((n / 4) | 0) * 19 + (n % 2) * 4,
+      vx: 0,
+      vy: 0,
+      f: n % 2,
+      st: 0,
+      w: R() * 3,
+    }));
+
+  // (looking: just having a look in. Nothing to do in here: they aren’t all in yet, or it’s packed already. Whoever’s in the pen is only waiting)
+  H.go = (looking = 0) => {
     const me = H.me;
     Object.assign(me, { x: 160, y: 158, face: 3, moving: 0 });
     Object.assign(H, { st: 'walk', t: 0, arms: 0, act: null, work: null, up: null, pack: null, bench: null });
     H.fly.length = H.out.length = H.dust.length = 0;
     const h = S.hand;
-    H.table = h.table || 0;
-    if (H.day !== S.days) {
+    H.idle = looking;
+    H.table = looking && h.packed ? 0 : h.table || 0;
+    if (H.idle) {
+      H.pen = h.packed ? [] : stand(S.pack.filter((i) => S.on[i] === 5));
+      H.mate = null;
+    } else if (H.day !== S.days) {
       H.day = S.days;
       h.table = H.table = 0;
       h.by = 0;
       const inn = S.pack.filter((i) => S.on[i] === 5);
-      H.pen = (inn.length ? inn : [...S.pack]).map((i, n) => ({
-        i,
-        x: PEN[0] + 12 + (n % 4) * 21,
-        y: PEN[1] + 16 + ((n / 4) | 0) * 19 + (n % 2) * 4,
-        vx: 0,
-        vy: 0,
-        f: n % 2,
-        st: 0,
-        w: R() * 3,
-      }));
+      H.pen = stand(inn.length ? inn : [...S.pack]);
       const id = mateFor();
       H.mate = id ? { id, t: 3, on: null, x: MATE[0], y: MATE[1] - 8 } : null;
     }
@@ -94,7 +103,8 @@ P.parts.shed.state = (shed) => {
   H.job = () => {
     const h = S.hand,
       C = care();
-    if (h.packed) return ['Put it in the ute', `${S.aboard} of ${S.goods}`];
+    if (h.packed && !S.sold) return ['Put it in the ute', `${S.aboard} of ${S.goods}`];
+    if (H.idle) return ['The woolshed', h.packed ? 'all done for today' : left() ? 'the rest aren’t in yet' : 'nobody’s in yet'];
     if (H.pack || (!left() && !busy() && !H.fly.length && h.done >= h.n))
       return [P.MACHINE[mach()].job, H.pack && H.pack.boxes + 1 <= S.goods && S.goods > 1 ? `${H.pack.boxes} of ${S.goods}` : ''];
     return [
